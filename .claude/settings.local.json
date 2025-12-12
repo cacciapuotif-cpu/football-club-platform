@@ -27,7 +27,10 @@
       "Bash(docker run:*)",
       "Bash(bash:*)",
       "Bash($env:PYTHONIOENCODING='utf-8')",
-      "Bash(powershell -Command \"$env:PYTHONIOENCODING=''utf-8''; python scripts/seed_wellness_all_players.py\")"
+      "Bash(powershell -Command \"$env:PYTHONIOENCODING=''utf-8''; python scripts/seed_wellness_all_players.py\")",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git checkout:*)"
     ],
     "deny": [],
     "ask": []
