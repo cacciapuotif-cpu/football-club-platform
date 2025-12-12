@@ -25,6 +25,7 @@ from app.schemas.player import (
     ReportResponse, ReportKPI, ReportPoint
 )
 from app.schemas.session import TrainingSessionResponse
+from app.services.sync_service import sync_player_to_athlete
 
 router = APIRouter()
 
@@ -43,12 +44,25 @@ async def create_player(
     player_data: PlayerCreate,
     session: Annotated[AsyncSession, Depends(get_session)],
 ):
-    """Create a new player."""
+    """Create a new player and auto-sync to Athlete (System B)."""
     # Get demo organization ID (no auth)
     org_id = await get_demo_org_id(session)
     # Create player with organization_id
     player = Player(**player_data.model_dump(), organization_id=org_id)
     session.add(player)
+    await session.flush()  # Flush to get player.id before sync
+
+    # ✅ AUTO-SYNC: Create corresponding Athlete in System B
+    try:
+        await sync_player_to_athlete(
+            db=session,
+            player=player,
+            tenant_id=org_id,
+        )
+    except Exception as e:
+        # Log but don't fail - sync is not critical for player creation
+        print(f"Warning: Failed to sync player to athlete: {e}")
+
     await session.commit()
     await session.refresh(player)
     return player
@@ -114,7 +128,7 @@ async def update_player(
     player_data: PlayerUpdate,
     session: Annotated[AsyncSession, Depends(get_session)],
 ):
-    """Update a player's information (no auth)."""
+    """Update a player's information and auto-sync to Athlete (System B)."""
     # Get demo organization ID
     org_id = await get_demo_org_id(session)
     result = await session.execute(
@@ -137,6 +151,18 @@ async def update_player(
         setattr(player, field, value)
 
     session.add(player)
+    await session.flush()
+
+    # ✅ AUTO-SYNC: Update corresponding Athlete in System B
+    try:
+        await sync_player_to_athlete(
+            db=session,
+            player=player,
+            tenant_id=org_id,
+        )
+    except Exception as e:
+        print(f"Warning: Failed to sync player to athlete: {e}")
+
     await session.commit()
     await session.refresh(player)
     return player

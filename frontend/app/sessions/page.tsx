@@ -1,9 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import TeamPicker from '@/components/TeamPicker'
 import { SessionCalendar } from '@/components/sessions/SessionCalendar'
 import { SessionFilters } from '@/components/sessions/SessionFilters'
 import { SessionList } from '@/components/sessions/SessionList'
+import SessionsGuideModal from '@/components/sessions/SessionsGuideModal'
 import { fetchSessions, fetchTeams } from '@/lib/api/sessions'
 import type { SessionListItem } from '@/types/sessions'
 import type { Team } from '@/types/teams'
@@ -15,6 +18,7 @@ type ViewMode = 'list' | 'calendar'
 const PAGE_SIZE = 25
 
 export default function SessionsPage() {
+  const searchParams = useSearchParams()
   const [sessions, setSessions] = useState<SessionListItem[]>([])
   const [teams, setTeams] = useState<Team[]>([])
   const [loading, setLoading] = useState(false)
@@ -24,6 +28,7 @@ export default function SessionsPage() {
   const [page, setPage] = useState(1)
   const [hasNext, setHasNext] = useState(false)
   const [viewMode, setViewMode] = useState<ViewMode>('list')
+  const [showGuide, setShowGuide] = useState(false)
 
   const [filters, setFilters] = useState<{
     teamId?: string
@@ -36,6 +41,16 @@ export default function SessionsPage() {
     from: undefined,
     to: undefined,
   })
+
+  // Sincronizza teamId dal query param con i filtri
+  useEffect(() => {
+    const teamIdFromUrl = searchParams.get('teamId')
+    if (teamIdFromUrl && teamIdFromUrl !== filters.teamId) {
+      setFilters(prev => ({ ...prev, teamId: teamIdFromUrl }))
+    } else if (!teamIdFromUrl && filters.teamId) {
+      setFilters(prev => ({ ...prev, teamId: undefined }))
+    }
+  }, [searchParams])
 
   const loadSessions = useCallback(
     async (opts?: { append?: boolean; pageOverride?: number }) => {
@@ -110,17 +125,30 @@ export default function SessionsPage() {
   const { primaryColor } = useTheme()
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <>
+      <TeamPicker />
+      <div className="container mx-auto px-4 py-8">
       <header className="mb-6">
-        <h1 className="text-2xl font-semibold" style={{ color: primaryColor }}>
-          {t('sessions.title', 'Programmazione Sessioni')}
-        </h1>
-        <p className="mt-1 text-sm text-gray-600">
-          {t(
-            'sessions.subtitle',
-            'Visualizza e filtra le sessioni di allenamento e partita. Passa rapidamente alla visuale calendario per pianificare microcicli e collegarti alle analisi Wellness.'
-          )}
-        </p>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold" style={{ color: primaryColor }}>
+              {t('sessions.title', 'Programmazione Sessioni')}
+            </h1>
+            <p className="mt-1 text-sm text-gray-600">
+              {t(
+                'sessions.subtitle',
+                'Visualizza e filtra le sessioni di allenamento e partita. Passa rapidamente alla visuale calendario per pianificare microcicli e collegarti alle analisi Wellness.'
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowGuide(true)}
+            className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            Apri guida rapida
+          </button>
+        </div>
       </header>
 
       <SessionFilters
@@ -160,6 +188,8 @@ export default function SessionsPage() {
           <SessionCalendar sessions={sessions} />
         </div>
       )}
-    </div>
+      <SessionsGuideModal open={showGuide} onClose={() => setShowGuide(false)} />
+      </div>
+    </>
   )
 }

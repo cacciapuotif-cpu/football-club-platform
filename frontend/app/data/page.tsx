@@ -2,15 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-
-interface Player {
-  id: string
-  first_name: string
-  last_name: string
-  role_primary: string
-  jersey_number: number | null
-  is_active: boolean
-}
+import { PlayerSummary as Player } from '@/types/player'
 
 export default function DataPage() {
   const [players, setPlayers] = useState<Player[]>([])
@@ -100,11 +92,11 @@ export default function DataPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Cerca giocatore
+              Search Player
             </label>
             <input
               type="text"
-              placeholder="Nome o cognome..."
+              placeholder="First or last name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -113,7 +105,7 @@ export default function DataPage() {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Filtra per ruolo
+              Filter by Role
             </label>
             <select
               value={roleFilter}

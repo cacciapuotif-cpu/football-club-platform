@@ -283,6 +283,48 @@ export default function SessionDetailPage({ params }: Props) {
             </div>
           </section>
 
+          {/* Video Analysis Section */}
+          <section className="rounded-lg border border-gray-200 bg-white shadow-sm">
+            <header className="border-b border-gray-200 px-4 py-3">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-600">📹 Video Analysis</h2>
+            </header>
+            <div className="p-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm text-gray-700">
+                    Video collegati a questa sessione per tracking, heatmap e clip.
+                  </p>
+                  <div className="mt-4 space-y-3">
+                    <div className="flex items-center gap-3">
+                      <div className="h-12 w-12 bg-gray-200 rounded flex items-center justify-center">
+                        🎥
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-gray-900">Nessun video caricato</p>
+                        <p className="text-xs text-gray-500">Carica un video per abilitare l'analisi</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 flex gap-3">
+                <Link
+                  href={`/video-analysis?sessionId=${params.id}`}
+                  className="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
+                >
+                  📤 Carica Video
+                </Link>
+                <Link
+                  href="/video-analysis"
+                  className="inline-flex items-center rounded-md bg-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-300"
+                >
+                  🔍 Vai a Video Analysis
+                </Link>
+              </div>
+            </div>
+          </section>
+
           {error && (
             <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}

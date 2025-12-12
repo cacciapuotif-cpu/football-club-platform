@@ -21,7 +21,7 @@ interface PlayerProfile {
   dominant_arm: string
   jersey_number: number | null
   height_cm: number | null
-  foto_url: string | null
+  photo_url: string | null
   notes: string | null
   consent_given: boolean
   consent_date: string | null
@@ -369,15 +369,15 @@ export default function PlayerProfilePage() {
             {editing ? (
               <input
                 type="url"
-                value={profile.foto_url || ''}
+                value={profile.photo_url || ''}
                 onChange={(e) => setProfile({ ...profile, foto_url: e.target.value || null })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 placeholder="https://..."
               />
             ) : (
               <div>
-                {profile.foto_url ? (
-                  <img src={profile.foto_url} alt="Foto" className="w-24 h-24 object-cover rounded" />
+                {profile.photo_url ? (
+                  <img src={profile.photo_url} alt="Foto" className="w-24 h-24 object-cover rounded" />
                 ) : (
                   <p className="text-gray-500">Nessuna foto</p>
                 )}

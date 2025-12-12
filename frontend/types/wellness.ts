@@ -4,9 +4,9 @@
 
 export type WellnessSummary = {
   player_id: string;
-  cognome: string;
-  nome: string;
-  ruolo: string;
+  last_name: string;
+  first_name: string;
+  role: string;
   wellness_sessions_count: number;
   last_entry_date: string | null;
 };
@@ -33,7 +33,7 @@ export type WellnessSummaryParams = {
   search?: string;
   page?: number;
   page_size?: number;
-  sort?: 'cognome_asc' | 'cognome_desc' | 'sessions_desc' | 'sessions_asc' | 'last_entry_desc' | 'last_entry_asc';
+  sort?: 'last_name_asc' | 'last_name_desc' | 'sessions_desc' | 'sessions_asc' | 'last_entry_desc' | 'last_entry_asc';
 };
 
 /**

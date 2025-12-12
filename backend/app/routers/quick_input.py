@@ -16,6 +16,7 @@ from app.models.injury import Injury, InjuryType, InjurySeverity
 from app.models.player import Player
 from app.models.session import TrainingSession
 from app.models.wellness import WellnessData
+from app.services.sync_service import sync_wellness_data_to_readings
 
 logger = logging.getLogger(__name__)
 
@@ -145,15 +146,29 @@ async def quick_wellness_input(
         wellness = WellnessData(
             player_id=data.player_id,
             organization_id=data.organization_id,
-            fatigue=data.fatigue,
-            mood=data.mood,
-            stress=data.stress,
+            fatigue_rating=data.fatigue,
+            mood_rating=data.mood,
+            stress_rating=data.stress,
             sleep_hours=data.sleep_hours,
             notes=data.notes,
             created_at=data.date,
+            date=data.date.date(),
         )
 
         session.add(wellness)
+        await session.flush()  # Flush to get wellness.id before sync
+
+        # ✅ AUTO-SYNC: Sync to WellnessReading (System B)
+        try:
+            await sync_wellness_data_to_readings(
+                db=session,
+                wellness_data=wellness,
+                tenant_id=data.organization_id,
+            )
+        except Exception as e:
+            logger.warning(f"Failed to sync wellness to readings: {e}")
+            # Don't fail the request - sync is not critical
+
         await session.commit()
         await session.refresh(wellness)
 
@@ -369,13 +384,27 @@ async def quick_match_feedback(
         wellness = WellnessData(
             player_id=data.player_id,
             organization_id=data.organization_id,
-            mood=min(5, int(data.self_rating / 2)),  # Convert 1-10 to 1-5
+            mood_rating=min(5, int(data.self_rating / 2)),  # Convert 1-10 to 1-5
             notes=f"Match feedback: {data.minutes_played}min played, self-rating: {data.self_rating}/10. "
             f"Goals: {data.goals}, Assists: {data.assists}. {data.notes or ''}",
             created_at=data.match_date,
+            date=data.match_date.date(),
         )
 
         session.add(wellness)
+        await session.flush()  # Flush to get wellness.id before sync
+
+        # ✅ AUTO-SYNC: Sync to WellnessReading (System B)
+        try:
+            await sync_wellness_data_to_readings(
+                db=session,
+                wellness_data=wellness,
+                tenant_id=data.organization_id,
+            )
+        except Exception as e:
+            logger.warning(f"Failed to sync match feedback to readings: {e}")
+            # Don't fail the request - sync is not critical
+
         await session.commit()
         await session.refresh(wellness)
 

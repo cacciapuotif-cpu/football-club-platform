@@ -486,7 +486,7 @@ async def delete_wellness_policy(
     policy_id: UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
-) -> None:
+):
     stmt = select(WellnessPolicy).where(
         WellnessPolicy.id == policy_id,
         WellnessPolicy.tenant_id == current_user.organization_id,

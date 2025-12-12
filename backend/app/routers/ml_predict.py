@@ -23,7 +23,7 @@ class BoundingBox(BaseModel):
     score: float
 
 
-class PredictionResponse(BaseModel):
+class FramePredictionResponse(BaseModel):
     """Response model for frame prediction."""
     boxes: List[BoundingBox]
     frame_width: int
@@ -32,7 +32,7 @@ class PredictionResponse(BaseModel):
     mock: bool = True
 
 
-@router.post("/predict_frame", response_model=PredictionResponse, tags=["ML Predictions"])
+@router.post("/predict_frame", response_model=FramePredictionResponse, tags=["ML Predictions"])
 async def predict_frame(file: UploadFile = File(...)):
     """
     Mock endpoint for frame prediction.
@@ -111,7 +111,7 @@ async def predict_frame(file: UploadFile = File(...)):
 
         logger.info(f"Frame processed: {width}x{height}, detected {len(mock_boxes)} objects")
 
-        return PredictionResponse(
+        return FramePredictionResponse(
             boxes=mock_boxes,
             frame_width=width,
             frame_height=height,

@@ -60,15 +60,15 @@ class InsightsGenerator:
         else:
             priority = InsightPriority.MEDIUM
 
-        title = f"{player.first_name} {player.last_name}: Calo {metric_name} -{drop_pct:.0f}%"
+        title = f"{player.first_name} {player.last_name}: Drop in {metric_name} -{drop_pct:.0f}%"
         description = (
-            f"Il giocatore mostra un calo significativo in {metric_name}. "
-            f"Media attuale: {current_avg:.1f}, baseline storico: {baseline_avg:.1f}. "
-            f"Calo del {drop_pct:.0f}% rispetto al normale."
+            f"The player shows a significant drop in {metric_name}. "
+            f"Current average: {current_avg:.1f}, historical baseline: {baseline_avg:.1f}. "
+            f"Drop of {drop_pct:.0f}% compared to normal."
         )
         recommendation = (
-            f"Consigliato: 1) Analizzare dati wellness recenti (sonno, fatica), "
-            f"2) Verificare carico allenamenti, 3) Colloquio con giocatore per identificare cause."
+            f"Recommended: 1) Analyze recent wellness data (sleep, fatigue), "
+            f"2) Check training load, 3) Meeting with player to identify causes."
         )
 
         supporting_data = json.dumps({
@@ -130,21 +130,21 @@ class InsightsGenerator:
         else:
             priority = InsightPriority.MEDIUM
 
-        title = f"{player.first_name} {player.last_name}: Rischio Infortunio {injury_risk*100:.0f}%"
+        title = f"{player.first_name} {player.last_name}: Injury Risk {injury_risk*100:.0f}%"
 
         # Format risk factors
         factors_text = ", ".join([f"{k}: {v:.1f}" for k, v in risk_factors.items()])
 
         description = (
-            f"Il giocatore presenta un rischio infortunio elevato ({injury_risk*100:.0f}%). "
-            f"Fattori critici: {factors_text}. "
-            f"Consigliato ridurre carico e monitorare attentamente."
+            f"The player presents a high injury risk ({injury_risk*100:.0f}%). "
+            f"Critical factors: {factors_text}. "
+            f"Recommended to reduce load and monitor carefully."
         )
 
         recommendation = (
-            f"Azioni immediate: 1) Ridurre intensità allenamento per 48-72h, "
-            f"2) Sessione recupero attivo, 3) Valutazione medica se necessario, "
-            f"4) Monitoraggio HRV e wellness giornaliero."
+            f"Immediate actions: 1) Reduce training intensity for 48-72h, "
+            f"2) Active recovery session, 3) Medical evaluation if necessary, "
+            f"4) Daily HRV and wellness monitoring."
         )
 
         supporting_data = json.dumps({
@@ -202,21 +202,21 @@ class InsightsGenerator:
         title = f"{player.first_name} {player.last_name}: Alert Wellness ({metrics_str})"
 
         description = (
-            f"Giocatore mostra valori wellness preoccupanti negli ultimi 7 giorni. "
-            f"Metriche sotto soglia: {metrics_str}. "
+            f"Player shows concerning wellness values in the last 7 days. "
+            f"Metrics below threshold: {metrics_str}. "
         )
 
         if "sleep" in alert_metrics:
-            description += f" Sonno medio: {avg_values.get('sleep_hours', 0):.1f}h (ottimale >7.5h)."
+            description += f" Average sleep: {avg_values.get('sleep_hours', 0):.1f}h (optimal >7.5h)."
         if "stress" in alert_metrics:
-            description += f" Stress medio: {avg_values.get('stress_rating', 0):.1f}/5 (ottimale <2.5)."
+            description += f" Average stress: {avg_values.get('stress_rating', 0):.1f}/5 (optimal <2.5)."
         if "fatigue" in alert_metrics:
-            description += f" Fatica media: {avg_values.get('fatigue_rating', 0):.1f}/5 (ottimale <3)."
+            description += f" Average fatigue: {avg_values.get('fatigue_rating', 0):.1f}/5 (optimal <3)."
 
         recommendation = (
-            f"Interventi suggeriti: 1) Colloquio individuale con giocatore, "
-            f"2) Valutare riduzione carico temporanea, "
-            f"3) Supporto psicologico/nutrizionale se necessario."
+            f"Suggested interventions: 1) Individual meeting with player, "
+            f"2) Evaluate temporary load reduction, "
+            f"3) Psychological/nutritional support if necessary."
         )
 
         supporting_data = json.dumps({
@@ -269,27 +269,27 @@ class InsightsGenerator:
 
         if is_on_track:
             priority = InsightPriority.LOW
-            title = f"{player.first_name} {player.last_name}: Obiettivo '{goal.title}' In Linea"
+            title = f"{player.first_name} {player.last_name}: Goal '{goal.title}' On Track"
             description = (
-                f"Il giocatore sta progredendo bene verso l'obiettivo '{goal.title}'. "
-                f"Progresso attuale: {goal.progress_pct:.0f}%, "
-                f"valore corrente: {goal.current_value:.1f} {goal.unit}. "
-                f"Target: {goal.target_value:.1f} {goal.unit} entro {goal.target_date}."
+                f"The player is progressing well towards goal '{goal.title}'. "
+                f"Current progress: {goal.progress_pct:.0f}%, "
+                f"current value: {goal.current_value:.1f} {goal.unit}. "
+                f"Target: {goal.target_value:.1f} {goal.unit} by {goal.target_date}."
             )
-            recommendation = "Continuare con il piano attuale. Monitoraggio periodico."
+            recommendation = "Continue with current plan. Periodic monitoring."
         else:
             priority = InsightPriority.MEDIUM
-            title = f"{player.first_name} {player.last_name}: Obiettivo '{goal.title}' A Rischio"
+            title = f"{player.first_name} {player.last_name}: Goal '{goal.title}' At Risk"
             description = (
-                f"L'obiettivo '{goal.title}' rischia di non essere raggiunto. "
-                f"Progresso attuale: {goal.progress_pct:.0f}%, "
-                f"giorni rimanenti: {goal.days_remaining}. "
+                f"Goal '{goal.title}' is at risk of not being achieved. "
+                f"Current progress: {goal.progress_pct:.0f}%, "
+                f"remaining days: {goal.days_remaining}. "
             )
             if predicted_final_value:
-                description += f"Valore previsto a fine periodo: {predicted_final_value:.1f} {goal.unit} (target: {goal.target_value:.1f})."
+                description += f"Predicted value at end period: {predicted_final_value:.1f} {goal.unit} (target: {goal.target_value:.1f})."
             recommendation = (
-                "Azioni correttive: 1) Rivedere piano allenamento per focus su metrica obiettivo, "
-                "2) Aumentare frequenza allenamenti specifici, 3) Colloquio motivazionale con giocatore."
+                "Corrective actions: 1) Review training plan to focus on target metric, "
+                "2) Increase frequency of specific training, 3) Motivational meeting with player."
             )
 
         supporting_data = json.dumps({
@@ -351,15 +351,15 @@ class InsightsGenerator:
 
         priority = InsightPriority.LOW
 
-        title = f"{player.first_name} {player.last_name}: Picco Performance in {metric_name}!"
+        title = f"{player.first_name} {player.last_name}: Performance Peak in {metric_name}!"
         description = (
-            f"Il giocatore ha raggiunto un picco di performance in {metric_name}. "
-            f"Valore: {current_value:.1f}, percentile storico: {percentile_vs_history:.0f}º. "
-            f"Uno dei migliori risultati personali!"
+            f"The player has reached a performance peak in {metric_name}. "
+            f"Value: {current_value:.1f}, historical percentile: {percentile_vs_history:.0f}th. "
+            f"One of the best personal results!"
         )
         recommendation = (
-            "Complimenti al giocatore! Analizzare i fattori che hanno contribuito al picco "
-            "(wellness, carico allenamento, motivazione) per replicare il successo."
+            "Congratulations to the player! Analyze the factors that contributed to the peak "
+            "(wellness, training load, motivation) to replicate success."
         )
 
         supporting_data = json.dumps({

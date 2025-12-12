@@ -159,10 +159,13 @@ services:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
       GF_INSTALL_PLUGINS: grafana-piechart-panel
+      GF_ALERTING_ENABLED: "true"
+      GF_UNIFIED_ALERTING_ENABLED: "true"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./infra/grafana-dashboards:/etc/grafana/provisioning/dashboards
       - ./infra/grafana-datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml
+      - ./infra/grafana-alerts:/etc/grafana/provisioning/alerting
     depends_on:
       - prometheus
     restart: unless-stopped
@@ -297,6 +300,40 @@ services:
       timeout: 10s
       retries: 3
 
+  # ====================
+  # DATABASE BACKUP
+  # ====================
+  db-backup:
+    build:
+      context: .
+      dockerfile: docker/backup/Dockerfile
+    container_name: football_club_platform_backup
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-football_club_platform}
+      DB_USER: ${POSTGRES_USER:-app}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      BACKUP_DIR: /backups
+      RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      # Optional S3/MinIO upload
+      S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT_URL:-http://minio:9000}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-minioadmin}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-minioadmin123}
+    volumes:
+      - backup_data:/backups
+      - ./backend/scripts:/usr/local/bin/scripts:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "test", "-f", "/backups/latest.sql.gz"]
+      interval: 1h
+      timeout: 30s
+      retries: 3
+
 volumes:
   postgres_data:
   redis_data:
@@ -305,6 +342,7 @@ volumes:
   grafana_data:
   tempo_data:
   backend_storage:
+  backup_data:
 
 networks:
   default:

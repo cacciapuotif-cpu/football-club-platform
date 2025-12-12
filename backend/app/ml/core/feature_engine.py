@@ -23,8 +23,8 @@ logger = logging.getLogger(__name__)
 
 class YouthSoccerFeatureEngine:
     """
-    Motore di feature engineering INNOVATIVO per giovani calciatori.
-    Feature specifiche per sviluppo giovanile e crescita atletica.
+    INNOVATIVE feature engineering engine for young soccer players.
+    Specific features for youth development and athletic growth.
     """
 
     def __init__(self, db_session: AsyncSession):
@@ -33,7 +33,7 @@ class YouthSoccerFeatureEngine:
 
     async def calculate_growth_aware_metrics(self, player_id: str, days_back: int = 90) -> Dict:
         """
-        Metriche che considerano lo sviluppo puberale e la crescita.
+        Metrics considering pubertal development and growth.
         """
         result = await self.db.execute(select(Player).where(Player.id == player_id))
         player = result.scalar_one_or_none()
@@ -41,11 +41,11 @@ class YouthSoccerFeatureEngine:
         if not player:
             return {}
 
-        # Età biologica vs cronologica
+        # Biological age vs chronological age
         biological_age = self._estimate_biological_age(player)
         age_factor = biological_age / player.age if player.age else 1.0
 
-        # Carico tollerabile età-specifico
+        # Age-specific tolerable load
         load_data = await self._get_training_load_data(player_id, days_back)
         tolerance_ratio = self._calculate_load_tolerance(load_data, age_factor)
 
@@ -58,7 +58,7 @@ class YouthSoccerFeatureEngine:
 
     async def calculate_skill_acquisition_metrics(self, player_id: str) -> Dict:
         """
-        Misura la velocità di apprendimento e adattamento.
+        Measures learning speed and adaptation.
         """
         technical_data = await self._get_technical_improvement_data(player_id)
         tactical_data = await self._get_tactical_learning_data(player_id)
@@ -75,7 +75,7 @@ class YouthSoccerFeatureEngine:
 
     async def calculate_mental_resilience_metrics(self, player_id: str) -> Dict:
         """
-        Metriche psicologiche specifiche per giovani atleti.
+        Psychological metrics specific for young athletes.
         """
         wellness_data = await self._get_wellness_data(player_id, 30)
         match_performance = await self._get_performance_under_pressure(player_id)
@@ -89,14 +89,14 @@ class YouthSoccerFeatureEngine:
 
     async def create_player_feature_vector(self, player_id: str) -> Dict:
         """
-        Crea un vettore di feature completo per il ML.
+        Creates a complete feature vector for ML.
         """
         growth_metrics = await self.calculate_growth_aware_metrics(player_id)
         skill_metrics = await self.calculate_skill_acquisition_metrics(player_id)
         mental_metrics = await self.calculate_mental_resilience_metrics(player_id)
         physical_metrics = await self._calculate_physical_profile(player_id)
 
-        # Feature composite innovative
+        # Innovative composite features
         composite_features = {
             "potential_gap_score": await self._calculate_potential_gap(player_id),
             "development_trajectory": await self._calculate_trajectory_slope(player_id),
@@ -112,25 +112,25 @@ class YouthSoccerFeatureEngine:
             "timestamp": datetime.utcnow().isoformat()
         }
 
-    # ===== METODI PRIVATI PER CALCOLI COMPLESSI =====
+    # ===== PRIVATE METHODS FOR COMPLEX CALCULATIONS =====
 
     def _estimate_biological_age(self, player: Player) -> float:
-        """Stima età biologica basata su sviluppo fisico."""
-        # Implementazione semplificata - in produzione usare metriche antropometriche
+        """Estimates biological age based on physical development."""
+        # Simplified implementation - use anthropometric metrics in production
         base_age = player.age or 16
-        # Aggiustamento basato su altezza/peso vs medie età
+        # Adjustment based on height/weight vs age averages
         height_factor = 1.0
         if player.height and player.weight:
-            # Logica semplificata per demo
+            # Simplified logic for demo
             bmi = player.weight / ((player.height / 100) ** 2)
-            if bmi > 22:  # Sviluppo avanzato
+            if bmi > 22:  # Advanced development
                 height_factor = 1.1
-            elif bmi < 18:  # Sviluppo ritardato
+            elif bmi < 18:  # Delayed development
                 height_factor = 0.9
         return base_age * height_factor
 
     def _calculate_load_tolerance(self, load_data: List, age_factor: float) -> float:
-        """Calcola rapporto carico tollerato vs carico applicato."""
+        """Calculates tolerated load vs applied load ratio."""
         if not load_data:
             return 0.5
 
@@ -139,11 +139,11 @@ class YouthSoccerFeatureEngine:
             return 0.5
 
         avg_load = np.mean(loads)
-        max_tolerable = 100 * age_factor  # Semplificato
+        max_tolerable = 100 * age_factor  # Simplified
         return min(avg_load / max_tolerable, 1.0) if max_tolerable > 0 else 0.5
 
     def _calculate_learning_velocity(self, tech_data: List) -> float:
-        """Calcola velocità di apprendimento skills tecniche."""
+        """Calculates learning velocity of technical skills."""
         if len(tech_data) < 2:
             return 0.5
 
@@ -156,8 +156,8 @@ class YouthSoccerFeatureEngine:
         return float(np.mean(improvements)) if improvements else 0.0
 
     async def _calculate_potential_gap(self, player_id: str) -> float:
-        """Calcola il gap tra potenziale stimato e performance attuale."""
-        # Implementazione semplificata
+        """Calculates the gap between estimated potential and current performance."""
+        # Simplified implementation
         current_perf = await self._get_current_performance(player_id)
         estimated_potential = await self._estimate_potential(player_id)
 
@@ -166,35 +166,35 @@ class YouthSoccerFeatureEngine:
         return 0.7  # Default
 
     async def _get_training_load_data(self, player_id: str, days: int) -> List:
-        """Recupera dati carico allenamento."""
-        # Query semplificata - in produzione fare join con player_sessions
+        """Fetches training load data."""
+        # Simplified query - in production join with player_sessions
         cutoff_date = datetime.utcnow() - timedelta(days=days)
-        # TODO: Implementare query reale quando player_session_data sarà disponibile
+        # TODO: Implement real query when player_session_data is available
         return []
 
     async def _get_technical_improvement_data(self, player_id: str) -> List:
-        """Recupera dati miglioramento tecnico."""
-        # TODO: Query su TechnicalStats ordinata per data
+        """Fetches technical improvement data."""
+        # TODO: Query TechnicalStats ordered by date
         return []
 
     async def _get_tactical_learning_data(self, player_id: str) -> List:
-        """Recupera dati apprendimento tattico."""
-        # TODO: Query su TacticalCognitive ordinata per data
+        """Fetches tactical learning data."""
+        # TODO: Query TacticalCognitive ordered by date
         return []
 
     async def _get_wellness_data(self, player_id: str, days: int) -> List:
-        """Recupera dati wellness."""
-        # TODO: Query su WellnessData
+        """Fetches wellness data."""
+        # TODO: Query WellnessData
         return []
 
     async def _get_current_performance(self, player_id: str) -> float:
-        """Recupera performance corrente."""
-        # TODO: Implementare logica reale
+        """Fetches current performance."""
+        # TODO: Implement real logic
         return 0.7
 
     async def _estimate_potential(self, player_id: str) -> float:
-        """Stima potenziale del giocatore."""
-        # TODO: Implementare algoritmo di stima potenziale
+        """Estimates player potential."""
+        # TODO: Implement potential estimation algorithm
         return 0.85
 
     # Altri metodi privati semplificati per demo

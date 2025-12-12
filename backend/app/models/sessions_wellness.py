@@ -129,7 +129,7 @@ class Feature(SQLModel, table=True):
     tenant_id: UUID = Field(primary_key=True)
     athlete_id: UUID = Field(primary_key=True)
     feature_name: str = Field(primary_key=True, max_length=120)
-    event_ts: datetime = Field(primary_key=True)
+    event_ts: datetime = Field(sa_column=Column(DateTime(timezone=True), primary_key=True, nullable=False))
     feature_value: float
     created_at: datetime = Field(
         default_factory=datetime.utcnow,

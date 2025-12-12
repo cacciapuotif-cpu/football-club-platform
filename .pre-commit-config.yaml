@@ -40,3 +40,21 @@ repos:
         files: ^backend/app/
         args: [--ignore-missing-imports]
         additional_dependencies: [types-all]
+
+  # Custom hooks for database validation
+  - repo: local
+    hooks:
+      - id: schema-validation
+        name: Validate Database Schema
+        entry: bash -c 'if docker-compose ps backend | grep -q "Up"; then docker-compose exec -T backend python scripts/check_schema.py; else echo "⚠️  Backend not running, skipping schema validation"; fi'
+        language: system
+        pass_filenames: false
+        files: ^backend/app/models/.*\.py$
+        stages: [commit]
+
+      - id: detect-secrets
+        name: Detect Secrets
+        entry: bash -c 'git diff --cached --name-only | xargs grep -i "password\|secret\|api_key\|token" && echo "⚠️  Potential secret detected!" && exit 1 || exit 0'
+        language: system
+        pass_filenames: false
+        stages: [commit]

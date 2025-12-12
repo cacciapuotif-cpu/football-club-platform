@@ -69,7 +69,8 @@ async def get_current_user(
 ) -> User:
     """Authenticate request and set session-level RLS context."""
     if settings.SKIP_AUTH:
-        tenant_id = UUID("00000000-0000-0000-0000-0000000000aa")
+        # Use demo-fc organization ID to match seeded data
+        tenant_id = UUID("c9f3cc1a-bcb0-4629-b00e-a8778d1b44a3")
         user_id = UUID("00000000-0000-0000-0000-0000000000ab")
         user = User(
             id=user_id,
@@ -86,7 +87,6 @@ async def get_current_user(
             user_id=str(user_id),
             user_role=user.role.value,
         )
-        setattr(user, "permissions", [])
         return user
 
     if not credentials:
@@ -122,7 +122,6 @@ async def get_current_user(
         user_id=str(user_uuid),
         user_role=resolved_role.value,
     )
-    setattr(user, "permissions", [])
     return user
 
 

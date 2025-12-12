@@ -5,3 +5,11 @@ export type Team = {
   season_id?: string | null
 }
 
+export type TeamListResponse = {
+  teams: Team[]
+  total: number
+  page: number
+  page_size: number
+  pages: number
+}
+

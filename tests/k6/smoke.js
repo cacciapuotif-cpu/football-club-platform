@@ -3,6 +3,7 @@
  *
  * Validates DEMO_10x10 requirements:
  * - Health endpoints functional
+ * - Teams endpoint with ≥2 teams (TeamPicker requirement)
  * - 10 players present
  * - Each player has ≥10 training sessions
  * - Each player has 7-day predictions
@@ -84,7 +85,49 @@ export default function () {
   });
 
   // -------------------------------------------------------------------------
-  // 2. Players Endpoint
+  // 2. Teams Endpoint (TeamPicker requirement)
+  // -------------------------------------------------------------------------
+  group('teams', () => {
+    const teamsRes = http.get(`${BASE_URL}/teams`);
+
+    check(teamsRes, {
+      'GET /teams returns 200': (r) => r.status === 200,
+      'teams response time < 300ms': (r) => r.timings.duration < 300,
+      'teams list is not empty': (r) => {
+        try {
+          const body = JSON.parse(r.body);
+          const teams = body.teams || body;
+          return Array.isArray(teams) && teams.length > 0;
+        } catch {
+          return false;
+        }
+      },
+      'teams list has ≥2 teams (TeamPicker requirement)': (r) => {
+        try {
+          const body = JSON.parse(r.body);
+          const teams = body.teams || body;
+          return Array.isArray(teams) && teams.length >= 2;
+        } catch {
+          return false;
+        }
+      },
+      'teams have required fields (id, name)': (r) => {
+        try {
+          const body = JSON.parse(r.body);
+          const teams = body.teams || body;
+          if (!Array.isArray(teams) || teams.length === 0) return false;
+
+          const firstTeam = teams[0];
+          return firstTeam.id && firstTeam.name;
+        } catch {
+          return false;
+        }
+      },
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // 3. Players Endpoint
   // -------------------------------------------------------------------------
   group('players', () => {
     const playersRes = http.get(`${BASE_URL}/players`);

@@ -41,6 +41,7 @@ class TeamResponse(TeamBase):
     organization_id: UUID
     created_at: datetime
     updated_at: datetime
+    players_count: Optional[int] = Field(None, description="Number of players in the team (calculated)")
 
     class Config:
         from_attributes = True

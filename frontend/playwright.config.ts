@@ -13,7 +13,7 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     headless: true,
-    trace: 'on-first-retry',
+    trace: 'on', // Always trace for ml-predictive tests
   },
   projects: [
     {

@@ -14,7 +14,7 @@ import type {
   AthleteContextResponse,
   WellnessPolicy,
 } from '@/types/wellness'
-import { API_URL } from '../api'
+import { API_URL, API_HOST, resolveApiUrl } from '../api'
 
 /**
  * Get wellness summary (player list with session counts)
@@ -71,11 +71,7 @@ export async function getPlayerWellnessEntries(
 /**
  * API base URL (for direct fetch if needed)
  */
-export const API_BASE = typeof window !== 'undefined'
-  ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000')
-  : (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000')
-
-const BASE_URL = API_URL || 'http://localhost:8000/api/v1'
+export const API_BASE = API_HOST
 
 const authHeaders = (): HeadersInit => {
   const headers: HeadersInit = { 'Content-Type': 'application/json' }
@@ -87,7 +83,8 @@ const authHeaders = (): HeadersInit => {
 }
 
 const buildUrl = (path: string, params?: Record<string, string | number | undefined | null>) => {
-  const url = new URL(path, BASE_URL)
+  // Costruisce un URL assoluto usando la configurazione normalizzata
+  const url = new URL(resolveApiUrl(path))
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') {

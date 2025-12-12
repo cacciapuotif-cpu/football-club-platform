@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { API_URL } from "@/lib/api";
+import { resolveApiUrl } from "@/lib/api";
 
 type SquadRow = {
   player_id: string;
@@ -23,7 +23,7 @@ export default function SquadTable() {
         setLoading(true);
 
         // Fetch players list
-        const playersResponse = await fetch(`${API_URL}/api/v1/analytics/players`);
+        const playersResponse = await fetch(resolveApiUrl("/analytics/players"));
         if (!playersResponse.ok) {
           throw new Error(`HTTP ${playersResponse.status} fetching players`);
         }
@@ -37,7 +37,7 @@ export default function SquadTable() {
         for (const p of playersToFetch) {
           try {
             const summaryResponse = await fetch(
-              `${API_URL}/api/v1/analytics/player/${p.id}/summary`
+              resolveApiUrl(`/analytics/player/${p.id}/summary`)
             );
 
             if (!summaryResponse.ok) {

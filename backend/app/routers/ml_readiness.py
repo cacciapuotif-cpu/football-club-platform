@@ -39,7 +39,7 @@ class PredictionPayload(BaseModel):
     model_version: str
 
 
-class ReadinessResponse(PredictionPayload):
+class MLReadinessResponse(PredictionPayload):
     player_id: UUID
     prediction_date: datetime
 
@@ -63,12 +63,12 @@ async def predict_readiness(
     )
 
 
-@router.get("/readiness/{player_id}", response_model=ReadinessResponse)
-async def get_player_readiness(
+@router.get("/readiness/{player_id}", response_model=MLReadinessResponse)
+async def get_ml_readiness_prediction(
     player_id: UUID,
     _: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
-) -> ReadinessResponse:
+) -> MLReadinessResponse:
     query = (
         select(MLPrediction)
         .where(MLPrediction.player_id == player_id)
@@ -86,7 +86,7 @@ async def get_player_readiness(
             detail="No predictions available for this player",
         )
 
-    return ReadinessResponse(
+    return MLReadinessResponse(
         player_id=player_id,
         prediction_date=prediction.prediction_date,
         expected_performance=prediction.expected_performance,

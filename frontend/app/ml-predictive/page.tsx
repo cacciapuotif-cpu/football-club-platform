@@ -1,70 +1,87 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { resolveApiUrl } from '@/lib/api'
+import ProgressRadar from '@/components/ml/ProgressRadar'
+import ProgressSparkline from '@/components/ml/ProgressSparkline'
+import MLPredictiveGuideModal from '@/components/ml/MLPredictiveGuideModal'
+import { PlayerBasic as Player } from '@/types/player'
 
-interface Player {
-  id: string
-  first_name: string
-  last_name: string
-  name: string
-  role: string
+interface ModelCard {
+  framework: string
+  version: string
+  training_date: string
+  features: string[]
+  metrics: Record<string, number>
+  description: string
 }
 
-interface PlayerMLSummary {
-  player_id: string
-  last_10_matches: number
-  avg_xg: number
-  avg_key_passes: number
-  avg_duels_won: number
-  trend_form_last_10: number
+interface ProgressScore {
+  window_days: number
+  score: number
+  trend: string
+  features: Record<string, number>
 }
 
-interface Prediction {
-  player_id: string
-  date: string
-  target: string
-  model_name: string
-  model_version: string
-  y_pred: number
-  y_proba: number | null
+interface ExplainabilityData {
+  sleep_quality: number
+  stress: number
+  fatigue: number
+  training_consistency: number
 }
 
-interface PredictionsResponse {
+interface ProgressResponse {
   player_id: string
-  items: Prediction[]
+  windows: Record<string, ProgressScore>
+  injury_risk?: number
+  explainability?: ExplainabilityData
+}
+
+interface PredictionResponse {
+  player_id: string
+  prediction_date: string
+  progress_score_30d: number
+  progress_score_60d: number
+  progress_score_90d: number
+  injury_risk?: number
+  explainability?: ExplainabilityData
 }
 
 export default function MLPredictivePage() {
   const [players, setPlayers] = useState<Player[]>([])
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>('')
-  const [summary, setSummary] = useState<PlayerMLSummary | null>(null)
-  const [predictions, setPredictions] = useState<PredictionsResponse | null>(null)
+  const [modelCard, setModelCard] = useState<ModelCard | null>(null)
+  const [progress, setProgress] = useState<ProgressResponse | null>(null)
+  const [prediction, setPrediction] = useState<PredictionResponse | null>(null)
   const [loading, setLoading] = useState(false)
-  const [loadingSummary, setLoadingSummary] = useState(false)
-  const [loadingPredictions, setLoadingPredictions] = useState(false)
-  const [retraining, setRetraining] = useState(false)
+  const [loadingModelCard, setLoadingModelCard] = useState(false)
+  const [loadingProgress, setLoadingProgress] = useState(false)
+  const [loadingPrediction, setLoadingPrediction] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showGuide, setShowGuide] = useState(false)
 
   useEffect(() => {
     fetchPlayers()
+    fetchModelCard()
   }, [])
 
   useEffect(() => {
     if (selectedPlayerId) {
-      fetchPlayerData()
+      fetchProgress()
+      fetchPrediction()
     } else {
-      setSummary(null)
-      setPredictions(null)
+      setProgress(null)
+      setPrediction(null)
     }
   }, [selectedPlayerId])
 
   const fetchPlayers = async () => {
     try {
       setLoading(true)
-      const response = await fetch('http://localhost:8000/api/v1/analytics/players')
+      const response = await fetch(resolveApiUrl('/players?limit=25'))
       if (!response.ok) throw new Error('Errore nel caricamento dei giocatori')
       const data = await response.json()
-      setPlayers(data)
+      setPlayers(data.items || data || [])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Errore sconosciuto')
     } finally {
@@ -72,75 +89,111 @@ export default function MLPredictivePage() {
     }
   }
 
-  const fetchPlayerData = async () => {
-    setError(null)
-    await Promise.all([fetchSummary(), fetchPredictions()])
-  }
-
-  const fetchSummary = async () => {
+  const fetchModelCard = async () => {
     try {
-      setLoadingSummary(true)
-      const response = await fetch(
-        `http://localhost:8000/api/v1/analytics/player/${selectedPlayerId}/summary`
-      )
-      if (!response.ok) throw new Error('Errore nel caricamento del summary')
-      const data = await response.json()
-      setSummary(data)
-    } catch (err) {
-      console.error('Error fetching summary:', err)
-      setSummary(null)
-    } finally {
-      setLoadingSummary(false)
-    }
-  }
-
-  const fetchPredictions = async () => {
-    try {
-      setLoadingPredictions(true)
-      const response = await fetch(
-        `http://localhost:8000/api/v1/analytics/player/${selectedPlayerId}/predictions`
-      )
-      if (!response.ok) throw new Error('Errore nel caricamento delle predizioni')
-      const data = await response.json()
-      setPredictions(data)
-    } catch (err) {
-      console.error('Error fetching predictions:', err)
-      setPredictions(null)
-    } finally {
-      setLoadingPredictions(false)
-    }
-  }
-
-  const handleRetrain = async () => {
-    try {
-      setRetraining(true)
-      setError(null)
-      const response = await fetch('http://localhost:8000/api/v1/analytics/retrain', {
-        method: 'POST',
-      })
-      if (!response.ok) throw new Error('Errore nel retrain dei modelli')
-      const result = await response.json()
-      alert(`Retrain completato: ${JSON.stringify(result)}`)
-      if (selectedPlayerId) {
-        fetchPlayerData()
+      setLoadingModelCard(true)
+      const response = await fetch(resolveApiUrl('/ml/model-card', { versioned: false }))
+      if (!response.ok) {
+        if (response.status === 503) {
+          setError('Nessun modello ML caricato. Esegui scripts/train_pytorch.py')
+        }
+        throw new Error('Errore nel caricamento del model card')
       }
+      const data = await response.json()
+      setModelCard(data)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Errore nel retrain')
+      console.error('Error fetching model card:', err)
+      // Non bloccare l'intera pagina se il model card non è disponibile
     } finally {
-      setRetraining(false)
+      setLoadingModelCard(false)
     }
   }
 
-  const getTrendColor = (trend: number) => {
-    if (trend > 0.1) return 'text-green-600'
-    if (trend < -0.1) return 'text-red-600'
-    return 'text-gray-600'
+  const fetchProgress = async () => {
+    try {
+      setLoadingProgress(true)
+      setError(null)
+      const response = await fetch(
+        resolveApiUrl(`/ml/progress?playerId=${selectedPlayerId}&windows=30,60,90`, {
+          versioned: false,
+        })
+      )
+      if (!response.ok) {
+        if (response.status === 404) {
+          const errorData = await response.json().catch(() => ({}))
+          throw new Error(errorData.detail || 'Dati insufficienti (min 30 giorni)')
+        }
+        throw new Error('Errore nel caricamento dei progressi')
+      }
+      const data = await response.json()
+      setProgress(data)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Errore nel caricamento dei progressi')
+      setProgress(null)
+    } finally {
+      setLoadingProgress(false)
+    }
   }
 
-  const getTrendIcon = (trend: number) => {
-    if (trend > 0.1) return '📈'
-    if (trend < -0.1) return '📉'
-    return '➡️'
+  const fetchPrediction = async () => {
+    try {
+      setLoadingPrediction(true)
+      const response = await fetch(
+        resolveApiUrl(`/ml/predict?playerId=${selectedPlayerId}`, { versioned: false })
+      )
+      if (!response.ok) {
+        if (response.status === 404) {
+          const errorData = await response.json().catch(() => ({}))
+          throw new Error(errorData.detail || 'Dati insufficienti per la predizione')
+        }
+        throw new Error('Errore nel caricamento della predizione')
+      }
+      const data = await response.json()
+      setPrediction(data)
+    } catch (err) {
+      console.error('Error fetching prediction:', err)
+      setPrediction(null)
+    } finally {
+      setLoadingPrediction(false)
+    }
+  }
+
+  const getTrendIcon = (trend: string) => {
+    switch (trend) {
+      case 'up':
+        return '📈'
+      case 'down':
+        return '📉'
+      default:
+        return '➡️'
+    }
+  }
+
+  const getTrendColor = (trend: string) => {
+    switch (trend) {
+      case 'up':
+        return 'text-green-600'
+      case 'down':
+        return 'text-red-600'
+      default:
+        return 'text-gray-600'
+    }
+  }
+
+  const getInjuryRiskColor = (risk?: number) => {
+    if (!risk) return 'text-gray-600'
+    if (risk < 0.3) return 'text-green-600'
+    if (risk < 0.5) return 'text-yellow-600'
+    if (risk < 0.7) return 'text-orange-600'
+    return 'text-red-600'
+  }
+
+  const getInjuryRiskLabel = (risk?: number) => {
+    if (!risk) return 'N/A'
+    if (risk < 0.3) return 'Basso'
+    if (risk < 0.5) return 'Medio'
+    if (risk < 0.7) return 'Alto'
+    return 'Molto Alto'
   }
 
   const selectedPlayer = players.find((p) => p.id === selectedPlayerId)
@@ -148,212 +201,216 @@ export default function MLPredictivePage() {
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl">
       <div className="mb-8">
-        <h1 className="text-4xl font-bold text-gray-800 mb-2">ML Predittivo</h1>
-        <p className="text-gray-600">
-          Analisi predittive basate su Machine Learning per performance e statistiche giocatori
-        </p>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <h1 className="text-4xl font-bold text-gray-800 mb-2">ML Predittivo</h1>
+            <p className="text-gray-600">
+              Analisi predittive basate su Machine Learning per progressi tecnico-tattici e rischio infortuni
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowGuide(true)}
+            className="rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 to-purple-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:from-blue-100 hover:to-purple-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            Apri guida rapida
+          </button>
+        </div>
       </div>
 
       {error && (
         <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
           <div className="flex justify-between items-center">
             <span>{error}</span>
-            <button onClick={() => setError(null)} className="text-red-700 hover:text-red-900">
+            <button
+              onClick={() => setError(null)}
+              className="text-red-700 hover:text-red-900"
+            >
               ×
             </button>
           </div>
         </div>
       )}
 
-      {/* Info Card */}
-      <div className="bg-gradient-to-r from-blue-50 to-purple-50 border-l-4 border-blue-500 p-6 mb-6">
-        <div className="flex">
-          <div className="flex-shrink-0">
-            <span className="text-3xl">🤖</span>
-          </div>
-          <div className="ml-3">
-            <h3 className="text-sm font-medium text-gray-800">Funzionalità ML</h3>
-            <div className="mt-2 text-sm text-gray-700">
-              <ul className="list-disc list-inside space-y-1">
-                <li>Summary statistiche ultimi 10 match (xG, key passes, duels won)</li>
-                <li>Predizioni automatiche basate su modelli ML</li>
-                <li>Trend form giocatore</li>
-                <li>Retrain modelli on-demand</li>
-              </ul>
+      {/* Model Info Card */}
+      {loadingModelCard ? (
+        <div className="bg-white rounded-lg shadow p-6 mb-6">
+          <div className="animate-pulse">Caricamento Model Info...</div>
+        </div>
+      ) : modelCard ? (
+        <div className="bg-gradient-to-r from-blue-50 to-purple-50 border-l-4 border-blue-500 p-6 mb-6">
+          <h3 className="text-lg font-semibold text-gray-800 mb-3">📊 Model Info</h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <p className="text-sm text-gray-600">Framework</p>
+              <p className="text-lg font-bold">{modelCard.framework}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Versione</p>
+              <p className="text-lg font-bold">{modelCard.version}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-600">Training Date</p>
+              <p className="text-lg font-bold">
+                {new Date(modelCard.training_date).toLocaleDateString('it-IT')}
+              </p>
             </div>
           </div>
+          {Object.keys(modelCard.metrics).length > 0 && (
+            <div className="mt-4">
+              <p className="text-sm text-gray-600 mb-2">Metriche</p>
+              <div className="flex gap-4">
+                {Object.entries(modelCard.metrics).map(([key, value]) => (
+                  <div key={key}>
+                    <span className="text-xs text-gray-500">{key}:</span>{' '}
+                    <span className="font-semibold">{value.toFixed(3)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-      </div>
+      ) : (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
+          <p className="text-yellow-800">
+            ⚠️ Nessun modello ML caricato. Esegui scripts/train_pytorch.py
+          </p>
+        </div>
+      )}
 
-      {/* Player Selection + Retrain */}
+      {/* Player Selection */}
       <div className="bg-white rounded-lg shadow p-6 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Seleziona Giocatore
-            </label>
-            <select
-              value={selectedPlayerId}
-              onChange={(e) => setSelectedPlayerId(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              disabled={loading}
-            >
-              <option value="">-- Seleziona un giocatore --</option>
-              {players.map((player) => (
-                <option key={player.id} value={player.id}>
-                  {player.name} ({player.role})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <button
-              onClick={handleRetrain}
-              disabled={retraining}
-              className="w-full px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:bg-gray-400 transition-colors font-medium"
-            >
-              {retraining ? '⏳ Retrain in corso...' : '🔄 Retrain Modelli'}
-            </button>
-          </div>
-        </div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Seleziona Giocatore
+        </label>
+        <select
+          value={selectedPlayerId}
+          onChange={(e) => setSelectedPlayerId(e.target.value)}
+          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          disabled={loading}
+        >
+          <option value="">-- Select a player --</option>
+          {players.map((player) => (
+            <option key={player.id} value={player.id}>
+              {player.first_name} {player.last_name}
+              {player.role_primary ? ` (${player.role_primary})` : ''}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Loading State */}
-      {(loadingSummary || loadingPredictions) && (
+      {(loadingProgress || loadingPrediction) && (
         <div className="flex justify-center py-12">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
         </div>
       )}
 
-      {/* Player Data */}
-      {selectedPlayerId && !loadingSummary && !loadingPredictions && (
+      {/* Progress Scores (30/60/90) */}
+      {selectedPlayerId && progress && !loadingProgress && (
         <>
-          {/* Summary Section */}
-          {summary && (
+          <div className="bg-white rounded-lg shadow p-6 mb-6">
+            <h2 className="text-2xl font-bold text-gray-800 mb-4">
+              📈 Progressi Tecnico-Tattici - {selectedPlayer?.first_name}{' '}
+              {selectedPlayer?.last_name}
+            </h2>
+
+            {/* Progress Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+              {['30', '60', '90'].map((window) => {
+                const windowData = progress.windows[window]
+                if (!windowData) return null
+
+                return (
+                  <div
+                    key={window}
+                    className="bg-gradient-to-br from-blue-50 to-purple-50 rounded-lg p-6 border-l-4 border-blue-500"
+                  >
+                    <div className="flex justify-between items-start mb-2">
+                      <h3 className="text-lg font-semibold text-gray-800">
+                        {window} giorni
+                      </h3>
+                      <span className={`text-2xl ${getTrendColor(windowData.trend)}`}>
+                        {getTrendIcon(windowData.trend)}
+                      </span>
+                    </div>
+                    <p className="text-4xl font-bold text-gray-900 mb-2">
+                      {windowData.score.toFixed(1)}
+                    </p>
+                    <p className={`text-sm font-medium ${getTrendColor(windowData.trend)}`}>
+                      Trend: {windowData.trend === 'up' ? 'In aumento' : windowData.trend === 'down' ? 'In calo' : 'Stabile'}
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Sparkline Chart */}
+            {progress.windows && Object.keys(progress.windows).length > 0 && (
+              <div className="mb-6">
+                <h3 className="text-lg font-semibold text-gray-800 mb-3">Trend Progressi</h3>
+                <ProgressSparkline
+                  data={Object.entries(progress.windows).map(([window, data]) => ({
+                    window,
+                    score: data.score,
+                    trend: data.trend,
+                  }))}
+                />
+              </div>
+            )}
+
+            {/* Radar Chart */}
+            {progress.explainability && (
+              <div className="mb-6">
+                <h3 className="text-lg font-semibold text-gray-800 mb-3">
+                  Analisi Multidimensionale
+                </h3>
+                <ProgressRadar data={progress.explainability} />
+              </div>
+            )}
+          </div>
+
+          {/* Injury Risk */}
+          {progress.injury_risk !== undefined && (
             <div className="bg-white rounded-lg shadow p-6 mb-6">
-              <h2 className="text-2xl font-bold text-gray-800 mb-4">
-                📊 Summary ML - {selectedPlayer?.name}
-              </h2>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-                <div className="bg-blue-50 rounded-lg p-4">
-                  <h3 className="text-sm font-medium text-gray-600 mb-1">Partite Analizzate</h3>
-                  <p className="text-2xl font-bold text-gray-800">
-                    {summary.last_10_matches}
+              <h2 className="text-2xl font-bold text-gray-800 mb-4">⚠️ Injury Risk</h2>
+              <div className="flex items-center gap-4">
+                <div className="flex-1">
+                  <p className="text-sm text-gray-600 mb-1">Rischio Infortunio</p>
+                  <p className={`text-4xl font-bold ${getInjuryRiskColor(progress.injury_risk)}`}>
+                    {(progress.injury_risk * 100).toFixed(1)}%
+                  </p>
+                  <p className={`text-lg font-medium ${getInjuryRiskColor(progress.injury_risk)}`}>
+                    {getInjuryRiskLabel(progress.injury_risk)}
                   </p>
                 </div>
-
-                <div className="bg-green-50 rounded-lg p-4">
-                  <h3 className="text-sm font-medium text-gray-600 mb-1">Media xG</h3>
-                  <p className="text-2xl font-bold text-gray-800">
-                    {summary.avg_xg.toFixed(2)}
-                  </p>
-                </div>
-
-                <div className="bg-yellow-50 rounded-lg p-4">
-                  <h3 className="text-sm font-medium text-gray-600 mb-1">Media Key Passes</h3>
-                  <p className="text-2xl font-bold text-gray-800">
-                    {summary.avg_key_passes.toFixed(2)}
-                  </p>
-                </div>
-
-                <div className="bg-purple-50 rounded-lg p-4">
-                  <h3 className="text-sm font-medium text-gray-600 mb-1">Media Duels Won</h3>
-                  <p className="text-2xl font-bold text-gray-800">
-                    {summary.avg_duels_won.toFixed(2)}
-                  </p>
-                </div>
-
-                <div className="bg-gradient-to-br from-blue-100 to-purple-100 rounded-lg p-4">
-                  <h3 className="text-sm font-medium text-gray-600 mb-1">
-                    Trend Form {getTrendIcon(summary.trend_form_last_10)}
-                  </h3>
-                  <p className={`text-2xl font-bold ${getTrendColor(summary.trend_form_last_10)}`}>
-                    {summary.trend_form_last_10 > 0 ? '+' : ''}
-                    {summary.trend_form_last_10.toFixed(2)}
-                  </p>
+                <div className="w-32 h-32 rounded-full border-8 flex items-center justify-center"
+                  style={{
+                    borderColor: progress.injury_risk < 0.3 ? '#10b981' :
+                                 progress.injury_risk < 0.5 ? '#f59e0b' :
+                                 progress.injury_risk < 0.7 ? '#f97316' : '#ef4444'
+                  }}
+                >
+                  <span className="text-2xl font-bold">
+                    {(progress.injury_risk * 100).toFixed(0)}%
+                  </span>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Predictions Section */}
-          {predictions && predictions.items.length > 0 && (
+          {/* Explainability */}
+          {progress.explainability && (
             <div className="bg-white rounded-lg shadow p-6">
-              <h2 className="text-2xl font-bold text-gray-800 mb-4">
-                🔮 Predizioni ML
-              </h2>
-
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                        Data
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                        Target
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                        Modello
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                        Versione
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                        Predizione
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                        Probabilità
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {predictions.items.map((pred, idx) => (
-                      <tr key={idx} className="hover:bg-gray-50">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {new Date(pred.date).toLocaleDateString('it-IT')}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {pred.target}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                          {pred.model_name}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                          {pred.model_version}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="px-2 py-1 text-sm font-medium bg-blue-100 text-blue-800 rounded">
-                            {pred.y_pred.toFixed(3)}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {pred.y_proba !== null ? `${(pred.y_proba * 100).toFixed(1)}%` : '-'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <h2 className="text-2xl font-bold text-gray-800 mb-4">🔍 Explainability</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {Object.entries(progress.explainability).map(([key, value]) => (
+                  <div key={key} className="bg-gray-50 rounded-lg p-4">
+                    <p className="text-sm text-gray-600 mb-1">{key}</p>
+                    <p className="text-2xl font-bold text-gray-800">{value.toFixed(2)}</p>
+                  </div>
+                ))}
               </div>
-
-              {predictions.items.length === 0 && (
-                <div className="text-center py-8 text-gray-500">
-                  Nessuna predizione disponibile per questo giocatore
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* No Data Message */}
-          {!summary && !predictions && (
-            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-8 text-center">
-              <p className="text-gray-700">
-                Nessun dato ML disponibile per questo giocatore.
-                <br />
-                Potrebbero non esserci abbastanza dati storici o il giocatore non ha partite registrate.
-              </p>
             </div>
           )}
         </>
@@ -363,15 +420,24 @@ export default function MLPredictivePage() {
       {!selectedPlayerId && !loading && (
         <div className="bg-white rounded-lg shadow p-12 text-center">
           <div className="text-6xl mb-4">🤖</div>
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">
-            Seleziona un giocatore
-          </h2>
+          <h2 className="text-2xl font-bold text-gray-800 mb-2">Select a player</h2>
           <p className="text-gray-600">
-            Scegli un giocatore dal menu a tendina per visualizzare le analisi predittive ML
+            Choose a player from the dropdown to view ML predictive analytics
           </p>
         </div>
       )}
+
+      {/* No Data Message */}
+      {selectedPlayerId && !loadingProgress && !progress && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-8 text-center">
+          <p className="text-gray-700">
+            Dati insufficienti per questo giocatore.
+            <br />
+            Assicurati che ci siano almeno 30 giorni di dati disponibili.
+          </p>
+        </div>
+      )}
+      <MLPredictiveGuideModal open={showGuide} onClose={() => setShowGuide(false)} />
     </div>
   )
 }
-

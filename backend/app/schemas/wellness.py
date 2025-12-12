@@ -85,9 +85,9 @@ class WellnessSummary(BaseModel):
     """Schema for wellness summary table - aggregated player wellness stats."""
 
     player_id: UUID
-    cognome: str
-    nome: str
-    ruolo: str
+    last_name: str
+    first_name: str
+    role: str
     wellness_sessions_count: int
     last_entry_date: date | None
 

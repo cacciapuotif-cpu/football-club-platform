@@ -11,7 +11,7 @@ import {
   Legend,
   Tooltip,
 } from "recharts";
-import { API_URL } from "@/lib/api";
+import { resolveApiUrl } from "@/lib/api";
 
 type RadarDatum = { metric: string; value: number; fullMark: number };
 
@@ -29,7 +29,7 @@ export default function PlayerRadar({ playerId }: PlayerRadarProps) {
       try {
         setLoading(true);
         const response = await fetch(
-          `${API_URL}/api/v1/analytics/player/${playerId}/summary`
+          resolveApiUrl(`/analytics/player/${playerId}/summary`)
         );
 
         if (!response.ok) {

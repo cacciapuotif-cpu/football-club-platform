@@ -94,21 +94,21 @@ async def send_email_notification(alert: Dict, email: str) -> bool:
                 <h2 style="margin: 0;">⚠️ Alert {alert['type']}</h2>
             </div>
             <div style="padding: 20px; border: 1px solid #E5E7EB; border-radius: 0 0 8px 8px;">
-                <p><strong>Giocatore:</strong> {alert.get('player_name', 'N/A')}</p>
-                <p><strong>Tipo:</strong> {alert['type']}</p>
-                <p><strong>Livello:</strong> {alert.get('level', 'warning').upper()}</p>
-                <p><strong>Messaggio:</strong> {alert['message']}</p>
-                <p><strong>Data:</strong> {alert.get('date', 'N/A')}</p>
+                <p><strong>Player:</strong> {alert.get('player_name', 'N/A')}</p>
+                <p><strong>Type:</strong> {alert['type']}</p>
+                <p><strong>Level:</strong> {alert.get('level', 'warning').upper()}</p>
+                <p><strong>Message:</strong> {alert['message']}</p>
+                <p><strong>Date:</strong> {alert.get('date', 'N/A')}</p>
                 <hr style="border: 1px solid #E5E7EB; margin: 20px 0;">
                 <p>
                     <a href="{settings.FRONTEND_URL}/players/{alert.get('player_id', '')}"
                        style="background-color: #3B82F6; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">
-                        Vedi Profilo Giocatore
+                        View Player Profile
                     </a>
                 </p>
             </div>
             <p style="color: #6B7280; font-size: 12px; margin-top: 20px;">
-                Questa è una notifica automatica da Football Club Platform.
+                This is an automated notification from Football Club Platform.
             </p>
         </body>
         </html>

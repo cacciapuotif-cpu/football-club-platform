@@ -15,12 +15,12 @@ if TYPE_CHECKING:
 class TrainingArea(str, Enum):
     """6 training areas."""
 
-    TECHNICAL = "Tecnico"
-    TACTICAL_COGNITIVE = "Tattico/Cognitivo"
-    PHYSICAL = "Fisico"
-    PSYCHOLOGICAL = "Psicologico/Mentale"
-    LIFESTYLE_RECOVERY = "Lifestyle/Recupero"
-    MEDICAL_PREVENTION = "Medico/Prevenzione"
+    TECHNICAL = "TECHNICAL"
+    TACTICAL_COGNITIVE = "TACTICAL_COGNITIVE"
+    PHYSICAL = "PHYSICAL"
+    PSYCHOLOGICAL_MENTAL = "PSYCHOLOGICAL_MENTAL"
+    LIFESTYLE_RECOVERY = "LIFESTYLE_RECOVERY"
+    MEDICAL_PREVENTION = "MEDICAL_PREVENTION"
 
 
 class TaskStatus(str, Enum):

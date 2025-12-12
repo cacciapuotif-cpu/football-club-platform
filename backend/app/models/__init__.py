@@ -26,7 +26,8 @@ from app.models.team import Season, Team
 from app.models.test import PhysicalTest, TacticalTest, TechnicalTest
 from app.models.wellness import WellnessData
 from app.models.user import User
-from app.models.video import Video, VideoEvent
+# Video models replaced by video_analysis.py
+from app.models.video_analysis import VideoAsset, VideoEvent, VideoClip, TrackingData
 from app.models.sessions_wellness import (
     Athlete,
     Session,
@@ -49,6 +50,18 @@ from app.models.wellness_eav import WellnessSession, WellnessMetric
 from app.models.training_eav import TrainingAttendance, TrainingMetric
 from app.models.match_eav import MatchMetric, MatchPlayerPosition
 from app.models.catalog import MetricCatalog, DataQualityLog, DataCompleteness
+
+# Data Hub models
+from app.models.import_jobs import DataImportJob
+
+# Questionnaire models
+from app.models.questionnaires import (
+    Questionnaire,
+    QuestionnaireItem,
+    QuestionnaireLink,
+    QuestionnaireResponse,
+    QuestionnaireAnswer,
+)
 
 __all__ = [
     "User",
@@ -73,8 +86,10 @@ __all__ = [
     "TrainingPlan",
     "PlanTask",
     "PlanAdherence",
-    "Video",
+    "VideoAsset",
     "VideoEvent",
+    "VideoClip",
+    "TrackingData",
     "SensorData",
     "MLPrediction",
     "MLModelVersion",
@@ -106,4 +121,12 @@ __all__ = [
     "Feature",
     "Prediction",
     "Alert",
+    # Data Hub models
+    "DataImportJob",
+    # Questionnaire models
+    "Questionnaire",
+    "QuestionnaireItem",
+    "QuestionnaireLink",
+    "QuestionnaireResponse",
+    "QuestionnaireAnswer",
 ]

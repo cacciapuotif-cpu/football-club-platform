@@ -2,7 +2,9 @@
  * API client for player progress endpoints.
  */
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1'
+import { resolveApiUrl } from '../api'
+
+const buildUrl = (path: string) => resolveApiUrl(path)
 
 export interface PlayerOverview {
   player_id: string
@@ -131,15 +133,15 @@ export interface AlertsResponse {
 
 async function fetchWithAuth(url: string, options: RequestInit = {}) {
   const token = localStorage.getItem('access_token')
-  const headers: HeadersInit = {
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...options.headers,
+    ...(options.headers as Record<string, string> || {}),
   }
-  
+
   if (token) {
     headers['Authorization'] = `Bearer ${token}`
   }
-  
+
   const response = await fetch(url, { ...options, headers })
   
   if (!response.ok) {
@@ -153,7 +155,7 @@ export async function getPlayerOverview(
   playerId: string,
   period: '7d' | '28d' | '30d' | '90d' = '28d'
 ): Promise<PlayerOverview> {
-  return fetchWithAuth(`${API_BASE}/players/${playerId}/overview?period=${period}`)
+  return fetchWithAuth(buildUrl(`/players/${playerId}/overview?period=${period}`))
 }
 
 export async function getPlayerProgress(
@@ -173,7 +175,7 @@ export async function getPlayerProgress(
   if (params.metrics) queryParams.set('metrics', params.metrics)
   if (params.grouping) queryParams.set('grouping', params.grouping)
   
-  return fetchWithAuth(`${API_BASE}/players/${playerId}/progress?${queryParams.toString()}`)
+  return fetchWithAuth(buildUrl(`/players/${playerId}/progress?${queryParams.toString()}`))
 }
 
 export async function getPlayerTrainingLoad(
@@ -187,7 +189,7 @@ export async function getPlayerTrainingLoad(
   if (params.window_short) queryParams.set('window_short', params.window_short.toString())
   if (params.window_long) queryParams.set('window_long', params.window_long.toString())
   
-  return fetchWithAuth(`${API_BASE}/players/${playerId}/training-load?${queryParams.toString()}`)
+  return fetchWithAuth(buildUrl(`/players/${playerId}/training-load?${queryParams.toString()}`))
 }
 
 export async function getPlayerMatchSummary(
@@ -201,7 +203,7 @@ export async function getPlayerMatchSummary(
   if (params.date_from) queryParams.set('date_from', params.date_from)
   if (params.date_to) queryParams.set('date_to', params.date_to)
   
-  return fetchWithAuth(`${API_BASE}/players/${playerId}/match-summary?${queryParams.toString()}`)
+  return fetchWithAuth(buildUrl(`/players/${playerId}/match-summary?${queryParams.toString()}`))
 }
 
 export async function getPlayerReadiness(
@@ -215,7 +217,7 @@ export async function getPlayerReadiness(
   if (params.date_from) queryParams.set('date_from', params.date_from)
   if (params.date_to) queryParams.set('date_to', params.date_to)
   
-  return fetchWithAuth(`${API_BASE}/players/${playerId}/readiness?${queryParams.toString()}`)
+  return fetchWithAuth(buildUrl(`/players/${playerId}/readiness?${queryParams.toString()}`))
 }
 
 export async function getPlayerAlerts(
@@ -229,6 +231,6 @@ export async function getPlayerAlerts(
   if (params.date_from) queryParams.set('date_from', params.date_from)
   if (params.date_to) queryParams.set('date_to', params.date_to)
   
-  return fetchWithAuth(`${API_BASE}/players/${playerId}/alerts?${queryParams.toString()}`)
+  return fetchWithAuth(buildUrl(`/players/${playerId}/alerts?${queryParams.toString()}`))
 }
 

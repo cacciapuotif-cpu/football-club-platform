@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
-import { API_URL } from "@/lib/api";
+import { resolveApiUrl } from "@/lib/api";
 
 type TrendPoint = { idx: number; xg: number; keyPasses: number };
 
@@ -29,7 +29,7 @@ export default function PlayerTrend({ playerId }: PlayerTrendProps) {
       try {
         setLoading(true);
         const response = await fetch(
-          `${API_URL}/api/v1/analytics/player/${playerId}/summary`
+          resolveApiUrl(`/analytics/player/${playerId}/summary`)
         );
 
         if (!response.ok) {

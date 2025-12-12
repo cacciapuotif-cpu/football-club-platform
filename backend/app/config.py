@@ -39,29 +39,29 @@ class Settings(BaseSettings):
     # Frontend should use port 3000 (FCP_WEB_PORT=3000)
     SKIP_AUTH: bool = False
 
-    ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:8000"
+    ALLOWED_ORIGINS: list[str] = Field(default=["http://localhost:3000", "http://localhost:8000"])
     CORS_ALLOW_CREDENTIALS: bool = True
     CORS_MAX_AGE: int = 3600
 
-#     @field_validator("ALLOWED_ORIGINS", mode="before")
-#     @classmethod
-#     def parse_origins(cls, value: str | list[str]) -> list[str]:
-#         """Parse comma-separated list of allowed origins for CORS."""
-#         if isinstance(value, list):
-#             return [origin.strip() for origin in value if origin]
-#         if isinstance(value, str):
-#             stripped = value.strip()
-#             if stripped.startswith("["):
-#                 try:
-#                     import json
-# 
-#                     parsed = json.loads(stripped)
-#                     if isinstance(parsed, list):
-#                         return [str(item).strip() for item in parsed if str(item).strip()]
-#                 except (json.JSONDecodeError, TypeError):
-#                     pass
-#             return [origin.strip() for origin in stripped.split(",") if origin.strip()]
-#         raise TypeError("ALLOWED_ORIGINS must be str or list[str]")
+    @field_validator("ALLOWED_ORIGINS", mode="before")
+    @classmethod
+    def parse_origins(cls, value: str | list[str]) -> list[str]:
+        """Parse comma-separated list of allowed origins for CORS."""
+        if isinstance(value, list):
+            return [origin.strip() for origin in value if origin]
+        if isinstance(value, str):
+            stripped = value.strip()
+            if stripped.startswith("["):
+                try:
+                    import json
+
+                    parsed = json.loads(stripped)
+                    if isinstance(parsed, list):
+                        return [str(item).strip() for item in parsed if str(item).strip()]
+                except (json.JSONDecodeError, TypeError):
+                    pass
+            return [origin.strip() for origin in stripped.split(",") if origin.strip()]
+        raise TypeError("ALLOWED_ORIGINS must be str or list[str]")
 
     # Database
     DATABASE_URL: str

@@ -33,14 +33,7 @@ import {
   type ReadinessResponse,
   type AlertsResponse,
 } from '@/lib/api/player-progress'
-
-interface Player {
-  id: string
-  first_name: string
-  last_name: string
-  jersey_number: number | null
-  role_primary: string
-}
+import { PlayerBasic as Player } from '@/types/player'
 
 const WELLNESS_METRICS = [
   { key: 'sleep_hours', label: 'Ore Sonno', color: '#8b5cf6' },

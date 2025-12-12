@@ -3,23 +3,47 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { Team } from '@/types/team'
 
 export default function NewPlayerPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [teams, setTeams] = useState<Team[]>([])
 
   useEffect(() => {
     // Skip authentication in development mode
     if (process.env.NEXT_PUBLIC_SKIP_AUTH === 'true') {
+      loadTeams()
       return
     }
 
     const token = localStorage.getItem('access_token')
     if (!token) {
       router.push('/login')
+      return
     }
+    loadTeams()
   }, [router])
+
+  const loadTeams = async () => {
+    try {
+      const token = localStorage.getItem('access_token')
+      const headers: HeadersInit = {
+        'Content-Type': 'application/json',
+      }
+      if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
+        headers['Authorization'] = `Bearer ${token}`
+      }
+      const response = await fetch('http://localhost:8000/api/v1/teams/')
+      if (response.ok) {
+        const data = await response.json()
+        setTeams(data.teams || data)
+      }
+    } catch (err) {
+      console.error('Error loading teams:', err)
+    }
+  }
 
   const [formData, setFormData] = useState({
     first_name: '',
@@ -38,6 +62,7 @@ export default function NewPlayerPage() {
     jersey_number: '',
     height_cm: '',
     weight_kg: '',
+    team_id: '',
     is_minor: false,
     guardian_name: '',
     guardian_email: '',
@@ -71,6 +96,7 @@ export default function NewPlayerPage() {
         height_cm: formData.height_cm ? parseFloat(formData.height_cm) : null,
         weight_kg: formData.weight_kg ? parseFloat(formData.weight_kg) : null,
         role_secondary: formData.role_secondary || null,
+        team_id: formData.team_id || null,
         consent_date: formData.consent_given ? new Date().toISOString() : null,
       }
 
@@ -140,7 +166,7 @@ export default function NewPlayerPage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Cognome *
+                Last Name *
               </label>
               <input
                 type="text"
@@ -243,6 +269,36 @@ export default function NewPlayerPage() {
                 onChange={handleChange}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+            </div>
+          </div>
+        </div>
+
+        {/* Squadra */}
+        <div>
+          <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Squadra</h2>
+          <div className="bg-blue-50 border-l-4 border-blue-400 p-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Seleziona Squadra
+              </label>
+              <select
+                name="team_id"
+                value={formData.team_id}
+                onChange={handleChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+              >
+                <option value="">Nessuna squadra</option>
+                {teams.map(team => (
+                  <option key={team.id} value={team.id}>
+                    {team.name} {team.category ? `(${team.category})` : ''}
+                  </option>
+                ))}
+              </select>
+              {formData.team_id && (
+                <p className="mt-2 text-sm text-gray-600">
+                  Squadra selezionata: {teams.find(t => t.id === formData.team_id)?.name || 'Sconosciuta'}
+                </p>
+              )}
             </div>
           </div>
         </div>

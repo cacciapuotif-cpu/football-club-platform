@@ -4,10 +4,8 @@ import type {
   SessionsPageResponse,
   TeamOption,
 } from '@/types/sessions'
-import type { Team } from '@/types/teams'
-import { API_URL } from '../api'
-
-const BASE_URL = API_URL || 'http://localhost:8000/api/v1'
+import type { TeamListResponse } from '@/types/teams'
+import { resolveApiUrl } from '../api'
 
 const withAuthHeaders = (): HeadersInit => {
   const headers: HeadersInit = {
@@ -25,7 +23,8 @@ const withAuthHeaders = (): HeadersInit => {
 }
 
 const buildUrl = (path: string, params?: Record<string, string | number | undefined | null>) => {
-  const url = new URL(path, BASE_URL)
+  // Costruisce un URL assoluto usando la configurazione normalizzata
+  const url = new URL(resolveApiUrl(path))
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') {
@@ -85,8 +84,8 @@ export const fetchSessionSnapshot = async (
 export const fetchTeams = async (): Promise<TeamOption[]> => {
   const url = buildUrl('/teams')
   const res = await fetch(url, { headers: withAuthHeaders() })
-  const teams = await handleResponse<Team[]>(res)
-  return teams.map((team) => ({
+  const response = await handleResponse<TeamListResponse>(res)
+  return response.teams.map((team) => ({
     id: team.id,
     name: [team.name, team.category].filter(Boolean).join(' • ') || 'Team',
   }))

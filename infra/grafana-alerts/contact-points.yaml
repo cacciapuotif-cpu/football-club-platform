@@ -1,0 +1,79 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Slack - Platform Alerts
+    receivers:
+      - uid: slack_platform
+        type: slack
+        settings:
+          url: ${SLACK_WEBHOOK_URL}
+          username: Football Club Platform
+          icon_emoji: ":soccer:"
+          title: "{{ .GroupLabels.alertname }}"
+          text: |
+            **Status**: {{ .Status }}
+            **Severity**: {{ .GroupLabels.severity }}
+            **Component**: {{ .GroupLabels.component }}
+
+            {{ range .Alerts }}
+            **Summary**: {{ .Annotations.summary }}
+            **Description**: {{ .Annotations.description }}
+            {{ end }}
+        disableResolveMessage: false
+
+  - orgId: 1
+    name: Email - Critical Alerts
+    receivers:
+      - uid: email_critical
+        type: email
+        settings:
+          addresses: ${ALERT_EMAIL_ADDRESSES}
+          singleEmail: true
+          message: |
+            {{ range .Alerts }}
+            Alert: {{ .Annotations.summary }}
+            Description: {{ .Annotations.description }}
+            Severity: {{ .GroupLabels.severity }}
+            Status: {{ .Status }}
+            {{ end }}
+
+  - orgId: 1
+    name: Discord - Platform Alerts
+    receivers:
+      - uid: discord_platform
+        type: discord
+        settings:
+          url: ${DISCORD_WEBHOOK_URL}
+          message: |
+            **Alert**: {{ .GroupLabels.alertname }}
+            **Status**: {{ .Status }}
+            **Severity**: {{ .GroupLabels.severity }}
+
+            {{ range .Alerts }}
+            {{ .Annotations.description }}
+            {{ end }}
+        disableResolveMessage: false
+
+  - orgId: 1
+    name: PagerDuty - Production Incidents
+    receivers:
+      - uid: pagerduty_prod
+        type: pagerduty
+        settings:
+          integrationKey: ${PAGERDUTY_INTEGRATION_KEY}
+          severity: critical
+          class: Platform Alert
+          component: {{ .GroupLabels.component }}
+          group: {{ .GroupLabels.severity }}
+        disableResolveMessage: false
+
+  - orgId: 1
+    name: Webhook - Custom Integration
+    receivers:
+      - uid: webhook_custom
+        type: webhook
+        settings:
+          url: ${CUSTOM_WEBHOOK_URL}
+          httpMethod: POST
+          maxAlerts: 0

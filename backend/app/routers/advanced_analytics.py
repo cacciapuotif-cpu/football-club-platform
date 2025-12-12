@@ -603,7 +603,7 @@ def _calculate_consistency(data: List[float]) -> float:
 # NEW ML ANALYTICS ENDPOINTS
 # ============================================
 
-from app.models.analytics import PlayerMatchStat, PlayerPrediction
+from app.models.analytics import LegacyPlayerMatchStat, PlayerPrediction
 from app.schemas.ml_analytics import (
     PlayerMLSummary,
     PredictionsListResponse,
@@ -626,9 +626,9 @@ async def get_player_ml_summary(
     """Get player ML summary based on recent match stats."""
     # Fetch last 10 match stats
     stats_stmt = (
-        select(PlayerMatchStat)
-        .where(PlayerMatchStat.player_id == player_id)
-        .order_by(PlayerMatchStat.id.desc())
+        select(LegacyPlayerMatchStat)
+        .where(LegacyPlayerMatchStat.player_id == player_id)
+        .order_by(LegacyPlayerMatchStat.id.desc())
         .limit(10)
     )
     stats_result = await session.execute(stats_stmt)

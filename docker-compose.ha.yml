@@ -1,0 +1,176 @@
+# High Availability Configuration
+# PostgreSQL Primary-Standby Replication + PgBouncer Connection Pooling
+#
+# Usage:
+#   docker-compose -f docker-compose.prod.yml -f docker-compose.ha.yml up -d
+
+services:
+  # ====================
+  # PRIMARY DATABASE
+  # ====================
+  db:
+    image: postgres:16-alpine
+    container_name: football_club_platform_db_primary
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: ${POSTGRES_DB:-football_club_platform}
+      POSTGRES_REPLICATION_USER: replicator
+      POSTGRES_REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-repl_password}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --data-checksums"
+    command: |
+      postgres
+        -c wal_level=replica
+        -c max_wal_senders=10
+        -c max_replication_slots=10
+        -c hot_standby=on
+        -c hot_standby_feedback=on
+        -c shared_buffers=256MB
+        -c effective_cache_size=1GB
+        -c maintenance_work_mem=128MB
+        -c checkpoint_completion_target=0.9
+        -c wal_buffers=16MB
+        -c default_statistics_target=100
+        -c random_page_cost=1.1
+        -c effective_io_concurrency=200
+        -c work_mem=16MB
+        -c min_wal_size=1GB
+        -c max_wal_size=4GB
+        -c max_worker_processes=4
+        -c max_parallel_workers_per_gather=2
+        -c max_parallel_workers=4
+        -c max_parallel_maintenance_workers=2
+    volumes:
+      - postgres_primary_data:/var/lib/postgresql/data
+      - ./infra/postgres/primary-init.sh:/docker-entrypoint-initdb.d/primary-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - database
+
+  # ====================
+  # STANDBY DATABASE (Read Replica)
+  # ====================
+  db-standby:
+    image: postgres:16-alpine
+    container_name: football_club_platform_db_standby
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: ${POSTGRES_DB:-football_club_platform}
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_PRIMARY_HOST: db
+      POSTGRES_PRIMARY_PORT: 5432
+      POSTGRES_REPLICATION_USER: replicator
+      POSTGRES_REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-repl_password}
+    command: |
+      bash -c '
+        # Wait for primary to be ready
+        until pg_isready -h db -U ${POSTGRES_USER:-app}; do
+          echo "Waiting for primary database...";
+          sleep 2;
+        done
+
+        # Setup replication if not already configured
+        if [ ! -f "/var/lib/postgresql/data/pgdata/PG_VERSION" ]; then
+          echo "Setting up replication from primary..."
+          rm -rf /var/lib/postgresql/data/pgdata/*
+          pg_basebackup -h db -D /var/lib/postgresql/data/pgdata -U replicator -v -P -W -R
+          echo "Replication setup complete"
+        fi
+
+        # Start PostgreSQL in standby mode
+        postgres -c hot_standby=on
+      '
+    volumes:
+      - postgres_standby_data:/var/lib/postgresql/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - database
+
+  # ====================
+  # PGBOUNCER (Connection Pooler)
+  # ====================
+  pgbouncer:
+    image: edoburu/pgbouncer:1.21.0
+    container_name: football_club_platform_pgbouncer
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-football_club_platform}
+      POOL_MODE: transaction
+      SERVER_RESET_QUERY: DISCARD ALL
+      MAX_CLIENT_CONN: 1000
+      DEFAULT_POOL_SIZE: 25
+      MIN_POOL_SIZE: 10
+      RESERVE_POOL_SIZE: 5
+      RESERVE_POOL_TIMEOUT: 3
+      MAX_DB_CONNECTIONS: 50
+      MAX_USER_CONNECTIONS: 50
+      SERVER_LIFETIME: 3600
+      SERVER_IDLE_TIMEOUT: 600
+      QUERY_TIMEOUT: 0
+      QUERY_WAIT_TIMEOUT: 120
+      CLIENT_IDLE_TIMEOUT: 0
+      IDLE_TRANSACTION_TIMEOUT: 0
+      LOG_CONNECTIONS: 1
+      LOG_DISCONNECTIONS: 1
+      LOG_POOLER_ERRORS: 1
+      STATS_PERIOD: 60
+    ports:
+      - "6432:5432"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "localhost", "-p", "5432"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - database
+      - default
+
+  # ====================
+  # HAPROXY (Load Balancer for DB)
+  # ====================
+  haproxy-db:
+    image: haproxy:2.9-alpine
+    container_name: football_club_platform_haproxy_db
+    volumes:
+      - ./infra/haproxy/haproxy-db.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "5433:5432"  # Write (Primary)
+      - "5434:5433"  # Read (Round-robin: Primary + Standby)
+      - "8404:8404"  # Stats page
+    depends_on:
+      - db
+      - db-standby
+    healthcheck:
+      test: ["CMD", "haproxy", "-c", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - database
+      - default
+
+volumes:
+  postgres_primary_data:
+  postgres_standby_data:
+
+networks:
+  database:
+    driver: bridge

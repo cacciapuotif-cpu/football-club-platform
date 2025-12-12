@@ -1,4 +1,8 @@
-"""Analytics models for ML training and predictions (sync SQLAlchemy)."""
+"""Analytics models for ML training and predictions (sync SQLAlchemy).
+
+DEPRECATED: These models use sync SQLAlchemy and are kept for backwards compatibility.
+Use async SQLModel models from app.models.match and app.models.session instead.
+"""
 
 from sqlalchemy import Column, Integer, String, Boolean, Float, Date, DateTime, ForeignKey, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
@@ -6,8 +10,9 @@ from sqlalchemy.orm import relationship
 from app.db_sync import Base
 
 
-class Match(Base):
-    __tablename__ = "matches"
+class LegacyMatch(Base):
+    """DEPRECATED: Use Match from app.models.match instead."""
+    __tablename__ = "legacy_matches"
 
     id = Column(Integer, primary_key=True)
     organization_id = Column(UUID(as_uuid=True), index=True)
@@ -18,11 +23,12 @@ class Match(Base):
     minutes = Column(Integer)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
-    players_stats = relationship("PlayerMatchStat", back_populates="match", cascade="all, delete-orphan")
+    players_stats = relationship("LegacyPlayerMatchStat", back_populates="match", cascade="all, delete-orphan")
 
 
-class TrainingSession(Base):
-    __tablename__ = "training_sessions"
+class LegacyTrainingSession(Base):
+    """DEPRECATED: Use TrainingSession from app.models.session instead."""
+    __tablename__ = "legacy_training_sessions"
 
     id = Column(Integer, primary_key=True)
     organization_id = Column(UUID(as_uuid=True), index=True)
@@ -32,11 +38,12 @@ class TrainingSession(Base):
     rpe = Column(Float)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
-    player_loads = relationship("PlayerTrainingLoad", back_populates="session", cascade="all, delete-orphan")
+    player_loads = relationship("LegacyPlayerTrainingLoad", back_populates="session", cascade="all, delete-orphan")
 
 
-class PlayerMatchStat(Base):
-    __tablename__ = "player_match_stats"
+class LegacyPlayerMatchStat(Base):
+    """DEPRECATED: Legacy player match stats model."""
+    __tablename__ = "legacy_player_match_stats"
     __table_args__ = (UniqueConstraint('player_id', 'match_id', name='uq_player_match'),)
 
     id = Column(Integer, primary_key=True)
@@ -55,12 +62,13 @@ class PlayerMatchStat(Base):
     def_actions = Column(Integer, server_default='0')
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
-    match = relationship("Match", back_populates="players_stats")
+    match = relationship("LegacyMatch", back_populates="players_stats")
     # Note: player relationship handled separately to avoid circular imports
 
 
-class PlayerTrainingLoad(Base):
-    __tablename__ = "player_training_load"
+class LegacyPlayerTrainingLoad(Base):
+    """DEPRECATED: Legacy player training load model."""
+    __tablename__ = "legacy_player_training_load"
     __table_args__ = (UniqueConstraint('player_id', 'session_id', name='uq_player_session'),)
 
     id = Column(Integer, primary_key=True)
@@ -74,7 +82,7 @@ class PlayerTrainingLoad(Base):
     injury_history_flag = Column(Boolean, nullable=False, server_default='false')
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
-    session = relationship("TrainingSession", back_populates="player_loads")
+    session = relationship("LegacyTrainingSession", back_populates="player_loads")
 
 
 class PlayerFeatureDaily(Base):

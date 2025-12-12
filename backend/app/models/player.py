@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from app.models.team import Team
     from app.models.player_stats import PlayerStats
     from app.models.player_training_stats import PlayerTrainingStats
-    from app.models.analytics import PlayerMatchStat, PlayerTrainingLoad, PlayerFeatureDaily, PlayerPrediction
+    from app.models.analytics import LegacyPlayerMatchStat, LegacyPlayerTrainingLoad, PlayerFeatureDaily, PlayerPrediction
 
 
 class PlayerRole(str, Enum):
@@ -125,7 +125,7 @@ class Player(SQLModel, table=True):
     form_level: float | None = Field(default=5.0, ge=0, le=10)
 
     # Profile photo
-    foto_url: str | None = Field(default=None, max_length=500, description="URL foto profilo")
+    foto_url: str | None = Field(default=None, max_length=500, description="Profile photo URL")
 
     # Status
     is_active: bool = Field(default=True)

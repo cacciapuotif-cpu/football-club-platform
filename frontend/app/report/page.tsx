@@ -1,27 +1,32 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-
-interface Player {
-  id: string
-  first_name: string
-  last_name: string
-  role_primary: string
-  jersey_number: number | null
-  is_active: boolean
-}
+import TeamPicker from '@/components/TeamPicker'
+import ReportGuideModal from '@/components/report/ReportGuideModal'
+import { PlayerSummary as Player } from '@/types/player'
 
 export default function ReportPage() {
+  const searchParams = useSearchParams()
   const [players, setPlayers] = useState<Player[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState<string>('')
+  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null)
+  const [showGuide, setShowGuide] = useState(false)
 
+  // Sync selectedTeamId con query param
+  useEffect(() => {
+    const teamId = searchParams.get('teamId')
+    setSelectedTeamId(teamId || null)
+  }, [searchParams])
+
+  // Fetch players quando cambia teamId
   useEffect(() => {
     fetchPlayers()
-  }, [])
+  }, [selectedTeamId])
 
   const fetchPlayers = async () => {
     try {
@@ -35,7 +40,13 @@ export default function ReportPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch('http://localhost:8000/api/v1/players/', {
+      // Costruisci URL con filtro teamId se presente
+      const url = new URL('http://localhost:8000/api/v1/players/')
+      if (selectedTeamId) {
+        url.searchParams.set('team_id', selectedTeamId)
+      }
+
+      const response = await fetch(url.toString(), {
         headers,
       })
 
@@ -91,12 +102,25 @@ export default function ReportPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
+    <>
+      <TeamPicker />
+      <div className="container mx-auto px-4 py-8 max-w-7xl">
       <div className="mb-8">
-        <h1 className="text-4xl font-bold text-gray-800 mb-2">Report Wellness</h1>
-        <p className="text-gray-600">
-          Seleziona un giocatore per visualizzare i report analitici con grafici e KPI
-        </p>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <h1 className="text-4xl font-bold text-gray-800 mb-2">Report Wellness</h1>
+            <p className="text-gray-600">
+              Seleziona un giocatore per visualizzare i report analitici con grafici e KPI
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowGuide(true)}
+            className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-sm font-semibold text-purple-700 hover:bg-purple-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
+          >
+            Apri guida rapida
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -129,6 +153,7 @@ export default function ReportPage() {
                 <li>KPI aggregati: min, max, media, trend percentuale</li>
                 <li>Raggruppamento dati per giorno, settimana o mese</li>
                 <li>Export CSV dei dati analizzati</li>
+                <li className="font-semibold text-purple-800">📹 NEW: Heatmap e clip video nei report giocatore</li>
               </ul>
             </div>
           </div>
@@ -140,11 +165,11 @@ export default function ReportPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Cerca giocatore
+              Search Player
             </label>
             <input
               type="text"
-              placeholder="Nome o cognome..."
+              placeholder="First or last name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -271,6 +296,8 @@ export default function ReportPage() {
           ))}
         </div>
       )}
-    </div>
+      <ReportGuideModal open={showGuide} onClose={() => setShowGuide(false)} />
+      </div>
+    </>
   )
 }

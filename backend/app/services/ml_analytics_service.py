@@ -11,10 +11,10 @@ from joblib import dump, load
 
 from app.db_sync import get_db_context
 from app.models.analytics import (
-    PlayerTrainingLoad,
+    LegacyPlayerTrainingLoad,
     PlayerFeatureDaily,
     PlayerPrediction,
-    PlayerMatchStat,
+    LegacyPlayerMatchStat,
 )
 
 MODELS_DIR = os.path.join(os.path.dirname(__file__), "../../ml/models")
@@ -30,12 +30,12 @@ def _fetch_training_data() -> Tuple[pd.DataFrame, pd.DataFrame]:
     with get_db_context() as db:
         # Injury dataset
         q1 = db.query(
-            PlayerTrainingLoad.player_id,
-            PlayerTrainingLoad.load_acute,
-            PlayerTrainingLoad.load_chronic,
-            PlayerTrainingLoad.monotony,
-            PlayerTrainingLoad.strain,
-            PlayerTrainingLoad.injury_history_flag,
+            LegacyPlayerTrainingLoad.player_id,
+            LegacyPlayerTrainingLoad.load_acute,
+            LegacyPlayerTrainingLoad.load_chronic,
+            LegacyPlayerTrainingLoad.monotony,
+            LegacyPlayerTrainingLoad.strain,
+            LegacyPlayerTrainingLoad.injury_history_flag,
         ).all()
 
         df_injury = pd.DataFrame(
@@ -69,7 +69,7 @@ def _fetch_training_data() -> Tuple[pd.DataFrame, pd.DataFrame]:
             df_perf = pd.DataFrame(columns=["player_id", "r7", "r21", "form_score"])
         elif df_perf["form_score"].isnull().all():
             # Estimate from match stats
-            q3 = db.query(PlayerMatchStat.player_id, PlayerMatchStat.xg).all()
+            q3 = db.query(LegacyPlayerMatchStat.player_id, LegacyPlayerMatchStat.xg).all()
             df_xg = pd.DataFrame(q3, columns=["player_id", "xg"])
             if not df_xg.empty:
                 xg_mean = df_xg.groupby("player_id")["xg"].mean().reset_index()
@@ -133,9 +133,9 @@ def predict_for_player(player_id: str) -> dict:
         )
 
         load = (
-            db.query(PlayerTrainingLoad)
-            .filter(PlayerTrainingLoad.player_id == player_id)
-            .order_by(PlayerTrainingLoad.id.desc())
+            db.query(LegacyPlayerTrainingLoad)
+            .filter(LegacyPlayerTrainingLoad.player_id == player_id)
+            .order_by(LegacyPlayerTrainingLoad.id.desc())
             .first()
         )
 

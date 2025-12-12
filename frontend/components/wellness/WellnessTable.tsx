@@ -79,24 +79,24 @@ export default function WellnessTable({
             <th
               scope="col"
               className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-              onClick={() => toggleSort('cognome')}
+              onClick={() => toggleSort('last_name')}
             >
               <div className="flex items-center space-x-1">
-                <span>Cognome</span>
-                <span className="text-gray-400">{getSortIcon('cognome')}</span>
+                <span>Last Name</span>
+                <span className="text-gray-400">{getSortIcon('last_name')}</span>
               </div>
             </th>
             <th
               scope="col"
               className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
             >
-              Nome
+              First Name
             </th>
             <th
               scope="col"
               className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
             >
-              Ruolo
+              Role
             </th>
             <th
               scope="col"
@@ -136,18 +136,18 @@ export default function WellnessTable({
               }}
             >
               <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                {player.cognome}
+                {player.last_name}
               </td>
               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                {player.nome}
+                {player.first_name}
               </td>
               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                 <span
                   className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getRoleBadgeColor(
-                    player.ruolo
+                    player.role
                   )}`}
                 >
-                  {player.ruolo}
+                  {player.role}
                 </span>
               </td>
               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">

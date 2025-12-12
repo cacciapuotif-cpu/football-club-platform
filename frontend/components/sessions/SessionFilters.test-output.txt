@@ -1,0 +1,40 @@
+VERIFICA COMPONENTE SessionFilters.tsx
+==========================================
+
+✅ File modificato correttamente
+✅ Cache Next.js eliminata (.next/)
+
+COSA DEVE MOSTRARE IL MENU "Tipo di sessione":
+-----------------------------------------------
+Prima voce (value="all"): "Tutti i tipi"
+Seconda voce (value="training"): "Allenamento"
+Terza voce (value="match"): "Partita"
+Quarta voce (value="recovery"): "Recupero"
+Quinta voce (value="other"): "Altro"
+
+COSA DEVE MOSTRARE IL MENU "Squadra":
+---------------------------------------
+Prima voce (value=""): "Tutte le squadre"
+Poi: lista delle squadre dal database
+
+CODICE RILEVANTE (riga 42):
+----------------------------
+const allTypesLabel = locale === 'en' ? 'All types' : 'Tutti i tipi'
+
+CODICE RILEVANTE (riga 101):
+-----------------------------
+{type === 'all' ? allTypesLabel : t(`sessions.type.${type}`, fallbackTypeLabels[type as SessionType])}
+
+PASSI PER VEDERE LE MODIFICHE:
+-------------------------------
+1. Ferma il dev server (Ctrl+C)
+2. Riavvia: npm run dev
+3. Hard refresh nel browser: Ctrl+Shift+R
+4. Se necessario: apri DevTools (F12) > Network > spunta "Disable cache"
+
+SE ANCORA NON FUNZIONA:
+-----------------------
+Potrebbe esserci un altro componente che mostra lo stesso menu.
+Verifica di essere sulla pagina: http://localhost:3000/sessions
+E di guardare il TERZO menu (quello con label "Tipo di sessione")
+

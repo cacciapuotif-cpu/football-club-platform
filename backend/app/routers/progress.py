@@ -57,8 +57,8 @@ class ProgressSeriesPoint(BaseModel):
     delta_prev_pct: Optional[dict[str, float]] = None
 
 
-class ProgressResponse(BaseModel):
-    """Response for progress endpoint."""
+class WellnessProgressResponse(BaseModel):
+    """Response for wellness progress endpoint."""
     bucket: Literal["daily", "weekly", "monthly"]
     date_from: date
     date_to: date
@@ -109,7 +109,7 @@ class PlayerOverviewResponse(BaseModel):
     data_quality_issues: int = 0
 
 
-@router.get("/players/{player_id}/progress", response_model=ProgressResponse)
+@router.get("/players/{player_id}/progress", response_model=WellnessProgressResponse)
 async def get_player_progress(
     player_id: UUID,
     grouping: Literal["day", "week", "month"] = Query("week", alias="grouping"),
@@ -245,7 +245,7 @@ async def get_player_progress(
     # Combine all queries with UNION ALL and aggregate
     if not all_queries:
         # No families selected, return empty
-        return ProgressResponse(
+        return WellnessProgressResponse(
             bucket=bucket_name,
             date_from=date_from,
             date_to=date_to,
@@ -743,7 +743,7 @@ async def get_player_overview(
     )
 
 
-@router.get("/players/{player_id}/training-metrics", response_model=ProgressResponse)
+@router.get("/players/{player_id}/training-metrics", response_model=WellnessProgressResponse)
 async def get_training_metrics(
     player_id: UUID,
     bucket: Literal["daily", "weekly", "monthly"] = Query("weekly"),
@@ -770,7 +770,7 @@ async def get_training_metrics(
     )
 
 
-@router.get("/players/{player_id}/match-metrics", response_model=ProgressResponse)
+@router.get("/players/{player_id}/match-metrics", response_model=WellnessProgressResponse)
 async def get_match_metrics(
     player_id: UUID,
     bucket: Literal["daily", "weekly", "monthly"] = Query("weekly"),
@@ -938,8 +938,8 @@ class ReadinessPoint(BaseModel):
     readiness: Optional[float]  # 0-100
 
 
-class ReadinessResponse(BaseModel):
-    """Response for readiness endpoint."""
+class ReadinessIndexResponse(BaseModel):
+    """Response for readiness index endpoint."""
     player_id: UUID
     date_from: date
     date_to: date
@@ -948,7 +948,7 @@ class ReadinessResponse(BaseModel):
     avg_7d: Optional[float] = None
 
 
-@router.get("/players/{player_id}/readiness", response_model=ReadinessResponse)
+@router.get("/players/{player_id}/readiness", response_model=ReadinessIndexResponse)
 async def get_player_readiness(
     player_id: UUID,
     date_from: Optional[date] = Query(None, alias="date_from"),
@@ -1049,7 +1049,7 @@ async def get_player_readiness(
         if last_7d:
             avg_7d = sum(last_7d) / len(last_7d)
     
-    return ReadinessResponse(
+    return ReadinessIndexResponse(
         player_id=player_id,
         date_from=date_from,
         date_to=date_to,

@@ -73,12 +73,19 @@ export default function Home() {
             </Link>
           </div>
 
-          <div className="mt-8">
+          <div className="mt-8 flex gap-4">
             <Link
               href="/players"
               className="bg-blue-500 text-white px-8 py-3 rounded-lg font-semibold hover:bg-blue-600 transition-colors shadow-lg"
             >
               📋 Vedi Lista Giocatori
+            </Link>
+
+            <Link
+              href="/teams"
+              className="bg-indigo-500 text-white px-8 py-3 rounded-lg font-semibold hover:bg-indigo-600 transition-colors shadow-lg"
+            >
+              🏆 Gestione Squadre
             </Link>
           </div>
 

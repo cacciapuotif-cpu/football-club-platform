@@ -19,12 +19,25 @@ if "postgresql+asyncpg://" not in database_url:
     database_url = database_url.replace("postgresql+psycopg://", "postgresql+asyncpg://")
     database_url = database_url.replace("postgresql://", "postgresql+asyncpg://")
 
+engine_kwargs = {
+    "echo": settings.DB_ECHO,
+    "pool_pre_ping": True,
+}
+
+if database_url.startswith("sqlite"):
+    # I driver SQLite asincroni non supportano pool_size / max_overflow
+    engine_kwargs["connect_args"] = {"check_same_thread": False}
+else:
+    engine_kwargs.update(
+        {
+            "pool_size": settings.DB_POOL_SIZE,
+            "max_overflow": settings.DB_MAX_OVERFLOW,
+        }
+    )
+
 engine = create_async_engine(
     database_url,
-    echo=settings.DB_ECHO,
-    pool_size=settings.DB_POOL_SIZE,
-    max_overflow=settings.DB_MAX_OVERFLOW,
-    pool_pre_ping=True,
+    **engine_kwargs,
 )
 
 # Create async session factory
@@ -80,13 +93,14 @@ async def set_rls_context(
     """Set RLS context (tenant, user, role) for the current session."""
     from sqlalchemy import text
 
-    await session.execute(text("SET app.tenant_id = :tenant_id"), {"tenant_id": tenant_id})
+    # Use literal_binds for asyncpg compatibility
+    await session.execute(text(f"SET app.tenant_id = '{tenant_id}'"))
     if user_id:
-        await session.execute(text("SET app.user_id = :user_id"), {"user_id": user_id})
+        await session.execute(text(f"SET app.user_id = '{user_id}'"))
     else:
         await session.execute(text("RESET app.user_id"))
     if user_role:
-        await session.execute(text("SET app.user_role = :user_role"), {"user_role": user_role})
+        await session.execute(text(f"SET app.user_role = '{user_role}'"))
     else:
         await session.execute(text("RESET app.user_role"))
 

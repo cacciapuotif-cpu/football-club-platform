@@ -16,7 +16,7 @@ from app.database import get_session
 router = APIRouter()
 
 
-class PredictionResponse(BaseModel):
+class InjuryRiskPredictionResponse(BaseModel):
     """Injury risk prediction response."""
     player_id: UUID
     prediction_date: date
@@ -32,7 +32,7 @@ class FeatureImportance(BaseModel):
     importance: float
 
 
-@router.get("/{player_id}", response_model=PredictionResponse)
+@router.get("/{player_id}", response_model=InjuryRiskPredictionResponse)
 async def get_player_prediction(
     player_id: UUID,
     horizon: int = Query(7, description="Prediction horizon in days (7, 14, or 28)", ge=7, le=28),
@@ -83,7 +83,7 @@ async def get_player_prediction(
     else:
         risk_class = "Very High"
 
-    return PredictionResponse(
+    return InjuryRiskPredictionResponse(
         player_id=player_id,
         prediction_date=date.today(),
         horizon_days=horizon,

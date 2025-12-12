@@ -65,3 +65,17 @@ minio-data/
 
 # Backups
 backups/
+
+# IDE-specific
+.cursor/
+
+# Build artifacts
+artifacts/
+
+# Test results
+frontend/test-results/
+test-results/
+
+# Temporary files
+*.tmp
+*.temp

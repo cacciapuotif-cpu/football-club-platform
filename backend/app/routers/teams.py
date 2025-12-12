@@ -83,11 +83,28 @@ async def list_teams(
         result = await session.execute(query)
         teams = result.scalars().all()
 
+        # Calculate player counts for each team
+        team_ids = [team.id for team in teams]
+        players_count_query = (
+            select(Player.team_id, func.count(Player.id).label("count"))
+            .where(Player.team_id.in_(team_ids))
+            .group_by(Player.team_id)
+        )
+        players_count_result = await session.execute(players_count_query)
+        players_count_map = {row.team_id: row.count for row in players_count_result.all()}
+
+        # Build response with player counts
+        teams_with_counts = []
+        for team in teams:
+            team_dict = TeamResponse.model_validate(team).model_dump()
+            team_dict["players_count"] = players_count_map.get(team.id, 0)
+            teams_with_counts.append(team_dict)
+
         # Calculate pages
         pages = (total + page_size - 1) // page_size if total > 0 else 0
 
         return TeamListResponse(
-            teams=[TeamResponse.model_validate(team) for team in teams],
+            teams=teams_with_counts,
             total=total,
             page=page,
             page_size=page_size,

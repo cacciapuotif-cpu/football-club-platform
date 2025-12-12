@@ -452,11 +452,16 @@ async def seed_matches(session: AsyncSession, team: Team, players: list[Player],
         await session.flush()
         total_matches += 1
 
-        # Select 11 starters + 5 bench
-        starters = random.sample(players, 11)
-        bench = random.sample([p for p in players if p not in starters], min(5, len(players) - 11))
+        # Select starters + bench (fallback if roster < 11)
+        starter_count = min(len(players), 11)
+        starters = random.sample(players, starter_count)
 
-        for player in starters + bench:
+        remaining_players = [p for p in players if p not in starters]
+        bench_count = min(5, max(0, len(remaining_players)))
+        bench = random.sample(remaining_players, bench_count) if bench_count > 0 else []
+
+        selected_players = starters + bench
+        for player in selected_players:
             is_starter = player in starters
             minutes = random.randint(60, 90) if is_starter else random.randint(0, 45)
 
@@ -604,6 +609,13 @@ async def main():
             print(f"   GET /api/v1/players/{players[0].id}/progress?families=wellness,training&grouping=week")
             print(f"   GET /api/v1/players/{players[0].id}/training-load?window_short=7&window_long=28")
             print(f"   GET /api/v1/players/{players[0].id}/match-summary?date_from={date.today() - timedelta(days=90)}")
+            print("")
+            print("ML Predictive endpoints:")
+            print(f"   GET /ml/model-card")
+            print(f"   GET /ml/progress?playerId={players[0].id}&windows=30,60,90")
+            print(f"   GET /ml/predict?playerId={players[0].id}")
+            print("")
+            print(f"DEMO_PLAYER_ID={players[0].id}  # Use this for testing")
             print("=" * 60)
 
         except Exception as e:

@@ -41,7 +41,7 @@ router = APIRouter()
 )
 async def list_sessions(
     current_user: Annotated[User, Depends(get_current_user)],
-    session: Annotated[AsyncSession, Depends(get_session)],
+    db: Annotated[AsyncSession, Depends(get_session)],
     team_id: UUID | None = Query(None, alias="teamId"),
     session_type: Optional[str] = Query(None, alias="type", description="Session type (training, match, recovery, other)"),
     from_ts: Optional[datetime] = Query(None, alias="from"),
@@ -70,7 +70,7 @@ async def list_sessions(
         filters.append(Session.start_ts <= to_ts)
 
     count_stmt = select(func.count()).select_from(Session).where(*filters)
-    total = (await session.execute(count_stmt)).scalar_one()
+    total = (await db.execute(count_stmt)).scalar_one()
 
     offset = (page - 1) * page_size
 
@@ -81,7 +81,7 @@ async def list_sessions(
         .offset(offset)
         .limit(page_size)
     )
-    result = await session.execute(data_stmt)
+    result = await db.execute(data_stmt)
     sessions = result.scalars().all()
 
     items = [SessionListItem.model_validate(obj) for obj in sessions]
@@ -102,16 +102,16 @@ async def list_sessions(
     summary="Get session detail",
     description="Retrieve session metadata and participation for the specified session.",
 )
-async def get_session(
+async def get_session_detail(
     session_id: UUID,
     current_user: Annotated[User, Depends(get_current_user)],
-    session: Annotated[AsyncSession, Depends(get_session)],
+    db: Annotated[AsyncSession, Depends(get_session)],
 ) -> SessionDetail:
     session_stmt = select(Session).where(
         Session.session_id == session_id,
         Session.tenant_id == current_user.organization_id,
     )
-    result = await session.execute(session_stmt)
+    result = await db.execute(session_stmt)
     session_row = result.scalar_one_or_none()
     if not session_row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
@@ -120,7 +120,7 @@ async def get_session(
         SessionParticipation.session_id == session_id,
         SessionParticipation.tenant_id == current_user.organization_id,
     )
-    participation_rows = (await session.execute(participation_stmt)).scalars().all()
+    participation_rows = (await db.execute(participation_stmt)).scalars().all()
 
     return SessionDetail(
         session=SessionListItem.model_validate(session_row),
@@ -137,14 +137,14 @@ async def get_session(
 async def get_session_wellness_snapshot(
     session_id: UUID,
     current_user: Annotated[User, Depends(get_current_user)],
-    session: Annotated[AsyncSession, Depends(get_session)],
+    db: Annotated[AsyncSession, Depends(get_session)],
     window_days: int = Query(2, ge=1, le=7),
 ) -> SessionWellnessSnapshot:
     session_stmt = select(Session).where(
         Session.session_id == session_id,
         Session.tenant_id == current_user.organization_id,
     )
-    result = await session.execute(session_stmt)
+    result = await db.execute(session_stmt)
     session_row = result.scalar_one_or_none()
     if not session_row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
@@ -153,7 +153,7 @@ async def get_session_wellness_snapshot(
         SessionParticipation.session_id == session_id,
         SessionParticipation.tenant_id == current_user.organization_id,
     )
-    participation_rows = (await session.execute(participation_stmt)).scalars().all()
+    participation_rows = (await db.execute(participation_stmt)).scalars().all()
     athlete_ids = [row.athlete_id for row in participation_rows]
 
     window_start = session_row.start_ts - timedelta(days=window_days)
@@ -170,7 +170,7 @@ async def get_session_wellness_snapshot(
             WellnessReading.event_ts >= window_start,
             WellnessReading.event_ts <= window_end,
         )
-        metric_rows = (await session.execute(metrics_stmt)).scalars().all()
+        metric_rows = (await db.execute(metrics_stmt)).scalars().all()
         metrics = [
             WellnessMetricPoint.model_validate(
                 {
@@ -190,7 +190,7 @@ async def get_session_wellness_snapshot(
             Prediction.event_ts >= window_start,
             Prediction.event_ts <= window_end,
         )
-        prediction_rows = (await session.execute(predictions_stmt)).scalars().all()
+        prediction_rows = (await db.execute(predictions_stmt)).scalars().all()
         predictions = [
             SnapshotPrediction.model_validate(
                 {
@@ -211,7 +211,7 @@ async def get_session_wellness_snapshot(
             Alert.opened_at >= window_start,
             Alert.opened_at <= window_end,
         )
-        alert_rows = (await session.execute(alerts_stmt)).scalars().all()
+        alert_rows = (await db.execute(alerts_stmt)).scalars().all()
         alerts = [
             SnapshotAlert.model_validate(
                 {

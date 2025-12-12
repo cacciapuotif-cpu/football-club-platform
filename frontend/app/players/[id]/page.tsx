@@ -3,46 +3,11 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { TrainingSession } from '@/types/training'
 import PlayerStatusBadge from '@/components/alerts/PlayerStatusBadge'
 import PlayerAlertsList from '@/components/alerts/PlayerAlertsList'
-
-interface Player {
-  id: string
-  first_name: string
-  last_name: string
-  date_of_birth: string
-  place_of_birth: string | null
-  nationality: string
-  tax_code: string | null
-  email: string | null
-  phone: string | null
-  address: string | null
-  role_primary: string
-  role_secondary: string | null
-  dominant_foot: string
-  dominant_arm: string
-  jersey_number: number | null
-  height_cm: number | null
-  weight_kg: number | null
-  is_active: boolean
-  is_injured: boolean
-  is_minor: boolean
-  guardian_name: string | null
-  guardian_email: string | null
-  guardian_phone: string | null
-  consent_given: boolean
-  consent_date: string | null
-  notes: string | null
-}
-
-interface TrainingSession {
-  id: string
-  session_date: string
-  session_type: string
-  duration_min: number
-  focus: string | null
-  description: string | null
-}
+import PlayerVideoSections from '@/components/video-analysis/PlayerVideoSections'
+import { Player } from '@/types/player'
 
 export default function PlayerDetailPage({ params }: { params: { id: string } }) {
   const router = useRouter()
@@ -138,7 +103,8 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
     return roles[role] || role
   }
 
-  const getFootName = (foot: string) => {
+  const getFootName = (foot?: string) => {
+    if (!foot) return '-'
     const feet: Record<string, string> = {
       LEFT: 'Sinistro',
       RIGHT: 'Destro',
@@ -147,7 +113,8 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
     return feet[foot] || foot
   }
 
-  const calculateAge = (birthDate: string) => {
+  const calculateAge = (birthDate?: string) => {
+    if (!birthDate) return '-'
     const today = new Date()
     const birth = new Date(birthDate)
     let age = today.getFullYear() - birth.getFullYear()
@@ -158,7 +125,8 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
     return age
   }
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString?: string) => {
+    if (!dateString) return '-'
     const date = new Date(dateString)
     return new Intl.DateTimeFormat('it-IT', {
       day: '2-digit',
@@ -167,7 +135,8 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
     }).format(date)
   }
 
-  const formatDateTime = (dateString: string) => {
+  const formatDateTime = (dateString?: string) => {
+    if (!dateString) return '-'
     const date = new Date(dateString)
     return new Intl.DateTimeFormat('it-IT', {
       day: '2-digit',
@@ -496,6 +465,14 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
               ))}
             </div>
           )}
+        </div>
+
+        {/* Video Analysis Sections */}
+        <div className="mb-8">
+          <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">
+            Video Analysis
+          </h2>
+          <PlayerVideoSections playerId={player.id} />
         </div>
 
         {/* Actions */}

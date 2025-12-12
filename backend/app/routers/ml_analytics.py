@@ -1,11 +1,12 @@
 """ML Analytics router with UUID support and sync DB."""
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from typing import Dict
 
 from app.db_sync import get_db
-from app.models.analytics import PlayerMatchStat, PlayerPrediction
+from app.models.analytics import LegacyPlayerMatchStat, PlayerPrediction
 from app.schemas.ml_analytics import PlayerMLSummary
 from app.services.ml_analytics_service import train_all, predict_for_player
 
@@ -16,9 +17,9 @@ router = APIRouter(prefix="/analytics", tags=["ML Analytics"])
 def player_summary(player_id: str, db: Session = Depends(get_db)):
     """Get player ML summary based on recent match stats."""
     stats = (
-        db.query(PlayerMatchStat)
-        .filter(PlayerMatchStat.player_id == player_id)
-        .order_by(PlayerMatchStat.id.desc())
+        db.query(LegacyPlayerMatchStat)
+        .filter(LegacyPlayerMatchStat.player_id == player_id)
+        .order_by(LegacyPlayerMatchStat.id.desc())
         .limit(10)
         .all()
     )
@@ -106,7 +107,10 @@ def health():
 def list_players(db: Session = Depends(get_db)):
     """List all players (for frontend)."""
     rows = db.execute(
-        "SELECT id, first_name, last_name, role_primary FROM players ORDER BY last_name, first_name"
+        text(
+            "SELECT id, first_name, last_name, role_primary "
+            "FROM players ORDER BY last_name, first_name"
+        )
     ).fetchall()
     return [
         {

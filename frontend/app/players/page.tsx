@@ -3,17 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-
-interface Player {
-  id: string
-  first_name: string
-  last_name: string
-  date_of_birth: string
-  role_primary: string
-  jersey_number: number | null
-  is_active: boolean
-  is_injured: boolean
-}
+import { Player } from '@/types/player'
+import { fetchPlayers as fetchPlayersAPI } from '@/lib/api/players'
 
 export default function PlayersPage() {
   const router = useRouter()
@@ -24,7 +15,7 @@ export default function PlayersPage() {
   useEffect(() => {
     // Skip authentication in development mode
     if (process.env.NEXT_PUBLIC_SKIP_AUTH === 'true') {
-      fetchPlayers()
+      loadPlayers()
       return
     }
 
@@ -33,32 +24,14 @@ export default function PlayersPage() {
       router.push('/login')
       return
     }
-    fetchPlayers()
+    loadPlayers()
   }, [router])
 
-  const fetchPlayers = async () => {
+  const loadPlayers = async () => {
     try {
       setLoading(true)
-      const token = localStorage.getItem('access_token')
-
-      const headers: HeadersInit = {
-        'Content-Type': 'application/json',
-      }
-
-      // Add auth header only if not in skip mode
-      if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
-        headers['Authorization'] = `Bearer ${token}`
-      }
-
-      const response = await fetch('http://localhost:8000/api/v1/players/', {
-        headers,
-      })
-
-      if (!response.ok) {
-        throw new Error('Errore nel caricamento dei giocatori')
-      }
-
-      const data = await response.json()
+      setError(null)
+      const data = await fetchPlayersAPI()
       setPlayers(data)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Errore sconosciuto')
@@ -77,7 +50,8 @@ export default function PlayersPage() {
     return roles[role] || role
   }
 
-  const calculateAge = (birthDate: string) => {
+  const calculateAge = (birthDate?: string) => {
+    if (!birthDate) return '-'
     const today = new Date()
     const birth = new Date(birthDate)
     let age = today.getFullYear() - birth.getFullYear()
@@ -188,6 +162,12 @@ export default function PlayersPage() {
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                    <Link
+                      href={`/players/${player.id}/edit`}
+                      className="text-orange-600 hover:text-orange-900 mr-3"
+                    >
+                      Modifica
+                    </Link>
                     <Link
                       href={`/players/${player.id}/profile`}
                       className="text-green-600 hover:text-green-900 mr-3"

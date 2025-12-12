@@ -14,9 +14,9 @@ from app.config import settings
 # Convert asyncpg URL to psycopg2 if needed
 database_url_sync = settings.DATABASE_URL
 if "postgresql+asyncpg://" in database_url_sync:
-    database_url_sync = database_url_sync.replace("postgresql+asyncpg://", "postgresql+psycopg2://")
-elif "postgresql://" in database_url_sync and "psycopg2" not in database_url_sync:
-    database_url_sync = database_url_sync.replace("postgresql://", "postgresql+psycopg2://")
+    database_url_sync = database_url_sync.replace("postgresql+asyncpg://", "postgresql+psycopg://")
+elif "postgresql://" in database_url_sync and "psycopg" not in database_url_sync:
+    database_url_sync = database_url_sync.replace("postgresql://", "postgresql+psycopg://")
 
 engine_sync = create_engine(
     database_url_sync,

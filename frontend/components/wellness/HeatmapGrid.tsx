@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import type { HeatmapCell } from '@/types/wellness'
+import InfoTooltip from '@/components/common/InfoTooltip'
 
 type Props = {
   cells: HeatmapCell[]
@@ -59,12 +60,38 @@ export function HeatmapGrid({ cells, loading = false, emptyMessage = 'Nessun atl
                 </p>
                 {cell.role && <p className="text-xs uppercase text-gray-500">{cell.role}</p>}
               </div>
-              <span className="text-xs font-semibold uppercase">{cell.risk_severity ?? 'n/a'}</span>
+              <div className="flex items-center gap-1">
+                <span className="text-xs font-semibold uppercase">{cell.risk_severity ?? 'n/a'}</span>
+                {cell.risk_severity && (
+                  <InfoTooltip
+                    content={
+                      <div>
+                        <p className="mb-2 font-semibold">Livello di Rischio</p>
+                        <ul className="space-y-1 text-xs">
+                          <li><strong className="text-emerald-700">LOW:</strong> Rischio basso, atleta in buone condizioni</li>
+                          <li><strong className="text-amber-700">MEDIUM:</strong> Rischio medio, monitorare attentamente</li>
+                          <li><strong className="text-orange-700">HIGH:</strong> Rischio alto, considerare riduzione del carico</li>
+                          <li><strong className="text-red-700">CRITICAL:</strong> Rischio critico, richiede intervento immediato</li>
+                        </ul>
+                      </div>
+                    }
+                    position="left"
+                    size="sm"
+                  />
+                )}
+              </div>
             </div>
 
             <div className="mt-4 flex items-center justify-between">
               <div>
-                <p className="text-xs text-gray-600">Readiness</p>
+                <div className="flex items-center gap-1">
+                  <p className="text-xs text-gray-600">Readiness</p>
+                  <InfoTooltip
+                    content="Il punteggio di Readiness indica quanto è pronto l&apos;atleta (0-100). È calcolato combinando sonno, fatica, stress, umore e recupero muscolare. Più alto è il punteggio, più l&apos;atleta è pronto per l&apos;allenamento o la partita."
+                    position="top"
+                    size="sm"
+                  />
+                </div>
                 <p className="text-xl font-bold text-gray-900">
                   {cell.readiness_score !== undefined && cell.readiness_score !== null
                     ? Math.round(cell.readiness_score)
@@ -72,15 +99,29 @@ export function HeatmapGrid({ cells, loading = false, emptyMessage = 'Nessun atl
                 </p>
               </div>
               <div className="text-right text-xs text-gray-600">
-                <p>
-                  Δ{' '}
-                  {cell.readiness_delta !== undefined && cell.readiness_delta !== null
-                    ? cell.readiness_delta > 0
-                      ? `+${cell.readiness_delta.toFixed(1)}`
-                      : cell.readiness_delta.toFixed(1)
-                    : '—'}
-                </p>
-                <p>⚠️ {cell.alerts_count}</p>
+                <div className="flex items-center justify-end gap-1">
+                  <p>
+                    Δ{' '}
+                    {cell.readiness_delta !== undefined && cell.readiness_delta !== null
+                      ? cell.readiness_delta > 0
+                        ? `+${cell.readiness_delta.toFixed(1)}`
+                        : cell.readiness_delta.toFixed(1)
+                      : '—'}
+                  </p>
+                  <InfoTooltip
+                    content="La variazione (Δ) mostra la differenza del punteggio di readiness rispetto al giorno precedente. Un valore positivo indica un miglioramento, negativo un peggioramento. Utile per monitorare le tendenze nel tempo."
+                    position="top"
+                    size="sm"
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-1">
+                  <p>⚠️ {cell.alerts_count}</p>
+                  <InfoTooltip
+                    content="Il numero di alert attivi per questo atleta. Gli alert vengono generati automaticamente quando i dati di wellness superano le soglie definite nelle policy. Clicca sulla card per vedere i dettagli degli alert."
+                    position="top"
+                    size="sm"
+                  />
+                </div>
               </div>
             </div>
 

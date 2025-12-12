@@ -1,0 +1,16 @@
+{
+  "model_version": "sklearn-readiness-1.0.0",
+  "model_path": "/app/app/ml/models/readiness_model.joblib",
+  "trained_at": "2025-11-09T20:18:57.264687",
+  "feature_names": [
+    "age_years",
+    "position_code",
+    "session_load",
+    "wellness_score"
+  ],
+  "training_samples": 1500,
+  "mae": 0.6008919823653823,
+  "rmse": 1.571277437962778,
+  "r2": 0.6367986234736005,
+  "residual_std": 1.5701686431121231
+}

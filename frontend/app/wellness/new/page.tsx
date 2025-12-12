@@ -3,12 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-
-interface Player {
-  id: string
-  first_name: string
-  last_name: string
-}
+import { PlayerBasic as Player } from '@/types/player'
 
 export default function NewWellnessPage() {
   const router = useRouter()

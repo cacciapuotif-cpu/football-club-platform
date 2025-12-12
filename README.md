@@ -20,6 +20,24 @@ Sistema completo per monitoraggio atleti, analisi video, ML predittivo, piani pe
 - **Benchmark Anonimo** role/age per confronto multi-club (opt-in)
 - **GDPR Compliant** con consensi, audit log, export e pseudonimizzazione
 
+---
+
+## 🧭 Visione vs Stato Attuale (Snapshot Nov 2025)
+
+Questa sezione aiuta ChatGPT a distinguere tra **intenzione progettuale** e **implementazione già disponibile** nel repository. Per approfondire, vedi anche `EXECUTIVE_SUMMARY.md`, `PROJECT_STABILITY_REVIEW.md` e `STABILITY_CHECKLIST.md`.
+
+| Area | Visione Prodotto | Implementazione Attuale | Gap / Prossimi Step |
+|------|------------------|-------------------------|---------------------|
+| **Multi-tenant & RBAC** | Isolamento completo con RLS PostgreSQL, ruoli granulari, audit end-to-end. | RLS attivo su tutte le tabelle principali, JWT con refresh, script `make bench-rls-test`. | Coprire nuove tabelle e scenari edge con test automatici prima dell'apertura multi-club. |
+| **Data Model Sportivo** | Un unico schema consistente per giocatori, sessioni, wellness e progress (EAV). | Coesistono modelli legacy (`Athlete`, `LegacyTrainingSession`, ecc.) e nuovi modelli async; seed `DEMO_10x10` e script `seed_demo_data.py`. | Consolidare i modelli duplicati e completare la migrazione async (rif. `EXECUTIVE_SUMMARY.md`, sezione “Critical Issues”). |
+| **Player Progress & Dashboard** | Dashboard unica (Overview, Wellness, Allenamento, Partite, Tattico) con export CSV. | Pagina `players/[id]/dashboard` in Next.js con tab, filtri URL e API `GET /api/v1/players/{id}/progress|training-load|overview`. | Espandere dataset oltre la demo, completare alert avanzati e nuove metriche tattiche. |
+| **ML Predittivo & Analytics** | Pipeline MLflow automatizzata con explainability SHAP, canary deploy, monitor drift. | Endpoint `GET /ml/predict`, `GET /ml/explain`, script `backend/scripts/seed_ml_analytics.py`, tracking MLflow via Docker. | Alcuni endpoint (CSV ingest, retrain automatico) sono ancora stub/TODO e alcune metriche usano dati mock (vedi `EXECUTIVE_SUMMARY.md`, “Incomplete Features”). |
+| **Sensori & Ingestion** | Import CSV, webhook e REST per GPS/IMU con validazioni e controlli qualità. | Template CSV e endpoint REST attivi, validazioni base e import manuale via API. | Hardening dell'endpoint CSV ingestion e UI dedicata per import massivi. |
+| **Video & Tactical Pipeline** | Upload → transcode HLS → tracking eventi → clip generator e note tattiche condivise. | Endpoint `POST /api/v1/video/upload` + job RQ, storage MinIO, pagina `video-analysis` per upload/review clip. | Tracking avanzato (pose/events) richiede GPU e non è abilitato di default negli ambienti dev. |
+| **Operazioni & Observability** | Pipeline Compose prod/dev, Makefile completo, OTEL+Prometheus+Grafana, k6, Playwright. | Script `docker compose`, `make health`, dashboards Grafana locali, prove manuali documentate in `docs/proofs`. | Automatizzare raccolta prove e chiudere il flusso CI/CD (syft/grype/cosign) sul branch principale. |
+
+> **Linee guida per ChatGPT**: quando proponi cambiamenti, specifica sempre se riguardano la **vision** o il **codice esistente**. Questo repository va usato come fonte di verità per lo stato corrente.
+
 ### ⚡ NEW: Player Progress Tracking (EAV Architecture)
 
 - **Flexible Metrics**: EAV (Entity-Attribute-Value) structure for wellness, training, and match metrics

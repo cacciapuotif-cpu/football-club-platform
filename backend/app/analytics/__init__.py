@@ -19,7 +19,7 @@ from app.analytics.readiness import (
     calculate_z_score,
 )
 from app.analytics.alerts import (
-    Alert,
+    AlertNotification,
     detect_acwr_alert,
     detect_readiness_alert,
     detect_outlier_alert,
@@ -37,7 +37,7 @@ __all__ = [
     "calculate_baseline_28d",
     "calculate_z_score",
     # Alerts
-    "Alert",
+    "AlertNotification",
     "detect_acwr_alert",
     "detect_readiness_alert",
     "detect_outlier_alert",

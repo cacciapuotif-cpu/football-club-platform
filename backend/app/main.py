@@ -255,10 +255,13 @@ from app.routers import (
     alerts,
     analytics,
     auth,
+    data_ingestion,  # NEW: Data Hub - CSV import & job tracking
     matches,
     metrics,
     ml_analytics,
+    ml_player_progress,
     ml_predict,
+    ml_progress,  # NEW: ML progress endpoints (/ml/model-card, /ml/progress, /ml/predict)
     ml_readiness,
     ml_reports,
     performance,
@@ -268,11 +271,14 @@ from app.routers import (
     prescriptions,  # NEW TEAM 2: Prescriptions
     progress,  # NEW: Player progress tracking
     progress_ml,  # NEW: ML predictions for progress
+    questionnaires,  # NEW: Questionnaires - Psychological assessments
     quick_input,
     reports,
     sessions,
+    sync,  # NEW PHASE 2B: Sync monitoring
     teams,
     training,
+    video_analysis,  # NEW: Video Analysis (tracking, heatmaps, events, clips)
     wellness,
 )
 from app.ml.api import endpoints as youth_ml
@@ -297,6 +303,14 @@ app.include_router(advanced_analytics.router, prefix=f"{api_prefix}/advanced-ana
 app.include_router(advanced_tracking.router, prefix=f"{api_prefix}/tracking", tags=["Advanced Tracking"], dependencies=protected_dependencies)
 app.include_router(ml_predict.router, prefix=f"{api_prefix}/ml", tags=["ML Predictions"], dependencies=protected_dependencies)
 app.include_router(ml_readiness.router, prefix=f"{api_prefix}/ml", tags=["ML Readiness"], dependencies=protected_dependencies)
+app.include_router(
+    ml_player_progress.router,
+    prefix=f"{api_prefix}/ml",
+    tags=["ML Player Progress"],
+    dependencies=protected_dependencies,
+)
+# ML Progress router - no auth required for demo (can add back later)
+app.include_router(ml_progress.router)  # ML Progress (/ml/model-card, /ml/progress, /ml/predict)
 app.include_router(ml_reports.router, dependencies=protected_dependencies)  # ML Reports & Predictions (has its own prefix)
 app.include_router(youth_ml.router, prefix=f"{api_prefix}/youth-ml", tags=["Youth ML - Performance & Development"], dependencies=protected_dependencies)
 
@@ -321,11 +335,27 @@ app.include_router(plans.router, prefix=f"{api_prefix}/plans", tags=["Training P
 app.include_router(reports.router, prefix=f"{api_prefix}/reports", tags=["Reports & PDF Generation"], dependencies=protected_dependencies)
 app.include_router(quick_input.router, prefix=f"{api_prefix}/quick", tags=["Quick Input - Mobile Optimized"], dependencies=protected_dependencies)
 
+# Sync monitoring (PHASE 2B)
+app.include_router(sync.router, prefix=f"{api_prefix}/sync", tags=["Sync Monitoring"], dependencies=protected_dependencies)
+
+# Video Analysis
+app.include_router(video_analysis.router, prefix=f"{api_prefix}/video-analysis", tags=["Video Analysis"], dependencies=protected_dependencies)
+
+# ============================================
+# DATA HUB - CSV Import & Job Tracking
+# ============================================
+app.include_router(data_ingestion.router, prefix=f"{api_prefix}/data-ingestion", tags=["Data Hub"], dependencies=protected_dependencies)
+
+# ============================================
+# QUESTIONNAIRES - Psychological Assessments
+# ============================================
+# NOTE: Auth protection is handled at endpoint level (some endpoints are public)
+app.include_router(questionnaires.router, prefix=f"{api_prefix}/questionnaires", tags=["Questionnaires"])
+
 # ============================================
 # FUTURE ROUTERS (TODO)
 # ============================================
 # app.include_router(sensors.router, prefix=f"{api_prefix}/sensors", tags=["Sensors"])
-# app.include_router(video.router, prefix=f"{api_prefix}/video", tags=["Video"])
 # app.include_router(benchmark.router, prefix=f"{api_prefix}/benchmark", tags=["Benchmark"])
 
 

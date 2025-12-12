@@ -21,9 +21,9 @@ async def create_wellness_view():
                 CREATE VIEW vw_wellness_summary AS
                 SELECT
                     p.id AS player_id,
-                    p.last_name AS cognome,
-                    p.first_name AS nome,
-                    p.role_primary AS ruolo,
+                    p.last_name AS last_name,
+                    p.first_name AS first_name,
+                    p.role_primary AS role,
                     COUNT(w.date) AS wellness_sessions_count,
                     MAX(w.date) AS last_entry_date
                 FROM players p
@@ -44,19 +44,19 @@ async def create_wellness_view():
             # Show sample data
             result = await session.execute(text("""
                 SELECT
-                    cognome,
-                    nome,
-                    ruolo,
+                    last_name,
+                    first_name,
+                    role,
                     wellness_sessions_count,
                     last_entry_date
                 FROM vw_wellness_summary
-                ORDER BY cognome
+                ORDER BY last_name
                 LIMIT 5
             """))
 
             print("\n📋 Sample data from view:")
             for row in result:
-                print(f"  - {row.cognome} {row.nome} ({row.ruolo}): {row.wellness_sessions_count} sessions, last: {row.last_entry_date}")
+                print(f"  - {row.last_name} {row.first_name} ({row.role}): {row.wellness_sessions_count} sessions, last: {row.last_entry_date}")
 
         except Exception as e:
             print(f"❌ Error creating view: {e}")

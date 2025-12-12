@@ -7,7 +7,7 @@ import pytest
 
 
 def test_wellness_summary_default_sort(client):
-    """Test wellness summary returns players sorted by cognome ascending."""
+    """Test wellness summary returns players sorted by last_name ascending."""
     response = client.get("/api/v1/wellness/summary")
 
     # Expect 200 even if empty (demo org might have no data yet)
@@ -17,10 +17,10 @@ def test_wellness_summary_default_sort(client):
         data = response.json()
         assert isinstance(data, list)
 
-        # If data exists, verify sorting by cognome
+        # If data exists, verify sorting by last_name
         if len(data) > 1:
-            cognomes = [item["cognome"] for item in data]
-            assert cognomes == sorted(cognomes), "Players should be sorted by cognome ascending"
+            last_names = [item["last_name"] for item in data]
+            assert last_names == sorted(last_names), "Players should be sorted by last_name ascending"
 
 
 def test_wellness_summary_with_date_filter(client):
@@ -94,9 +94,9 @@ def test_wellness_summary_pagination(client):
         # Verify structure
         first_item = data_page2[0]
         assert "player_id" in first_item
-        assert "cognome" in first_item
-        assert "nome" in first_item
-        assert "ruolo" in first_item
+        assert "last_name" in first_item
+        assert "first_name" in first_item
+        assert "role" in first_item
         assert "wellness_sessions_count" in first_item
 
         # Verify items on page 2 are different from page 1
@@ -117,7 +117,7 @@ def test_wellness_summary_role_filter(client):
 
     # All returned players should have role GK
     for item in data:
-        assert item["ruolo"] in ["GK", None], "When filtering by GK, only goalkeepers should be returned"
+        assert item["role"] in ["GK", None], "When filtering by GK, only goalkeepers should be returned"
 
 
 def test_wellness_summary_search_filter(client):
@@ -131,10 +131,10 @@ def test_wellness_summary_search_filter(client):
     data = response.json()
     assert isinstance(data, list)
 
-    # All returned players should have 'Ross' in cognome or nome
+    # All returned players should have 'Ross' in last_name or first_name
     for item in data:
-        player_name = f"{item['cognome']} {item['nome']}".lower()
-        assert "ross" in player_name, "Search filter should match cognome or nome"
+        player_name = f"{item['last_name']} {item['first_name']}".lower()
+        assert "ross" in player_name, "Search filter should match last_name or first_name"
 
 
 def test_wellness_summary_sort_by_sessions(client):

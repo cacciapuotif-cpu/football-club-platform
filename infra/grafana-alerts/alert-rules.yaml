@@ -1,0 +1,176 @@
+apiVersion: 1
+
+groups:
+  - name: database_alerts
+    interval: 1m
+    rules:
+      - uid: sql_errors_high
+        title: High SQL Error Rate
+        condition: A
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: rate(api_errors_total{error_type="sqlalchemy"}[5m]) > 5
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+        noDataState: NoData
+        execErrState: Alerting
+        for: 5m
+        annotations:
+          description: SQL error rate is {{ $value }} errors/sec (threshold: 5)
+          summary: High rate of SQL errors detected
+        labels:
+          severity: critical
+          component: database
+
+      - uid: slow_queries
+        title: Slow Database Queries
+        condition: A
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: histogram_quantile(0.95, rate(sqlalchemy_query_duration_seconds_bucket[5m])) > 1
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+        noDataState: NoData
+        execErrState: Alerting
+        for: 5m
+        annotations:
+          description: 95th percentile query time is {{ $value }}s (threshold: 1s)
+          summary: Database queries are running slow
+        labels:
+          severity: warning
+          component: database
+
+      - uid: connection_pool_exhausted
+        title: Database Connection Pool Exhausted
+        condition: A
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: (sqlalchemy_pool_checked_out / sqlalchemy_pool_size) > 0.9
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+        noDataState: NoData
+        execErrState: Alerting
+        for: 2m
+        annotations:
+          description: Connection pool is {{ $value | humanizePercentage }} full
+          summary: Database connection pool is nearly exhausted
+        labels:
+          severity: warning
+          component: database
+
+      - uid: backup_failed
+        title: Database Backup Failed
+        condition: A
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 86400
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: (time() - backup_last_success_timestamp) > 86400
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+        noDataState: NoData
+        execErrState: Alerting
+        for: 1h
+        annotations:
+          description: Last successful backup was {{ $value | humanizeDuration }} ago
+          summary: Database backup has not run successfully in 24 hours
+        labels:
+          severity: critical
+          component: backup
+
+      - uid: schema_validation_failed
+        title: Schema Validation Failed
+        condition: A
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: increase(schema_validation_failures_total[5m]) > 0
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+        noDataState: NoData
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          description: Schema validation has failed {{ $value }} times in the last 5 minutes
+          summary: Database schema validation is failing
+        labels:
+          severity: critical
+          component: database
+
+  - name: api_alerts
+    interval: 1m
+    rules:
+      - uid: api_error_rate_high
+        title: High API Error Rate
+        condition: A
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: rate(http_requests_total{status=~"5.."}[5m]) > 10
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+        noDataState: NoData
+        execErrState: Alerting
+        for: 5m
+        annotations:
+          description: API is returning {{ $value }} 5xx errors/sec
+          summary: High rate of API errors detected
+        labels:
+          severity: critical
+          component: api
+
+      - uid: api_response_time_high
+        title: High API Response Time
+        condition: A
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 2
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+        noDataState: NoData
+        execErrState: Alerting
+        for: 5m
+        annotations:
+          description: 95th percentile response time is {{ $value }}s
+          summary: API response time is too high
+        labels:
+          severity: warning
+          component: api

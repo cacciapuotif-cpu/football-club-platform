@@ -6,7 +6,7 @@ import { useI18n } from '@/lib/i18n/I18nProvider'
 
 type SessionFiltersProps = {
   teamId?: string
-  onTeamChange: (teamId: string) => void
+  onTeamChange: (teamId: string | undefined) => void
   sessionType?: SessionType | 'all'
   onTypeChange: (type: SessionType | 'all') => void
   from?: string
@@ -50,7 +50,7 @@ export function SessionFilters({
           <select
             id="team"
             value={teamId ?? ''}
-            onChange={(event) => onTeamChange(event.target.value)}
+            onChange={(event) => onTeamChange(event.target.value || undefined)}
             className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
             disabled={loadingTeams}
           >
@@ -97,7 +97,7 @@ export function SessionFilters({
             {typeOptions.map((type) => (
               <option key={type} value={type}>
                 {type === 'all'
-                  ? t('sessions.filter.all', 'Tutte le squadre')
+                  ? t('sessions.filter.allTypes', 'Tutti i tipi')
                   : t(`sessions.type.${type}`, fallbackTypeLabels[type as SessionType])}
               </option>
             ))}
@@ -139,3 +139,4 @@ export function SessionFilters({
   )
 }
 
+ 

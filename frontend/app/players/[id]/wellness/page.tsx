@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import { API_URL } from '@/lib/api'
+import { resolveApiUrl } from '@/lib/api'
+import { TrainingLoadPoint } from '@/lib/api/player-progress'
 import {
   LineChart,
   Line,
@@ -43,14 +44,6 @@ type Section = 'wellness' | 'training' | 'match' | 'overview'
 interface ProgressPoint {
   bucket_start: string
   [key: string]: number | string | Record<string, number> | null | undefined
-}
-
-interface TrainingLoadPoint {
-  date: string
-  srpe: number
-  acute?: number
-  chronic?: number
-  acwr?: number
 }
 
 interface OverviewData {
@@ -150,7 +143,7 @@ export default function WellnessTrendPage() {
 
   const fetchWellness = async () => {
     try {
-      const url = new URL(`${API_URL}/api/v1/players/${playerId}/progress`)
+      const url = new URL(resolveApiUrl(`/players/${playerId}/progress`))
       url.searchParams.set('bucket', bucket)
       url.searchParams.set('date_from', dateFrom)
       url.searchParams.set('date_to', dateTo)
@@ -167,7 +160,7 @@ export default function WellnessTrendPage() {
 
   const fetchTraining = async () => {
     try {
-      const url = new URL(`${API_URL}/api/v1/players/${playerId}/training-metrics`)
+      const url = new URL(resolveApiUrl(`/players/${playerId}/training-metrics`))
       url.searchParams.set('bucket', bucket)
       url.searchParams.set('date_from', dateFrom)
       url.searchParams.set('date_to', dateTo)
@@ -184,7 +177,7 @@ export default function WellnessTrendPage() {
 
   const fetchMatch = async () => {
     try {
-      const url = new URL(`${API_URL}/api/v1/players/${playerId}/match-metrics`)
+      const url = new URL(resolveApiUrl(`/players/${playerId}/match-metrics`))
       url.searchParams.set('bucket', bucket)
       url.searchParams.set('date_from', dateFrom)
       url.searchParams.set('date_to', dateTo)
@@ -201,7 +194,7 @@ export default function WellnessTrendPage() {
 
   const fetchTrainingLoad = async () => {
     try {
-      const url = new URL(`${API_URL}/api/v1/players/${playerId}/training-load`)
+      const url = new URL(resolveApiUrl(`/players/${playerId}/training-load`))
       url.searchParams.set('acute_days', '7')
       url.searchParams.set('chronic_days', '28')
 
@@ -216,7 +209,7 @@ export default function WellnessTrendPage() {
 
   const fetchOverview = async () => {
     try {
-      const url = new URL(`${API_URL}/api/v1/players/${playerId}/overview`)
+      const url = new URL(resolveApiUrl(`/players/${playerId}/overview`))
       url.searchParams.set('period', period)
 
       const res = await fetch(url.toString())
@@ -251,12 +244,20 @@ export default function WellnessTrendPage() {
     setter(current.includes(metric) ? current.filter(m => m !== metric) : [...current, metric])
   }
 
+  const getWeekNumber = (date: Date): number => {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
+    const dayNum = d.getUTCDay() || 7
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum)
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1))
+    return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7)
+  }
+
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr)
     if (bucket === 'daily') {
       return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })
     } else if (bucket === 'weekly') {
-      return `Sett ${d.toLocaleDateString('it-IT', { week: 'numeric' })}`
+      return `Sett ${getWeekNumber(d)}`
     } else {
       return d.toLocaleDateString('it-IT', { month: 'short' })
     }

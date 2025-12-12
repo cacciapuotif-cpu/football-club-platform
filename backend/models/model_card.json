@@ -1,0 +1,25 @@
+   {
+     "framework": "pytorch",
+     "version": "2.0.0",
+     "training_date": "2025-11-16T07:12:00Z",
+     "description": "PyTorch readiness + youth performance ensemble",
+     "features": [
+       "age_years",
+       "position_code",
+       "session_load",
+       "wellness_score",
+       "biological_age_factor",
+       "load_tolerance_ratio",
+       "skill_acquisition_rate",
+       "decision_making_velocity",
+       "pressure_performance_ratio",
+       "mental_fatigue_resistance",
+       "potential_gap_score",
+       "development_trajectory"
+     ],
+     "metrics": {
+       "mae": 0.77,
+       "rmse": 1.84,
+       "r2": 0.52
+     }
+   }

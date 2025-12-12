@@ -11,8 +11,8 @@ from typing import Optional
 import numpy as np
 
 
-class Alert:
-    """Represents a single alert."""
+class AlertNotification:
+    """Represents a single alert notification for analytics."""
     
     def __init__(
         self,
@@ -41,7 +41,7 @@ class Alert:
         }
 
 
-def detect_acwr_alert(acwr: Optional[float], alert_date: date) -> Optional[Alert]:
+def detect_acwr_alert(acwr: Optional[float], alert_date: date) -> Optional[AlertNotification]:
     """
     Detect ACWR alert: outside [0.8, 1.5] range.
     
@@ -50,13 +50,13 @@ def detect_acwr_alert(acwr: Optional[float], alert_date: date) -> Optional[Alert
         alert_date: Date of the alert
     
     Returns:
-        Alert if condition met, None otherwise
+        AlertNotification if condition met, None otherwise
     """
     if acwr is None:
         return None
     
     if acwr < 0.8:
-        return Alert(
+        return AlertNotification(
             alert_type="risk_load",
             metric="acwr",
             alert_date=alert_date,
@@ -65,7 +65,7 @@ def detect_acwr_alert(acwr: Optional[float], alert_date: date) -> Optional[Alert
             severity="warning"
         )
     elif acwr > 1.5:
-        return Alert(
+        return AlertNotification(
             alert_type="risk_load",
             metric="acwr",
             alert_date=alert_date,
@@ -81,7 +81,7 @@ def detect_readiness_alert(
     readiness_series: list[tuple[date, Optional[float]]],
     threshold: float = 40.0,
     consecutive_days: int = 3
-) -> list[Alert]:
+) -> list[AlertNotification]:
     """
     Detect Readiness alert: < threshold for consecutive_days.
     
@@ -104,7 +104,7 @@ def detect_readiness_alert(
             consecutive_low += 1
             if consecutive_low >= consecutive_days:
                 # Create alert on the last day of the streak
-                alerts.append(Alert(
+                alerts.append(AlertNotification(
                     alert_type="risk_fatigue",
                     metric="readiness",
                     alert_date=d,
@@ -125,7 +125,7 @@ def detect_outlier_alert(
     std: Optional[float],
     alert_date: date,
     z_threshold: float = 2.0
-) -> Optional[Alert]:
+) -> Optional[AlertNotification]:
     """
     Detect outlier alert: |z-score| >= threshold.
     
@@ -138,7 +138,7 @@ def detect_outlier_alert(
         z_threshold: Z-score threshold (default 2.0)
     
     Returns:
-        Alert if condition met, None otherwise
+        AlertNotification if condition met, None otherwise
     """
     if value is None or mean is None or std is None or std == 0:
         return None
@@ -147,7 +147,7 @@ def detect_outlier_alert(
     
     if z_score >= z_threshold:
         direction = "high" if value > mean else "low"
-        return Alert(
+        return AlertNotification(
             alert_type="risk_outlier",
             metric=metric_name,
             alert_date=alert_date,
@@ -166,7 +166,7 @@ def generate_alerts(
     baseline_28d: dict[str, dict[str, float]],
     date_from: date,
     date_to: date
-) -> list[Alert]:
+) -> list[AlertNotification]:
     """
     Generate all alerts for a player in the given date range.
     

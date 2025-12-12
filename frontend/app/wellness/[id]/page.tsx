@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { PlayerBasic as Player } from '@/types/player'
 
 interface WellnessData {
   id: string
@@ -26,12 +27,6 @@ interface WellnessData {
   session_duration_min: number | null
   training_load: number | null
   notes: string | null
-}
-
-interface Player {
-  id: string
-  first_name: string
-  last_name: string
 }
 
 export default function WellnessDetailPage({ params }: { params: { id: string } }) {

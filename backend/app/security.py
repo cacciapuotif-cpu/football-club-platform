@@ -10,7 +10,6 @@ from typing import Any, Dict
 import httpx
 from fastapi import HTTPException, status
 from jose import JWTError, jwt
-from jose.algorithms import RSAAlgorithm
 from passlib.context import CryptContext
 
 from app.config import settings
@@ -120,11 +119,12 @@ def _decode_oidc_token(token: str) -> dict[str, Any]:
         )
 
     jwk = _jwks_cache.get_key(kid)
-    public_key = RSAAlgorithm.from_jwk(json.dumps(jwk))
+    # python-jose can decode JWK directly
     algorithms = [unverified.get("alg") or jwk.get("alg") or "RS256"]
 
     decode_kwargs: Dict[str, Any] = {
         "algorithms": algorithms,
+        "key": jwk,
     }
     if settings.OIDC_AUDIENCE:
         decode_kwargs["audience"] = settings.OIDC_AUDIENCE
@@ -134,7 +134,7 @@ def _decode_oidc_token(token: str) -> dict[str, Any]:
         decode_kwargs["issuer"] = settings.OIDC_ISSUER
 
     try:
-        return jwt.decode(token, public_key, **decode_kwargs)
+        return jwt.decode(token, jwk, **decode_kwargs)
     except JWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
