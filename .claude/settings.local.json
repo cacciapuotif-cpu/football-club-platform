@@ -30,7 +30,8 @@
       "Bash(powershell -Command \"$env:PYTHONIOENCODING=''utf-8''; python scripts/seed_wellness_all_players.py\")",
       "Bash(git add:*)",
       "Bash(git commit:*)",
-      "Bash(git checkout:*)"
+      "Bash(git checkout:*)",
+      "Bash(poetry run alembic revision:*)"
     ],
     "deny": [],
     "ask": []
