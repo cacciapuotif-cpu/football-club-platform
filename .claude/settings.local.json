@@ -27,7 +27,16 @@
       "Bash(docker run:*)",
       "Bash(bash:*)",
       "Bash($env:PYTHONIOENCODING='utf-8')",
-      "Bash(powershell -Command \"$env:PYTHONIOENCODING=''utf-8''; python scripts/seed_wellness_all_players.py\")"
+      "Bash(powershell -Command \"$env:PYTHONIOENCODING=''utf-8''; python scripts/seed_wellness_all_players.py\")",
+      "Bash(test:*)",
+      "Bash(docker volume ls:*)",
+      "Bash(docker compose:*)",
+      "Bash(docker system df:*)",
+      "Bash(docker image rm:*)",
+      "Bash(docker volume prune:*)",
+      "Bash(docker image prune:*)",
+      "Bash(docker builder prune:*)",
+      "Bash(docker images:*)"
     ],
     "deny": [],
     "ask": []
