@@ -268,8 +268,8 @@ async def get_progress(
         # Check if we have enough data
         if features.get("session_count", 0) < 3:
             raise HTTPException(
-                status_code=404,
-                detail=f"Insufficient data for {window_days}-day window (minimum 30 days required)"
+                status_code=422,
+                detail=f"Insufficient data for {window_days}-day window (minimum 3 training sessions required)"
             )
         
         score = predict_progress_score(features, window_days)
@@ -345,8 +345,8 @@ async def predict(
         # Check if we have enough data
         if features.get("session_count", 0) < 3:
             raise HTTPException(
-                status_code=404,
-                detail=f"Insufficient data (minimum 30 days required)"
+                status_code=422,
+                detail=f"Insufficient data for {window_days}-day window (minimum 3 training sessions required)"
             )
         
         score = predict_progress_score(features, window_days)
