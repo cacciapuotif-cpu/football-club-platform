@@ -1,0 +1,77 @@
+:root {
+  --ng-green-50: #eaf3de;
+  --ng-green-100: #c0dd97;
+  --ng-green-200: #97c459;
+  --ng-green-400: #639922;
+  --ng-green-600: #3b6d11;
+  --ng-green-800: #27500a;
+  --ng-green-900: #173404;
+
+  --ng-amber-50: #faeeda;
+  --ng-amber-400: #ef9f27;
+  --ng-amber-600: #854f0b;
+  --ng-amber-800: #633806;
+
+  --ng-red-50: #fcebeb;
+  --ng-red-400: #e24b4a;
+  --ng-red-600: #a32d2d;
+  --ng-red-800: #791f1f;
+
+  --ng-gray-50: #f8f7f4;
+  --ng-gray-100: #f1efe8;
+  --ng-gray-200: #d3d1c7;
+  --ng-gray-400: #888780;
+  --ng-gray-600: #5f5e5a;
+  --ng-gray-900: #1a1917;
+
+  --ng-teal-600: #0f6e56;
+  --ng-blue-600: #185fa5;
+  --ng-indigo-600: #534ab7;
+
+  --ng-font-display: 'Outfit', system-ui, sans-serif;
+  --ng-font-mono: 'Fira Code', monospace;
+
+  --ng-radius-sm: 6px;
+  --ng-radius-md: 8px;
+  --ng-radius-lg: 12px;
+  --ng-radius-xl: 16px;
+  --ng-radius-pill: 20px;
+
+  --ng-border: 0.5px solid var(--ng-gray-200);
+  --ng-transition: all 0.12s ease;
+  --ng-page-padding: 28px 32px;
+  --ng-page-max: 1200px;
+  --ng-shadow-sm: 0 1px 2px rgba(26, 25, 23, 0.04);
+  --ng-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --ng-status-optimal-bg: #eaf3de;
+  --ng-status-optimal-border: #c0dd97;
+  --ng-status-optimal-text: #27500a;
+  --ng-status-optimal-accent: #3b6d11;
+  --ng-status-caution-bg: #faeeda;
+  --ng-status-caution-border: #fac775;
+  --ng-status-caution-text: #633806;
+  --ng-status-caution-accent: #ef9f27;
+  --ng-status-danger-bg: #fcebeb;
+  --ng-status-danger-border: #f7c1c1;
+  --ng-status-danger-text: #791f1f;
+  --ng-status-danger-accent: #e24b4a;
+}
+
+@keyframes alert-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(226, 75, 74, 0.16); }
+  50% { box-shadow: 0 0 0 8px rgba(226, 75, 74, 0); }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ng-gray-50: #161512;
+    --ng-gray-100: #1f1d1a;
+    --ng-gray-200: #34322d;
+    --ng-gray-400: #b5b2aa;
+    --ng-gray-600: #d7d3ca;
+    --ng-gray-900: #f8f7f4;
+    --ng-border: 0.5px solid #34322d;
+    --ng-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.18);
+    --ng-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.24);
+  }
+}
