@@ -1,303 +1,214 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
-import Link from 'next/link'
-import TeamPicker from '@/components/TeamPicker'
-import ReportGuideModal from '@/components/report/ReportGuideModal'
-import { PlayerSummary as Player } from '@/types/player'
+import { useEffect, useMemo, useState } from 'react'
+import { FileBarChart2, Shield, UserRound } from 'lucide-react'
+import type { PlayerSummary as Player } from '@/types/player'
+import { API_URL } from '@/lib/api'
+
+type ReportType = 'athlete' | 'team' | 'weekly'
+
+const reportTypeConfig: Record<ReportType, { title: string; accent: string; description: string }> = {
+  athlete: { title: 'Atleta', accent: '#534AB7', description: 'PDF individuale con wellness, ML e sessioni atleta.' },
+  team: { title: 'Squadra', accent: '#3B6D11', description: 'Panoramica roster, readiness medio e alert squadra.' },
+  weekly: { title: 'Weekly', accent: '#185FA5', description: 'Riepilogo settimanale per staff tecnico e medico.' },
+}
+
+const mockReports = [
+  { id: 'r1', name: 'Report Bianchi', type: 'athlete', period: '01 Apr - 24 Apr', createdAt: '2026-04-24', badge: 'Atleta' },
+  { id: 'r2', name: 'Weekly Prima Squadra', type: 'weekly', period: 'Settimana 16', createdAt: '2026-04-22', badge: 'Weekly' },
+  { id: 'r3', name: 'Roster Wellness U19', type: 'team', period: 'Aprile 2026', createdAt: '2026-04-20', badge: 'Squadra' },
+]
 
 export default function ReportPage() {
-  const searchParams = useSearchParams()
   const [players, setPlayers] = useState<Player[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [roleFilter, setRoleFilter] = useState<string>('')
-  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null)
-  const [showGuide, setShowGuide] = useState(false)
+  const [reportType, setReportType] = useState<ReportType>('athlete')
+  const [selectedEntity, setSelectedEntity] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [sections, setSections] = useState<string[]>(['Wellness', 'ML predictions', 'Sessioni'])
 
-  // Sync selectedTeamId con query param
   useEffect(() => {
-    const teamId = searchParams.get('teamId')
-    setSelectedTeamId(teamId || null)
-  }, [searchParams])
-
-  // Fetch players quando cambia teamId
-  useEffect(() => {
-    fetchPlayers()
-  }, [selectedTeamId])
-
-  const fetchPlayers = async () => {
-    try {
-      setLoading(true)
-      const token = localStorage.getItem('access_token')
-      const headers: HeadersInit = {
-        'Content-Type': 'application/json',
+    const loadPlayers = async () => {
+      try {
+        setLoading(true)
+        const token = typeof window !== 'undefined' ? window.localStorage.getItem('access_token') : null
+        const headers: HeadersInit = { 'Content-Type': 'application/json' }
+        if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
+          headers['Authorization'] = `Bearer ${token}`
+        }
+        const response = await fetch(`${API_URL}/players/`, { headers })
+        if (!response.ok) {
+          throw new Error('Errore nel caricamento dei giocatori')
+        }
+        const payload = await response.json()
+        setPlayers(payload)
+        if (payload[0]?.id) {
+          setSelectedEntity(payload[0].id)
+        }
+      } catch (loadError) {
+        setError(loadError instanceof Error ? loadError.message : 'Errore sconosciuto')
+      } finally {
+        setLoading(false)
       }
-
-      if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
-        headers['Authorization'] = `Bearer ${token}`
-      }
-
-      // Costruisci URL con filtro teamId se presente
-      const url = new URL('http://localhost:8000/api/v1/players/')
-      if (selectedTeamId) {
-        url.searchParams.set('team_id', selectedTeamId)
-      }
-
-      const response = await fetch(url.toString(), {
-        headers,
-      })
-
-      if (!response.ok) {
-        throw new Error('Errore nel caricamento dei giocatori')
-      }
-
-      const data = await response.json()
-      setPlayers(data)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Errore sconosciuto')
-    } finally {
-      setLoading(false)
     }
-  }
+    void loadPlayers()
+  }, [])
 
-  const getRoleName = (role: string) => {
-    const roles: Record<string, string> = {
-      GK: 'Portiere',
-      DF: 'Difensore',
-      MF: 'Centrocampista',
-      FW: 'Attaccante',
+  const entities = useMemo(() => {
+    if (reportType === 'team') {
+      return [
+        { value: 'Prima Squadra', label: 'Prima Squadra' },
+        { value: 'U19', label: 'U19' },
+        { value: 'U17', label: 'U17' },
+      ]
     }
-    return roles[role] || role
-  }
+    return players.map((player) => ({
+      value: player.id,
+      label: `${player.first_name} ${player.last_name}`,
+    }))
+  }, [players, reportType])
 
-  const getRoleColor = (role: string) => {
-    const colors: Record<string, string> = {
-      GK: 'bg-yellow-100 text-yellow-800',
-      DF: 'bg-blue-100 text-blue-800',
-      MF: 'bg-green-100 text-green-800',
-      FW: 'bg-red-100 text-red-800',
-    }
-    return colors[role] || 'bg-gray-100 text-gray-800'
-  }
-
-  // Filter players
-  const filteredPlayers = players.filter((player) => {
-    const matchesSearch = searchQuery === '' ||
-      `${player.first_name} ${player.last_name}`.toLowerCase().includes(searchQuery.toLowerCase())
-    const matchesRole = roleFilter === '' || player.role_primary === roleFilter
-    return matchesSearch && matchesRole && player.is_active
-  })
-
-  if (loading) {
-    return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-center items-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
-        </div>
-      </div>
-    )
+  const toggleSection = (section: string) => {
+    setSections((current) => (current.includes(section) ? current.filter((item) => item !== section) : [...current, section]))
   }
 
   return (
-    <>
-      <TeamPicker />
-      <div className="container mx-auto px-4 py-8 max-w-7xl">
-      <div className="mb-8">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h1 className="text-4xl font-bold text-gray-800 mb-2">Report Wellness</h1>
-            <p className="text-gray-600">
-              Seleziona un giocatore per visualizzare i report analitici con grafici e KPI
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowGuide(true)}
-            className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-sm font-semibold text-purple-700 hover:bg-purple-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
-          >
-            Apri guida rapida
-          </button>
+    <div className="ng-page">
+      <header
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: 16,
+          flexWrap: 'wrap',
+          marginBottom: 24,
+        }}
+      >
+        <div>
+          <h1 className="page-title" style={{ color: '#534AB7' }}>
+            Report
+          </h1>
+          <p style={{ marginTop: 6, fontSize: 13, color: 'var(--ng-gray-400)' }}>PDF atleta, squadra, settimanale</p>
         </div>
-      </div>
+        <button type="button" className="ng-btn" style={{ background: '#534AB7', borderColor: '#534AB7', color: '#EEEDFE' }}>
+          + Nuovo Report
+        </button>
+      </header>
 
-      {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+      {error ? (
+        <div className="ng-card" style={{ marginBottom: 20, padding: 14, borderColor: '#F7C1C1', background: 'var(--ng-red-50)', color: 'var(--ng-red-800)' }}>
           {error}
         </div>
-      )}
+      ) : null}
 
-      {/* Info Card */}
-      <div className="bg-purple-50 border-l-4 border-purple-400 p-6 mb-6">
-        <div className="flex">
-          <div className="flex-shrink-0">
-            <svg
-              className="h-5 w-5 text-purple-400"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-            >
-              <path
-                fillRule="evenodd"
-                d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </div>
-          <div className="ml-3">
-            <h3 className="text-sm font-medium text-purple-800">Report Disponibili</h3>
-            <div className="mt-2 text-sm text-purple-700">
-              <ul className="list-disc list-inside space-y-1">
-                <li>Grafici di tendenza per metriche wellness e performance</li>
-                <li>KPI aggregati: min, max, media, trend percentuale</li>
-                <li>Raggruppamento dati per giorno, settimana o mese</li>
-                <li>Export CSV dei dati analizzati</li>
-                <li className="font-semibold text-purple-800">📹 NEW: Heatmap e clip video nei report giocatore</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="bg-white rounded-lg shadow p-6 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Search Player
-            </label>
-            <input
-              type="text"
-              placeholder="First or last name..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Filtra per ruolo
-            </label>
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-            >
-              <option value="">Tutti i ruoli</option>
-              <option value="GK">Portiere (GK)</option>
-              <option value="DF">Difensore (DF)</option>
-              <option value="MF">Centrocampista (MF)</option>
-              <option value="FW">Attaccante (FW)</option>
-            </select>
-          </div>
-        </div>
-
-        {(searchQuery || roleFilter) && (
-          <div className="mt-4 flex justify-end">
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginBottom: 24 }}>
+        {([
+          ['athlete', <UserRound size={20} />],
+          ['team', <Shield size={20} />],
+          ['weekly', <FileBarChart2 size={20} />],
+        ] as const).map(([type, icon]) => {
+          const item = reportTypeConfig[type]
+          const selected = reportType === type
+          return (
             <button
-              onClick={() => {
-                setSearchQuery('')
-                setRoleFilter('')
+              key={type}
+              type="button"
+              onClick={() => setReportType(type)}
+              style={{
+                textAlign: 'left',
+                background: selected ? `${item.accent}08` : '#fff',
+                border: `${selected ? 2 : 1}px solid ${item.accent}`,
+                borderRadius: 12,
+                padding: 16,
+                cursor: 'pointer',
               }}
-              className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 underline"
             >
-              Azzera filtri
+              <div
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 10,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: `${item.accent}14`,
+                  color: item.accent,
+                }}
+              >
+                {icon}
+              </div>
+              <div style={{ marginTop: 12, fontSize: 14, fontWeight: 600, color: 'var(--ng-gray-900)' }}>{item.title}</div>
+              <div style={{ marginTop: 6, fontSize: 12, color: 'var(--ng-gray-400)' }}>{item.description}</div>
             </button>
+          )
+        })}
+      </section>
+
+      <section className="ng-card" style={{ padding: 16, marginBottom: 24 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+          <select className="ng-select" value={selectedEntity} onChange={(event) => setSelectedEntity(event.target.value)}>
+            <option value="">{reportType === 'team' ? 'Seleziona squadra' : 'Seleziona atleta'}</option>
+            {entities.map((entity) => (
+              <option key={entity.value} value={entity.value}>
+                {entity.label}
+              </option>
+            ))}
+          </select>
+          <input className="ng-input" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+          <input className="ng-input" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+        </div>
+        <div style={{ marginTop: 16 }}>
+          <div className="section-label" style={{ marginBottom: 10 }}>Sezioni da includere</div>
+          <div style={{ display: 'grid', gap: 10 }}>
+            {['Wellness', 'ML predictions', 'Sessioni', 'Infortuni', 'Video clips'].map((section) => (
+              <label key={section} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--ng-gray-600)' }}>
+                <input type="checkbox" checked={sections.includes(section)} onChange={() => toggleSection(section)} />
+                {section}
+              </label>
+            ))}
           </div>
-        )}
-      </div>
-
-      {/* Stats */}
-      <div className="bg-purple-50 border border-purple-200 rounded-lg p-4 mb-6">
-        <div className="flex items-center space-x-2">
-          <svg
-            className="h-5 w-5 text-purple-600"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-            />
-          </svg>
-          <span className="text-sm text-purple-800">
-            <strong>{filteredPlayers.length}</strong> giocator{filteredPlayers.length === 1 ? 'e' : 'i'}
-            {(searchQuery || roleFilter) && ' (filtrati)'}
-          </span>
         </div>
-      </div>
+        <button type="button" className="ng-btn" style={{ width: '100%', justifyContent: 'center', marginTop: 18, background: '#534AB7', borderColor: '#534AB7', color: '#fff' }}>
+          Genera PDF
+        </button>
+      </section>
 
-      {/* Players Grid */}
-      {filteredPlayers.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-12 text-center">
-          <p className="text-gray-600 mb-4">Nessun giocatore trovato</p>
-          <button
-            onClick={() => {
-              setSearchQuery('')
-              setRoleFilter('')
-            }}
-            className="text-purple-600 hover:text-purple-800"
-          >
-            Rimuovi filtri
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredPlayers.map((player) => (
-            <div
-              key={player.id}
-              className="bg-white rounded-lg shadow hover:shadow-lg transition-shadow p-6 border-t-4 border-purple-500"
-            >
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold text-gray-800 mb-1">
-                    {player.first_name} {player.last_name}
-                  </h3>
-                  <span className={`inline-block px-2 py-1 text-xs rounded-full ${getRoleColor(player.role_primary)}`}>
-                    {getRoleName(player.role_primary)}
-                  </span>
-                </div>
-                {player.jersey_number && (
-                  <div className="bg-purple-100 text-purple-800 font-bold text-2xl w-12 h-12 rounded-full flex items-center justify-center">
-                    {player.jersey_number}
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-3">
-                <Link
-                  href={`/report/player/${player.id}`}
-                  className="block w-full bg-purple-600 text-white text-center px-4 py-2 rounded-lg hover:bg-purple-700 transition-colors font-medium"
-                >
-                  📈 Visualizza Report
-                </Link>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <Link
-                    href={`/data/player/${player.id}`}
-                    className="block text-center text-sm text-gray-600 hover:text-gray-800 px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                  >
-                    Dati
-                  </Link>
-                  <Link
-                    href={`/players/${player.id}/profile`}
-                    className="block text-center text-sm text-gray-600 hover:text-gray-800 px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                  >
-                    Dashboard
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-      <ReportGuideModal open={showGuide} onClose={() => setShowGuide(false)} />
-      </div>
-    </>
+      <section className="ng-card" style={{ overflow: 'hidden' }}>
+        <table className="ng-table">
+          <thead>
+            <tr>
+              {['Nome', 'Tipo', 'Periodo', 'Generato il', 'Azioni'].map((head) => (
+                <th key={head}>{head}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(loading ? mockReports : mockReports).map((report) => {
+              const accent = report.type === 'athlete' ? '#534AB7' : report.type === 'team' ? '#3B6D11' : '#185FA5'
+              return (
+                <tr key={report.id}>
+                  <td style={{ fontWeight: 600, color: 'var(--ng-gray-900)' }}>{report.name}</td>
+                  <td>
+                    <span style={{ borderRadius: 20, padding: '3px 8px', fontSize: 10, border: `0.5px solid ${accent}30`, color: accent, background: `${accent}10` }}>
+                      {report.badge}
+                    </span>
+                  </td>
+                  <td>{report.period}</td>
+                  <td className="ng-mono">{report.createdAt}</td>
+                  <td>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button type="button" className="ng-btn" style={{ height: 30, padding: '0 10px' }}>Download</button>
+                      <button type="button" className="ng-btn" style={{ height: 30, padding: '0 10px' }}>Elimina</button>
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </section>
+    </div>
   )
 }
