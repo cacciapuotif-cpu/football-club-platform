@@ -1,15 +1,15 @@
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { colors, fonts, radius, spacing } from '../theme/tokens'
 
 export default function WhatsAppScreen() {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>WhatsApp Setup</Text>
-        <Text style={styles.headerSubtitle}>Configura alert e promemoria atleta</Text>
+        <Text style={styles.headerTitle}>WhatsApp</Text>
+        <Text style={styles.headerSubtitle}>Reminder e alert atleta</Text>
       </View>
 
-      <View style={styles.chatArea}>
+      <ScrollView contentContainerStyle={styles.chatArea}>
         <View style={styles.inBubble}>
           <Text style={styles.inText}>Ciao Luca, vuoi ricevere il reminder wellness ogni mattina?</Text>
         </View>
@@ -19,7 +19,7 @@ export default function WhatsAppScreen() {
         <View style={styles.inBubble}>
           <Text style={styles.inText}>Perfetto. Ti invieremo anche alert sul readiness score.</Text>
         </View>
-      </View>
+      </ScrollView>
 
       <View style={styles.setupCard}>
         <Text style={styles.setupTitle}>Setup steps</Text>
@@ -63,6 +63,7 @@ const styles = StyleSheet.create({
   },
   chatArea: {
     gap: spacing.md,
+    paddingBottom: spacing.md,
   },
   inBubble: {
     alignSelf: 'flex-start',
@@ -110,7 +111,6 @@ const styles = StyleSheet.create({
     color: colors.gray[600],
   },
   inputRow: {
-    marginTop: 'auto',
     flexDirection: 'row',
     gap: spacing.sm,
   },

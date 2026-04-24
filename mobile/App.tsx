@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { SafeAreaView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import CheckInScreen from './src/screens/CheckInScreen'
-import ResultScreen from './src/screens/ResultScreen'
+import MLScreen from './src/screens/MLScreen'
 import WhatsAppScreen from './src/screens/WhatsAppScreen'
 import { colors, fonts, spacing } from './src/theme/tokens'
 
-type TabKey = 'checkin' | 'result' | 'alerts' | 'profile'
+type TabKey = 'checkin' | 'score' | 'alerts' | 'profile'
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>('checkin')
@@ -15,22 +15,22 @@ export default function App() {
       <StatusBar barStyle="light-content" backgroundColor={colors.green[600]} />
       <View style={styles.container}>
         <View style={styles.content}>
-          {tab === 'checkin' ? <CheckInScreen onComplete={() => setTab('result')} /> : null}
-          {tab === 'result' ? <ResultScreen onOpenWhatsApp={() => setTab('alerts')} /> : null}
+          {tab === 'checkin' ? <CheckInScreen onOpenML={() => setTab('score')} /> : null}
+          {tab === 'score' ? <MLScreen /> : null}
           {tab === 'alerts' ? <WhatsAppScreen /> : null}
-          {tab === 'profile' ? <ResultScreen compact onOpenWhatsApp={() => setTab('alerts')} /> : null}
+          {tab === 'profile' ? <MLScreen /> : null}
         </View>
         <View style={styles.bottomNav}>
           {[
-            ['checkin', 'Check-in'],
-            ['result', 'Il mio score'],
-            ['alerts', 'Alert'],
-            ['profile', 'Profilo'],
-          ].map(([key, label]) => {
+            ['checkin', 'Check-in', '♥'],
+            ['score', 'Il mio score', '▦'],
+            ['alerts', 'Alert', '◔'],
+            ['profile', 'Profilo', '◉'],
+          ].map(([key, label, icon]) => {
             const active = tab === key
             return (
               <TouchableOpacity key={key} style={styles.bottomItem} onPress={() => setTab(key as TabKey)}>
-                <Text style={[styles.bottomIcon, active && styles.bottomActive]}>●</Text>
+                <Text style={[styles.bottomIcon, active && styles.bottomActive]}>{icon}</Text>
                 <Text style={[styles.bottomLabel, active && styles.bottomActive]}>{label}</Text>
               </TouchableOpacity>
             )
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   },
   bottomIcon: {
     color: colors.gray[400],
-    fontSize: 12,
+    fontSize: 14,
   },
   bottomLabel: {
     color: colors.gray[400],
