@@ -1,0 +1,29 @@
+{
+  "color": {
+    "green": { "50": "#EAF3DE", "100": "#C0DD97", "200": "#97C459", "400": "#639922", "600": "#3B6D11", "800": "#27500A", "900": "#173404" },
+    "amber": { "50": "#FAEEDA", "400": "#EF9F27", "600": "#854F0B", "800": "#633806" },
+    "red": { "50": "#FCEBEB", "400": "#E24B4A", "600": "#A32D2D", "800": "#791F1F" },
+    "gray": { "50": "#F8F7F4", "100": "#F1EFE8", "200": "#D3D1C7", "400": "#888780", "600": "#5F5E5A", "900": "#1A1917" }
+  },
+  "typography": {
+    "fontFamily": { "display": "Outfit, system-ui, sans-serif", "mono": "Fira Code, monospace" },
+    "fontSize": { "xs": "10px", "sm": "11px", "base": "13px", "md": "14px", "lg": "16px", "xl": "22px", "2xl": "24px", "3xl": "32px" },
+    "fontWeight": { "regular": "400", "medium": "500", "semibold": "600", "bold": "700" }
+  },
+  "spacing": { "xs": "4px", "sm": "8px", "md": "12px", "lg": "16px", "xl": "20px", "2xl": "28px", "3xl": "32px" },
+  "borderRadius": { "sm": "6px", "md": "8px", "lg": "12px", "xl": "16px", "pill": "20px", "full": "9999px" },
+  "border": { "default": "0.5px solid #D3D1C7", "strong": "1px solid #D3D1C7" },
+  "status": {
+    "optimal": { "bg": "#EAF3DE", "border": "#C0DD97", "text": "#27500A", "accent": "#3B6D11" },
+    "caution": { "bg": "#FAEEDA", "border": "#FAC775", "text": "#633806", "accent": "#EF9F27" },
+    "danger": { "bg": "#FCEBEB", "border": "#F7C1C1", "text": "#791F1F", "accent": "#E24B4A" }
+  },
+  "component": {
+    "sidebar": { "width": "220px", "bg": "#ffffff", "itemPadding": "7px 10px" },
+    "page": { "padding": "28px 32px", "maxWidth": "1200px" },
+    "card": { "bg": "#ffffff", "padding": "16px", "radius": "12px" },
+    "kpi": { "bg": "#F1EFE8", "padding": "14px 16px", "valueSize": "24px" },
+    "button": { "height": "36px", "padding": "8px 16px", "radius": "8px" },
+    "input": { "height": "36px", "padding": "0 12px", "radius": "8px" }
+  }
+}
