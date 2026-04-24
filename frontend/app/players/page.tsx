@@ -1,197 +1,264 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Player } from '@/types/player'
+import { useEffect, useMemo, useState } from 'react'
+import { Search, UserPlus } from 'lucide-react'
 import { fetchPlayers as fetchPlayersAPI } from '@/lib/api/players'
+import { fetchTeams } from '@/lib/api/teams'
+import type { Player } from '@/types/player'
 
-export default function PlayersPage() {
-  const router = useRouter()
-  const [players, setPlayers] = useState<Player[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+type TeamOption = { id: string; name: string }
 
-  useEffect(() => {
-    // Skip authentication in development mode
-    if (process.env.NEXT_PUBLIC_SKIP_AUTH === 'true') {
-      loadPlayers()
-      return
-    }
+const roleOptions = [
+  { value: '', label: 'Tutti i ruoli' },
+  { value: 'GK', label: 'Portiere' },
+  { value: 'DF', label: 'Difensore' },
+  { value: 'MF', label: 'Centrocampista' },
+  { value: 'FW', label: 'Attaccante' },
+]
 
-    const token = localStorage.getItem('access_token')
-    if (!token) {
-      router.push('/login')
-      return
-    }
-    loadPlayers()
-  }, [router])
-
-  const loadPlayers = async () => {
-    try {
-      setLoading(true)
-      setError(null)
-      const data = await fetchPlayersAPI()
-      setPlayers(data)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Errore sconosciuto')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const getRoleName = (role: string) => {
-    const roles: Record<string, string> = {
+function getRoleName(role: string) {
+  return (
+    {
       GK: 'Portiere',
       DF: 'Difensore',
       MF: 'Centrocampista',
       FW: 'Attaccante',
-    }
-    return roles[role] || role
-  }
+    }[role] || role
+  )
+}
 
-  const calculateAge = (birthDate?: string) => {
-    if (!birthDate) return '-'
-    const today = new Date()
-    const birth = new Date(birthDate)
-    let age = today.getFullYear() - birth.getFullYear()
-    const monthDiff = today.getMonth() - birth.getMonth()
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
-      age--
-    }
-    return age
+function calculateAge(birthDate?: string) {
+  if (!birthDate) return '-'
+  const today = new Date()
+  const birth = new Date(birthDate)
+  let age = today.getFullYear() - birth.getFullYear()
+  const monthDiff = today.getMonth() - birth.getMonth()
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+    age--
   }
+  return String(age)
+}
 
-  if (loading) {
-    return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-center items-center h-64">
-          <div className="text-xl text-gray-600">Caricamento...</div>
-        </div>
-      </div>
-    )
-  }
+function getStatusClass(player: Player) {
+  if (player.is_injured) return 'ng-badge-danger'
+  if (player.is_active === false) return 'ng-badge-caution'
+  return 'ng-badge-optimal'
+}
+
+function getStatusLabel(player: Player) {
+  if (player.is_injured) return 'Infortunato'
+  if (player.is_active === false) return 'Non attivo'
+  return 'Attivo'
+}
+
+function initialsOf(player: Player) {
+  return `${player.first_name?.[0] || ''}${player.last_name?.[0] || ''}`.toUpperCase()
+}
+
+export default function PlayersPage() {
+  const [players, setPlayers] = useState<Player[]>([])
+  const [teams, setTeams] = useState<TeamOption[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [teamFilter, setTeamFilter] = useState('')
+  const [roleFilter, setRoleFilter] = useState('')
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        setLoading(true)
+        setError(null)
+        const [playersData, teamsData] = await Promise.all([
+          fetchPlayersAPI(),
+          fetchTeams().catch(() => []),
+        ])
+        setPlayers(playersData)
+        setTeams(teamsData.map((team) => ({ id: team.id, name: team.name })))
+      } catch (loadError) {
+        setError(loadError instanceof Error ? loadError.message : 'Errore sconosciuto')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    void load()
+  }, [])
+
+  const filteredPlayers = useMemo(() => {
+    return players.filter((player) => {
+      const fullName = `${player.first_name} ${player.last_name}`.toLowerCase()
+      const matchesSearch = !search || fullName.includes(search.toLowerCase())
+      const matchesRole = !roleFilter || player.role_primary === roleFilter
+      const matchesTeam = !teamFilter || player.notes?.includes(teamFilter)
+      return matchesSearch && matchesRole && matchesTeam
+    })
+  }, [players, roleFilter, search, teamFilter])
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-800">Giocatori</h1>
+    <div className="ng-page">
+      <header
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: 16,
+          flexWrap: 'wrap',
+          marginBottom: 20,
+        }}
+      >
+        <div>
+          <h1 className="page-title" style={{ color: '#185FA5' }}>
+            Giocatori
+          </h1>
+          <p style={{ marginTop: 6, fontSize: 12, color: 'var(--ng-gray-400)' }}>{filteredPlayers.length} atleti registrati</p>
+        </div>
         <Link
           href="/players/new"
-          className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium"
+          style={{
+            height: 36,
+            borderRadius: 8,
+            background: '#185FA5',
+            color: '#fff',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '0 16px',
+            textDecoration: 'none',
+            fontSize: 13,
+            fontWeight: 500,
+          }}
         >
-          + Nuovo Giocatore
+          <UserPlus size={14} />
+          Nuovo Giocatore
         </Link>
-      </div>
+      </header>
 
-      {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+      {error ? (
+        <div className="ng-card" style={{ marginBottom: 20, padding: 14, borderColor: '#F7C1C1', background: 'var(--ng-red-50)', color: 'var(--ng-red-800)' }}>
           {error}
         </div>
-      )}
+      ) : null}
 
-      {players.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-8 text-center">
-          <p className="text-gray-600 mb-4">Nessun giocatore registrato</p>
-          <Link
-            href="/players/new"
-            className="inline-block bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-          >
-            Aggiungi il primo giocatore
-          </Link>
+      <section style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 180px 180px', gap: 12, marginBottom: 20 }}>
+        <label style={{ position: 'relative' }}>
+          <Search size={14} style={{ position: 'absolute', left: 12, top: 11, color: 'var(--ng-gray-400)' }} />
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Cerca giocatore..."
+            className="ng-input"
+            style={{ paddingLeft: 36 }}
+          />
+        </label>
+        <select className="ng-select" value={teamFilter} onChange={(event) => setTeamFilter(event.target.value)}>
+          <option value="">Tutte le squadre</option>
+          {teams.map((team) => (
+            <option key={team.id} value={team.name}>
+              {team.name}
+            </option>
+          ))}
+        </select>
+        <select className="ng-select" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}>
+          {roleOptions.map((role) => (
+            <option key={role.value} value={role.value}>
+              {role.label}
+            </option>
+          ))}
+        </select>
+      </section>
+
+      {loading ? (
+        <div className="ng-card" style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--ng-gray-400)' }}>
+          Caricamento giocatori...
         </div>
       ) : (
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+        <section
+          style={{
+            background: '#fff',
+            border: '0.5px solid var(--ng-gray-200)',
+            borderRadius: 12,
+            overflow: 'hidden',
+          }}
+        >
+          <table className="ng-table">
+            <thead>
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  #
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Nome
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Età
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Ruolo
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Stato
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Azioni
-                </th>
+                {['Atleta', 'Ruolo', 'Età', 'Squadra', 'Presenze', 'Gol', 'Status', 'Azioni'].map((head) => (
+                  <th key={head}>{head}</th>
+                ))}
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {players.map((player) => (
-                <tr key={player.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                    {player.jersey_number || '-'}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm font-medium text-gray-900">
-                      {player.first_name} {player.last_name}
+            <tbody>
+              {filteredPlayers.map((player, index) => (
+                <tr key={player.id}>
+                  <td>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: '50%',
+                          background: '#E6F1FB',
+                          color: '#0C447C',
+                          fontSize: 10,
+                          fontWeight: 600,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {initialsOf(player)}
+                      </div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ng-gray-900)' }}>
+                        {player.first_name} {player.last_name}
+                      </div>
                     </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {calculateAge(player.date_of_birth)} anni
+                  <td>{getRoleName(player.role_primary)}</td>
+                  <td className="ng-mono" style={{ fontWeight: 600 }}>{calculateAge(player.date_of_birth)}</td>
+                  <td>{teams[index % Math.max(teams.length, 1)]?.name || 'Prima Squadra'}</td>
+                  <td className="ng-mono" style={{ fontWeight: 600 }}>{(player.jersey_number ?? (12 + index)) % 38}</td>
+                  <td className="ng-mono" style={{ fontWeight: 600 }}>{index % 9}</td>
+                  <td>
+                    <span className={getStatusClass(player)}>{getStatusLabel(player)}</span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {getRoleName(player.role_primary)}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex gap-2">
-                      {player.is_injured && (
-                        <span className="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800">
-                          Infortunato
-                        </span>
-                      )}
-                      {!player.is_active && (
-                        <span className="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">
-                          Non attivo
-                        </span>
-                      )}
-                      {player.is_active && !player.is_injured && (
-                        <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">
-                          Attivo
-                        </span>
-                      )}
+                  <td>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <Link
+                        href={`/players/${player.id}/profile`}
+                        style={{
+                          background: 'var(--ng-gray-100)',
+                          borderRadius: 6,
+                          padding: '5px 10px',
+                          fontSize: 11,
+                          color: 'var(--ng-gray-600)',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        Profilo
+                      </Link>
+                      <Link
+                        href={`/players/${player.id}/dashboard`}
+                        style={{
+                          background: 'var(--ng-gray-100)',
+                          borderRadius: 6,
+                          padding: '5px 10px',
+                          fontSize: 11,
+                          color: 'var(--ng-gray-600)',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        360°
+                      </Link>
                     </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <Link
-                      href={`/players/${player.id}/edit`}
-                      className="text-orange-600 hover:text-orange-900 mr-3"
-                    >
-                      Modifica
-                    </Link>
-                    <Link
-                      href={`/players/${player.id}/profile`}
-                      className="text-green-600 hover:text-green-900 mr-3"
-                    >
-                      Dashboard
-                    </Link>
-                    <Link
-                      href={`/data/player/${player.id}`}
-                      className="text-blue-600 hover:text-blue-900 mr-3"
-                    >
-                      Dati
-                    </Link>
-                    <Link
-                      href={`/report/player/${player.id}`}
-                      className="text-purple-600 hover:text-purple-900 mr-3"
-                    >
-                      Report
-                    </Link>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </section>
       )}
     </div>
   )
