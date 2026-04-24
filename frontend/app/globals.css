@@ -426,6 +426,59 @@ a:focus-visible {
   overflow: hidden;
 }
 
+.ng-alert-pulse {
+  animation: ng-alert-pulse 1.8s ease infinite;
+}
+
+@keyframes ng-alert-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.ng-badge-optimal,
+.ng-badge-caution,
+.ng-badge-danger,
+.ng-badge-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  border: 0.5px solid transparent;
+}
+
+.ng-badge-optimal {
+  background: var(--ng-green-50);
+  color: var(--ng-green-800);
+  border-color: var(--ng-green-100);
+}
+
+.ng-badge-caution {
+  background: var(--ng-amber-50);
+  color: var(--ng-amber-800);
+  border-color: #fac775;
+}
+
+.ng-badge-danger {
+  background: var(--ng-red-50);
+  color: var(--ng-red-800);
+  border-color: #f7c1c1;
+}
+
+.ng-badge-info {
+  background: #e6f1fb;
+  color: #0c447c;
+  border-color: #bfd8f3;
+}
+
 .ng-status-optimal {
   background: var(--ng-green-50);
   color: var(--ng-green-800);

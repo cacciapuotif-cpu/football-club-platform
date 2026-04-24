@@ -328,6 +328,86 @@ _Ultimo aggiornamento: 2026-04-24_
 - L'app mobile e' scaffolded ma non installata/eseguita in questa sessione
 - Il file `nextgoal-design-system.html` va aggiunto al repo se si vuole mantenere anche la sorgente HTML originale oltre al CSS esportato
 
+---
+
+## SESSIONE 2026-04-24 — NextGoal rollout round 2 (Codex)
+
+### Completato
+- Rifinita la sidebar App Router in `frontend/components/Navbar.tsx` con active state accessibile (`aria-current`) e struttura coerente con il design system.
+- Riscritta `frontend/app/page.tsx` come dashboard NextGoal con:
+  - header
+  - KPI row
+  - quick actions
+  - moduli principali
+  - alert panel
+- Riscritta `frontend/app/players/page.tsx` con:
+  - header roster
+  - filtri
+  - tabella giocatori
+  - badge status
+- Riscritta `frontend/app/sessions/page.tsx` con:
+  - header allenamento
+  - filtri
+  - toggle lista/calendario
+  - card sessione
+  - calendario settimanale base
+- Riscritta `frontend/app/report/page.tsx` con:
+  - selezione tipo report
+  - form generazione
+  - tabella report generati
+- Riscritta `frontend/app/questionnaires/page.tsx` con:
+  - grid card questionari
+  - stato attivo/inattivo
+  - dettaglio domande
+  - copy link pubblico
+- Riscritta `frontend/app/alerts/page.tsx` con:
+  - filtri
+  - unread/read split
+  - card alert
+  - azione `Apri Athlete 360`
+- Esteso `frontend/app/globals.css` con:
+  - `ng-alert-pulse`
+  - `ng-badge-optimal`
+  - `ng-badge-caution`
+  - `ng-badge-danger`
+  - `ng-badge-info`
+- Mobile:
+  - `mobile/src/screens/CheckInScreen.tsx` portata a 4 step con risultato integrato
+  - creata `mobile/src/screens/MLScreen.tsx`
+  - aggiornata `mobile/src/screens/WhatsAppScreen.tsx`
+  - aggiornato `mobile/App.tsx` con flow tabs locale
+
+### Verifiche
+- Build frontend web:
+  - `docker exec football_club_platform_frontend npm run build` -> OK
+- Audit grep round 2 eseguito:
+  - restano numerosi file legacy fuori standard in aree dettagli e componenti secondari
+- Mobile:
+  - `npx expo export --platform web` non ha dato esito affidabile nel sandbox corrente
+
+### Stato pagine principali
+- `Dashboard`: design system applicato
+- `Sidebar`: design system applicato
+- `Giocatori`: design system applicato
+- `Sessioni`: design system applicato
+- `Report`: design system applicato
+- `Questionari`: design system applicato
+- `Alerts`: design system applicato
+- `Wellness`: design system applicato
+- `Video Analysis`: design system applicato
+- `ML Predittivo`: design system applicato
+
+### Pendente reale dopo round 2
+- Restano da riallineare molte pagine/detail views:
+  - `players/[id]/*`
+  - `report/player/[id]`
+  - `data*`
+  - `sync-monitoring`
+  - `forms/q public views`
+  - alcuni componenti `alerts/*`, `video-analysis/*`, `wellness/*`
+- La navigazione mobile non usa ancora `@react-navigation/bottom-tabs` o Expo Router tabs; al momento usa state locale per minimizzare rischio build nel contesto corrente
+- Serve round 3 dedicato solo al cleanup dei residui grep e alla verifica mobile reale
+
 ### 1. Esperienza generale
 - Il prodotto ha molte pagine, ma non ancora un’esperienza veramente unificata.
 - La homepage è ancora più “landing promozionale” che “console operativa staff”.
