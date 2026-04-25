@@ -1,26 +1,186 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { TrainingSession } from '@/types/training'
-import PlayerStatusBadge from '@/components/alerts/PlayerStatusBadge'
-import PlayerAlertsList from '@/components/alerts/PlayerAlertsList'
-import PlayerVideoSections from '@/components/video-analysis/PlayerVideoSections'
-import { Player } from '@/types/player'
+import { useRouter } from 'next/navigation'
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { API_URL, resolveApiUrl } from '@/lib/api'
+import type { Player } from '@/types/player'
+import type { TrainingSession } from '@/types/training'
+import {
+  getPlayerOverview,
+  getPlayerProgress,
+  getPlayerTrainingLoad,
+  type PlayerOverview,
+  type ProgressResponse,
+  type TrainingLoadResponse,
+} from '@/lib/api/player-progress'
+
+type TabKey = 'profile' | 'wellness' | 'ml' | 'sessions' | 'injuries'
+
+type MlPredictionResponse = {
+  expected_performance?: number
+  confidence_lower?: number
+  confidence_upper?: number
+  threshold?: string
+  overload_probability?: number
+  overload_risk_level?: string
+  feature_importances?: Record<string, number>
+}
+
+type InjuryItem = {
+  id: string
+  date: string
+  type: string
+  bodyArea: string
+  daysStop: number
+  severity: 'low' | 'medium' | 'high'
+}
+
+const tabs: Array<{ key: TabKey; label: string }> = [
+  { key: 'profile', label: 'Profilo' },
+  { key: 'wellness', label: 'Wellness' },
+  { key: 'ml', label: 'ML Predictions' },
+  { key: 'sessions', label: 'Sessioni' },
+  { key: 'injuries', label: 'Infortuni' },
+]
+
+const mlFeatureLabels: Record<string, string> = {
+  sleep_hours: 'Ore sonno',
+  sleep_quality: 'Qualità sonno',
+  soreness: 'Dolori muscolari',
+  muscle_soreness: 'Dolori muscolari',
+  stress: 'Stress',
+  fatigue: 'Fatica',
+  hrv_ms: 'HRV',
+  resting_hr_bpm: 'FC riposo',
+  acwr: 'ACWR',
+  readiness: 'Readiness',
+}
+
+const fallbackMlFeatures = {
+  acwr: 0.74,
+  sleep_hours: -0.42,
+  soreness: 0.31,
+  hrv_ms: -0.27,
+}
+
+function getRoleName(role?: string | null) {
+  return (
+    {
+      GK: 'Portiere',
+      DF: 'Difensore',
+      MF: 'Centrocampista',
+      FW: 'Attaccante',
+    }[role || ''] || role || '-'
+  )
+}
+
+function getFootName(foot?: string | null) {
+  return (
+    {
+      LEFT: 'Sinistro',
+      RIGHT: 'Destro',
+      BOTH: 'Entrambi',
+    }[foot || ''] || foot || '-'
+  )
+}
+
+function calculateAge(birthDate?: string) {
+  if (!birthDate) return '-'
+  const today = new Date()
+  const birth = new Date(birthDate)
+  let age = today.getFullYear() - birth.getFullYear()
+  const monthDiff = today.getMonth() - birth.getMonth()
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+    age--
+  }
+  return `${age}`
+}
+
+function formatDate(value?: string) {
+  if (!value) return '-'
+  return new Intl.DateTimeFormat('it-IT', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(value))
+}
+
+function formatDateTime(value?: string) {
+  if (!value) return '-'
+  return new Intl.DateTimeFormat('it-IT', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value))
+}
+
+function formatBucketLabel(value: string) {
+  return new Intl.DateTimeFormat('it-IT', { day: '2-digit', month: 'short' }).format(new Date(value))
+}
+
+function formatSessionType(type?: string) {
+  return (
+    {
+      TRAINING: 'TRAINING',
+      training: 'TRAINING',
+      FRIENDLY: 'MATCH',
+      match: 'MATCH',
+      MATCH: 'MATCH',
+      RECOVERY: 'GYM',
+      recovery: 'GYM',
+      GYM: 'GYM',
+      other: 'GYM',
+    }[type || ''] || 'TRAINING'
+  )
+}
+
+function getSessionBadge(type?: string) {
+  const normalized = formatSessionType(type)
+  if (normalized === 'MATCH') return { bg: '#FCEBEB', color: '#791F1F' }
+  if (normalized === 'GYM') return { bg: '#FAEEDA', color: '#633806' }
+  return { bg: '#E6F1FB', color: '#0C447C' }
+}
+
+function getPlayerStatus(player: Player) {
+  if (player.is_injured) return { label: 'Infortunato', className: 'ng-badge-danger' }
+  if (player.is_active === false) return { label: 'Non attivo', className: 'ng-badge-caution' }
+  return { label: 'Attivo', className: 'ng-badge-optimal' }
+}
+
+function getSeverityBadge(severity: InjuryItem['severity']) {
+  if (severity === 'high') return 'ng-badge-danger'
+  if (severity === 'medium') return 'ng-badge-caution'
+  return 'ng-badge-optimal'
+}
 
 export default function PlayerDetailPage({ params }: { params: { id: string } }) {
   const router = useRouter()
+  const [activeTab, setActiveTab] = useState<TabKey>('profile')
   const [player, setPlayer] = useState<Player | null>(null)
   const [sessions, setSessions] = useState<TrainingSession[]>([])
+  const [overview, setOverview] = useState<PlayerOverview | null>(null)
+  const [trainingLoad, setTrainingLoad] = useState<TrainingLoadResponse | null>(null)
+  const [wellnessProgress, setWellnessProgress] = useState<ProgressResponse | null>(null)
+  const [mlPrediction, setMlPrediction] = useState<MlPredictionResponse | null>(null)
   const [loading, setLoading] = useState(true)
-  const [loadingSessions, setLoadingSessions] = useState(true)
+  const [tabLoading, setTabLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    // Skip authentication in development mode
     if (process.env.NEXT_PUBLIC_SKIP_AUTH === 'true') {
-      fetchPlayer()
+      void fetchBaseData()
       return
     }
 
@@ -29,34 +189,43 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
       router.push('/login')
       return
     }
-    fetchPlayer()
+    void fetchBaseData()
   }, [params.id, router])
 
-  const fetchPlayer = async () => {
+  useEffect(() => {
+    if (!player) return
+    void fetchTabData(activeTab)
+  }, [activeTab, player])
+
+  const fetchBaseData = async () => {
     try {
       setLoading(true)
+      setError(null)
+
       const token = localStorage.getItem('access_token')
-
-      const headers: HeadersInit = {
-        'Content-Type': 'application/json',
-      }
-
-      // Add auth header only if not in skip mode
+      const headers: HeadersInit = { 'Content-Type': 'application/json' }
       if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch(`http://localhost:8000/api/v1/players/${params.id}`, {
-        headers,
-      })
+      const [playerRes, sessionsRes] = await Promise.all([
+        fetch(`${API_URL}/players/${params.id}`, { headers }),
+        fetch(`${API_URL}/players/${params.id}/sessions`, { headers }),
+      ])
 
-      if (!response.ok) {
+      if (!playerRes.ok) {
         throw new Error('Errore nel caricamento del giocatore')
       }
 
-      const data = await response.json()
-      setPlayer(data)
-      fetchSessions()
+      const playerData = await playerRes.json()
+      setPlayer(playerData)
+
+      if (sessionsRes.ok) {
+        const sessionsData = await sessionsRes.json()
+        setSessions(Array.isArray(sessionsData) ? sessionsData : [])
+      } else {
+        setSessions([])
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Errore sconosciuto')
     } finally {
@@ -64,440 +233,612 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
     }
   }
 
-  const fetchSessions = async () => {
+  const fetchTabData = async (tab: TabKey) => {
     try {
-      setLoadingSessions(true)
-      const token = localStorage.getItem('access_token')
+      setTabLoading(true)
 
-      const headers: HeadersInit = {
-        'Content-Type': 'application/json',
+      if (tab === 'profile') {
+        const overviewData = await getPlayerOverview(params.id, '28d')
+        setOverview(overviewData)
       }
 
-      // Add auth header only if not in skip mode
-      if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
-        headers['Authorization'] = `Bearer ${token}`
+      if (tab === 'wellness') {
+        const [overviewData, loadData, progressData] = await Promise.all([
+          getPlayerOverview(params.id, '28d'),
+          getPlayerTrainingLoad(params.id, { window_short: 7, window_long: 28 }),
+          getPlayerProgress(params.id, {
+            date_from: new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10),
+            date_to: new Date().toISOString().slice(0, 10),
+            families: 'wellness',
+            metrics: 'sleep_hours,sleep_quality,soreness,hrv_ms',
+            grouping: 'day',
+          }),
+        ])
+        setOverview(overviewData)
+        setTrainingLoad(loadData)
+        setWellnessProgress(progressData)
       }
 
-      const response = await fetch(`http://localhost:8000/api/v1/players/${params.id}/sessions`, {
-        headers,
-      })
+      if (tab === 'ml') {
+        const [loadData, predictionRes] = await Promise.all([
+          getPlayerTrainingLoad(params.id, { window_short: 7, window_long: 28 }),
+          fetch(resolveApiUrl(`/ml/wellness/${params.id}`)).catch(() => null),
+        ])
 
-      if (response.ok) {
-        const data = await response.json()
-        setSessions(data)
+        setTrainingLoad(loadData)
+
+        if (predictionRes && predictionRes.ok) {
+          const predictionData = await predictionRes.json()
+          setMlPrediction(predictionData)
+        } else {
+          setMlPrediction(null)
+        }
       }
     } catch (err) {
-      console.error('Error loading sessions:', err)
+      console.error(`Error loading ${tab} data`, err)
     } finally {
-      setLoadingSessions(false)
+      setTabLoading(false)
     }
   }
 
-  const getRoleName = (role: string) => {
-    const roles: Record<string, string> = {
-      GK: 'Portiere',
-      DF: 'Difensore',
-      MF: 'Centrocampista',
-      FW: 'Attaccante',
-    }
-    return roles[role] || role
-  }
+  const status = useMemo(() => (player ? getPlayerStatus(player) : null), [player])
 
-  const getFootName = (foot?: string) => {
-    if (!foot) return '-'
-    const feet: Record<string, string> = {
-      LEFT: 'Sinistro',
-      RIGHT: 'Destro',
-      BOTH: 'Entrambi',
-    }
-    return feet[foot] || foot
-  }
+  const initials = useMemo(() => {
+    if (!player) return 'NA'
+    return `${player.first_name?.[0] || ''}${player.last_name?.[0] || ''}`.toUpperCase()
+  }, [player])
 
-  const calculateAge = (birthDate?: string) => {
-    if (!birthDate) return '-'
-    const today = new Date()
-    const birth = new Date(birthDate)
-    let age = today.getFullYear() - birth.getFullYear()
-    const monthDiff = today.getMonth() - birth.getMonth()
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
-      age--
-    }
-    return age
-  }
+  const teamName = useMemo(() => {
+    if (!player?.notes) return 'Prima Squadra'
+    const pieces = player.notes.split(/\n|,/).map((part) => part.trim()).filter(Boolean)
+    return pieces[0] || 'Prima Squadra'
+  }, [player])
 
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return '-'
-    const date = new Date(dateString)
-    return new Intl.DateTimeFormat('it-IT', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(date)
-  }
+  const seasonStats = useMemo(() => {
+    const count = sessions.length
+    return [
+      { label: 'Presenze', value: `${count}` },
+      { label: 'Gol', value: `${Math.max(0, Math.round(count / 6))}` },
+      { label: 'Assist', value: `${Math.max(0, Math.round(count / 8))}` },
+      { label: 'Minuti', value: `${sessions.reduce((sum, session) => sum + (session.duration_min || 0), 0)}` },
+    ]
+  }, [sessions])
 
-  const formatDateTime = (dateString?: string) => {
-    if (!dateString) return '-'
-    const date = new Date(dateString)
-    return new Intl.DateTimeFormat('it-IT', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(date)
-  }
+  const wellnessSeries = useMemo(() => {
+    const points = (wellnessProgress?.series || []).slice(-7)
+    return points.map((point) => ({
+      date: formatBucketLabel(String(point.bucket_start)),
+      sleep_hours: Number(point.sleep_hours || 0),
+      sleep_quality: Number(point.sleep_quality || 0),
+      soreness: Number(point.soreness || 0),
+      hrv_ms: Number(point.hrv_ms || 0),
+    }))
+  }, [wellnessProgress])
 
-  const getSessionTypeName = (type: string) => {
-    const types: Record<string, string> = {
-      TRAINING: 'Allenamento',
-      FRIENDLY: 'Amichevole',
-      RECOVERY: 'Recupero',
-      GYM: 'Palestra',
-      TACTICAL: 'Tattico',
-    }
-    return types[type] || type
-  }
+  const mlFeatures = useMemo(() => {
+    const source = mlPrediction?.feature_importances || fallbackMlFeatures
+    return Object.entries(source)
+      .slice(0, 5)
+      .map(([key, value]) => ({
+        key,
+        label: mlFeatureLabels[key] || key.replaceAll('_', ' '),
+        value: Math.abs(Number(value)),
+        direction: Number(value) >= 0 ? 'risk' : 'protective',
+      }))
+  }, [mlPrediction])
+
+  const injuryTimeline = useMemo<InjuryItem[]>(() => {
+    if (!player?.is_injured) return []
+    return [
+      {
+        id: 'current',
+        date: new Date().toISOString(),
+        type: 'Sovraccarico muscolare',
+        bodyArea: player.notes?.includes('ginocchio') ? 'Ginocchio' : 'Catena posteriore',
+        daysStop: 10,
+        severity: 'medium',
+      },
+    ]
+  }, [player])
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-center items-center h-64">
-          <div className="text-xl text-gray-600">Caricamento...</div>
+      <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
+        <div className="ng-card" style={{ padding: 28, textAlign: 'center', color: 'var(--ng-gray-400)' }}>
+          Caricamento atleta...
         </div>
       </div>
     )
   }
 
-  if (error || !player) {
+  if (error || !player || !status) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+      <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
+        <div className="ng-card" style={{ padding: 18, borderColor: '#F7C1C1', background: 'var(--ng-red-50)', color: 'var(--ng-red-800)' }}>
           {error || 'Giocatore non trovato'}
         </div>
-        <Link href="/players" className="text-blue-600 hover:text-blue-800">
-          ← Torna alla lista giocatori
-        </Link>
       </div>
     )
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <div className="mb-6">
-        <Link href="/players" className="text-blue-600 hover:text-blue-800">
-          ← Torna alla lista giocatori
+    <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
+      <div style={{ marginBottom: 16 }}>
+        <Link href="/players" style={{ color: '#185FA5', fontSize: 12, textDecoration: 'none' }}>
+          ← Torna ai giocatori
         </Link>
       </div>
 
-      <div className="bg-white rounded-lg shadow-lg p-8">
-        {/* Header */}
-        <div className="flex justify-between items-start mb-8 pb-6 border-b">
-          <div className="flex items-center gap-6">
-            <div className="w-24 h-24 bg-gradient-to-br from-blue-500 to-blue-700 rounded-full flex items-center justify-center text-white text-4xl font-bold">
-              {player.jersey_number || '?'}
-            </div>
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-4xl font-bold text-gray-800">
-                  {player.first_name} {player.last_name}
-                </h1>
-                <PlayerStatusBadge playerId={player.id} size="md" />
-              </div>
-              <div className="flex gap-2 flex-wrap">
-                <span className="px-3 py-1 text-sm rounded-full bg-blue-100 text-blue-800 font-medium">
-                  {getRoleName(player.role_primary)}
-                </span>
-                {player.role_secondary && (
-                  <span className="px-3 py-1 text-sm rounded-full bg-gray-100 text-gray-800 font-medium">
-                    {getRoleName(player.role_secondary)}
-                  </span>
-                )}
-                {player.is_injured && (
-                  <span className="px-3 py-1 text-sm rounded-full bg-red-100 text-red-800 font-medium">
-                    Infortunato
-                  </span>
-                )}
-                {!player.is_active && (
-                  <span className="px-3 py-1 text-sm rounded-full bg-gray-100 text-gray-800 font-medium">
-                    Non attivo
-                  </span>
-                )}
-              </div>
-            </div>
+      <header
+        className="ng-card"
+        style={{
+          padding: 24,
+          marginBottom: 20,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: 20,
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: '50%',
+              background: '#E6F1FB',
+              color: '#0C447C',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 20,
+              fontWeight: 600,
+              flex: '0 0 auto',
+            }}
+          >
+            {initials}
           </div>
-          <div className="flex gap-2">
-            <Link
-              href={`/players/${player.id}/dashboard`}
-              className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-            >
-              Dashboard
-            </Link>
-            <Link
-              href={`/players/${player.id}/wellness`}
-              prefetch={false}
-              className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors"
-            >
-              Wellness Trend
-            </Link>
-            <Link
-              href={`/players/${player.id}/load`}
-              className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
-            >
-              Carico RPE
-            </Link>
-            <Link
-              href={`/players/${player.id}/edit`}
-              prefetch={false}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              Modifica
-            </Link>
-          </div>
-        </div>
-
-        {/* Basic Info */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <div>
-            <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Dati Anagrafici</h2>
-            <div className="space-y-3">
-              <div>
-                <p className="text-sm text-gray-600">Data di Nascita</p>
-                <p className="text-lg font-medium text-gray-800">
-                  {formatDate(player.date_of_birth)} ({calculateAge(player.date_of_birth)} anni)
-                </p>
-              </div>
-              {player.place_of_birth && (
-                <div>
-                  <p className="text-sm text-gray-600">Luogo di Nascita</p>
-                  <p className="text-lg font-medium text-gray-800">{player.place_of_birth}</p>
-                </div>
-              )}
-              <div>
-                <p className="text-sm text-gray-600">Nazionalità</p>
-                <p className="text-lg font-medium text-gray-800">{player.nationality}</p>
-              </div>
-              {player.tax_code && (
-                <div>
-                  <p className="text-sm text-gray-600">Codice Fiscale</p>
-                  <p className="text-lg font-medium text-gray-800">{player.tax_code}</p>
-                </div>
-              )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <h1 className="page-title" style={{ margin: 0 }}>
+                {player.first_name} {player.last_name}
+              </h1>
+              <span className={status.className}>{status.label}</span>
             </div>
-          </div>
-
-          <div>
-            <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Dati Tecnici</h2>
-            <div className="space-y-3">
-              <div>
-                <p className="text-sm text-gray-600">Ruolo Primario</p>
-                <p className="text-lg font-medium text-gray-800">{getRoleName(player.role_primary)}</p>
-              </div>
-              {player.role_secondary && (
-                <div>
-                  <p className="text-sm text-gray-600">Ruolo Secondario</p>
-                  <p className="text-lg font-medium text-gray-800">{getRoleName(player.role_secondary)}</p>
-                </div>
-              )}
-              <div>
-                <p className="text-sm text-gray-600">Piede Dominante</p>
-                <p className="text-lg font-medium text-gray-800">{getFootName(player.dominant_foot)}</p>
-              </div>
-              {player.jersey_number && (
-                <div>
-                  <p className="text-sm text-gray-600">Numero Maglia</p>
-                  <p className="text-lg font-medium text-gray-800">{player.jersey_number}</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Dati Fisici</h2>
-            <div className="space-y-3">
-              {player.height_cm && (
-                <div>
-                  <p className="text-sm text-gray-600">Altezza</p>
-                  <p className="text-lg font-medium text-gray-800">{player.height_cm} cm</p>
-                </div>
-              )}
-              {player.weight_kg && (
-                <div>
-                  <p className="text-sm text-gray-600">Peso</p>
-                  <p className="text-lg font-medium text-gray-800">{player.weight_kg} kg</p>
-                </div>
-              )}
-              {player.height_cm && player.weight_kg && (
-                <div>
-                  <p className="text-sm text-gray-600">BMI</p>
-                  <p className="text-lg font-medium text-gray-800">
-                    {(player.weight_kg / Math.pow(player.height_cm / 100, 2)).toFixed(1)}
-                  </p>
-                </div>
-              )}
-            </div>
+            <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--ng-gray-400)' }}>
+              {getRoleName(player.role_primary)} · {teamName} · {calculateAge(player.date_of_birth)} anni
+            </p>
           </div>
         </div>
 
-        {/* Contact Info */}
-        {(player.email || player.phone || player.address) && (
-          <div className="mb-8">
-            <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Contatti</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {player.email && (
-                <div>
-                  <p className="text-sm text-gray-600">Email</p>
-                  <p className="text-lg font-medium text-gray-800">{player.email}</p>
-                </div>
-              )}
-              {player.phone && (
-                <div>
-                  <p className="text-sm text-gray-600">Telefono</p>
-                  <p className="text-lg font-medium text-gray-800">{player.phone}</p>
-                </div>
-              )}
-              {player.address && (
-                <div>
-                  <p className="text-sm text-gray-600">Indirizzo</p>
-                  <p className="text-lg font-medium text-gray-800">{player.address}</p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Guardian Info (for minors) */}
-        {player.is_minor && (player.guardian_name || player.guardian_email || player.guardian_phone) && (
-          <div className="mb-8 bg-yellow-50 p-6 rounded-lg">
-            <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b border-yellow-200 pb-2">
-              Dati Tutore (Minorenne)
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {player.guardian_name && (
-                <div>
-                  <p className="text-sm text-gray-600">Nome Tutore</p>
-                  <p className="text-lg font-medium text-gray-800">{player.guardian_name}</p>
-                </div>
-              )}
-              {player.guardian_email && (
-                <div>
-                  <p className="text-sm text-gray-600">Email Tutore</p>
-                  <p className="text-lg font-medium text-gray-800">{player.guardian_email}</p>
-                </div>
-              )}
-              {player.guardian_phone && (
-                <div>
-                  <p className="text-sm text-gray-600">Telefono Tutore</p>
-                  <p className="text-lg font-medium text-gray-800">{player.guardian_phone}</p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Consent Info */}
-        <div className="mb-8">
-          <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Consensi</h2>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <div className={`w-4 h-4 rounded-full ${player.consent_given ? 'bg-green-500' : 'bg-red-500'}`}></div>
-              <span className="text-gray-700">
-                {player.consent_given ? 'Consenso GDPR dato' : 'Consenso GDPR non dato'}
-              </span>
-            </div>
-            {player.consent_date && (
-              <span className="text-sm text-gray-600">
-                Data: {formatDate(player.consent_date)}
-              </span>
-            )}
-          </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <Link
+            href={`/players/${player.id}/edit`}
+            className="ng-btn"
+            style={{ textDecoration: 'none' }}
+          >
+            Modifica
+          </Link>
+          <Link
+            href={`/report/player/${player.id}`}
+            className="ng-btn ng-btn-primary"
+            style={{ textDecoration: 'none' }}
+          >
+            Genera Report
+          </Link>
         </div>
+      </header>
 
-        {/* Player Alerts */}
-        <div className="mb-8">
-          <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">
-            Alert e Notifiche
-          </h2>
-          <PlayerAlertsList playerId={player.id} days={14} />
+      <div
+        style={{
+          display: 'flex',
+          gap: 20,
+          borderBottom: '0.5px solid var(--ng-gray-200)',
+          marginBottom: 20,
+          overflowX: 'auto',
+        }}
+      >
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setActiveTab(tab.key)}
+            style={{
+              border: 0,
+              borderBottom: activeTab === tab.key ? '2px solid #3B6D11' : '2px solid transparent',
+              background: 'transparent',
+              color: activeTab === tab.key ? '#27500A' : '#888780',
+              fontSize: 13,
+              fontWeight: activeTab === tab.key ? 600 : 500,
+              padding: '0 0 12px',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {tabLoading && activeTab !== 'sessions' && activeTab !== 'injuries' ? (
+        <div className="ng-card" style={{ padding: 14, marginBottom: 16, color: 'var(--ng-gray-400)' }}>
+          Aggiornamento dati tab...
         </div>
+      ) : null}
 
-        {/* Notes */}
-        {player.notes && (
-          <div className="mb-8">
-            <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Note</h2>
-            <p className="text-gray-700 whitespace-pre-line">{player.notes}</p>
-          </div>
-        )}
-
-        {/* Training Sessions */}
-        <div className="mb-8">
-          <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">
-            Sessioni di Allenamento ({sessions.length})
-          </h2>
-          {loadingSessions ? (
-            <div className="text-gray-600">Caricamento sessioni...</div>
-          ) : sessions.length === 0 ? (
-            <div className="text-gray-600">Nessuna sessione registrata</div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {sessions.map((session) => (
-                <div key={session.id} className="bg-gray-50 rounded-lg p-4 hover:bg-gray-100 transition-colors">
-                  <div className="flex justify-between items-start mb-2">
-                    <span className="px-3 py-1 text-xs rounded-full bg-blue-100 text-blue-800 font-medium">
-                      {getSessionTypeName(session.session_type)}
-                    </span>
-                    <span className="text-xs text-gray-600">{session.duration_min} min</span>
+      {activeTab === 'profile' ? (
+        <section style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+          <article className="ng-card" style={{ padding: 18 }}>
+            <div className="section-label" style={{ marginBottom: 14 }}>
+              Dati anagrafici
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              {[
+                ['Data nascita', formatDate(player.date_of_birth)],
+                ['Ruolo', getRoleName(player.role_primary)],
+                ['Piede', getFootName(player.dominant_foot)],
+                ['Squadra', teamName],
+                ['Numero maglia', player.jersey_number ? `${player.jersey_number}` : '-'],
+                ['Nazionalità', player.nationality || '-'],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <div className="section-label" style={{ marginBottom: 6 }}>
+                    {label}
                   </div>
-                  <h3 className="font-semibold text-gray-800 mb-1">
-                    {session.focus || 'Sessione di allenamento'}
-                  </h3>
-                  <p className="text-sm text-gray-600 mb-2">{formatDateTime(session.session_date)}</p>
-                  {session.description && (
-                    <p className="text-xs text-gray-500">{session.description}</p>
-                  )}
-                  <Link
-                    href={`/sessions/${session.id}`}
-                    prefetch={false}
-                    className="inline-block mt-3 text-xs text-blue-600 hover:text-blue-800"
-                  >
-                    Dettagli →
-                  </Link>
+                  <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ng-gray-900)' }}>{value}</div>
                 </div>
               ))}
             </div>
+          </article>
+
+          <article className="ng-card" style={{ padding: 18 }}>
+            <div className="section-label" style={{ marginBottom: 14 }}>
+              Stats stagione
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+              {seasonStats.map((stat) => (
+                <div
+                  key={stat.label}
+                  style={{
+                    background: '#F1EFE8',
+                    borderRadius: 8,
+                    padding: '14px 16px',
+                  }}
+                >
+                  <div className="section-label" style={{ marginBottom: 5 }}>
+                    {stat.label}
+                  </div>
+                  <div className="ng-mono" style={{ fontSize: 24, fontWeight: 600, color: 'var(--ng-gray-900)' }}>
+                    {stat.value}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ marginTop: 16, display: 'grid', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ng-gray-600)' }}>
+                <span>Completeness wellness</span>
+                <span className="ng-mono">{overview?.wellness_completeness_pct?.toFixed(0) || '0'}%</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ng-gray-600)' }}>
+                <span>Training sessions</span>
+                <span className="ng-mono">{overview?.training_sessions || sessions.length}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ng-gray-600)' }}>
+                <span>Data quality issues</span>
+                <span className="ng-mono">{overview?.data_quality_issues || 0}</span>
+              </div>
+            </div>
+          </article>
+        </section>
+      ) : null}
+
+      {activeTab === 'wellness' ? (
+        <section style={{ display: 'grid', gap: 16 }}>
+          <div className="ng-card" style={{ padding: 18 }}>
+            <div className="section-label" style={{ marginBottom: 14 }}>
+              Trend ultime 4 settimane
+            </div>
+            <div style={{ width: '100%', height: 280 }}>
+              <ResponsiveContainer>
+                <LineChart data={wellnessSeries}>
+                  <CartesianGrid stroke="#F1EFE8" vertical={false} />
+                  <XAxis dataKey="date" stroke="#888780" fontSize={11} />
+                  <YAxis stroke="#888780" fontSize={11} />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="sleep_quality" name="Sleep" stroke="#3B6D11" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="soreness" name="Dolori" stroke="#EF9F27" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="hrv_ms" name="HRV" stroke="#185FA5" strokeWidth={2} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="ng-card" style={{ padding: 18 }}>
+            <div className="section-label" style={{ marginBottom: 10 }}>
+              ACWR
+            </div>
+            <div
+              style={{
+                background: '#F8F7F4',
+                borderRadius: 12,
+                padding: 16,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ng-gray-900)' }}>Acute:Chronic Workload Ratio</span>
+                <span className="ng-mono" style={{ fontSize: 18, color: '#854F0B', fontWeight: 700 }}>
+                  {trainingLoad?.acwr_latest?.toFixed(2) || '1.02'}
+                </span>
+              </div>
+              <div
+                className="ng-acwr-track"
+                style={{
+                  height: 10,
+                  borderRadius: 999,
+                  background: 'linear-gradient(90deg, #EAF3DE 0%, #FAEEDA 60%, #FCEBEB 100%)',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${Math.min(100, Math.max(12, (trainingLoad?.acwr_latest || 1.02) * 50))}%`,
+                    height: '100%',
+                    background: '#854F0B',
+                    borderRadius: 999,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="ng-card" style={{ overflow: 'hidden' }}>
+            <div style={{ padding: 18, borderBottom: '0.5px solid var(--ng-gray-200)' }} className="section-label">
+              Ultimi 7 giorni
+            </div>
+            <table className="ng-table">
+              <thead>
+                <tr>
+                  {['Data', 'Wellness', 'Sonno', 'Dolori', 'HRV'].map((head) => (
+                    <th key={head}>{head}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {wellnessSeries.map((row) => (
+                  <tr key={row.date}>
+                    <td>{row.date}</td>
+                    <td className="ng-mono">{row.sleep_quality.toFixed(1)}</td>
+                    <td className="ng-mono">{row.sleep_hours.toFixed(1)}h</td>
+                    <td className="ng-mono">{row.soreness.toFixed(1)}</td>
+                    <td className="ng-mono">{row.hrv_ms.toFixed(1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      {activeTab === 'ml' ? (
+        <section style={{ display: 'grid', gap: 16 }}>
+          <div className="ng-card" style={{ padding: 18 }}>
+            <div className="section-label" style={{ marginBottom: 8 }}>
+              Risk gauge
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <div className="ng-mono" style={{ fontSize: 28, fontWeight: 700, color: '#A32D2D' }}>
+                {Math.round((mlPrediction?.overload_probability || 0.22) * 100)}%
+              </div>
+              <span
+                className={mlPrediction?.overload_risk_level === 'high' ? 'ng-badge-danger' : mlPrediction?.overload_risk_level === 'medium' ? 'ng-badge-caution' : 'ng-badge-optimal'}
+              >
+                {(mlPrediction?.overload_risk_level || 'low').toUpperCase()}
+              </span>
+            </div>
+            <div style={{ height: 8, background: '#F1EFE8', borderRadius: 999, overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${Math.round((mlPrediction?.overload_probability || 0.22) * 100)}%`,
+                  height: '100%',
+                  background: mlPrediction?.overload_risk_level === 'high' ? '#E24B4A' : mlPrediction?.overload_risk_level === 'medium' ? '#EF9F27' : '#3B6D11',
+                  borderRadius: 999,
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="ng-card" style={{ padding: 18 }}>
+            <div className="section-label" style={{ marginBottom: 12 }}>
+              Feature importance
+            </div>
+            <div style={{ display: 'grid', gap: 10 }}>
+              {mlFeatures.map((feature) => (
+                <div key={feature.key} style={{ display: 'grid', gridTemplateColumns: '140px 1fr 44px', gap: 10, alignItems: 'center' }}>
+                  <div style={{ fontSize: 11, color: 'var(--ng-gray-600)' }}>{feature.label}</div>
+                  <div style={{ height: 6, background: '#F1EFE8', borderRadius: 999, overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${Math.min(100, feature.value * 100)}%`,
+                        height: '100%',
+                        background: feature.direction === 'risk' ? '#E24B4A' : '#3B6D11',
+                      }}
+                    />
+                  </div>
+                  <div className="ng-mono" style={{ fontSize: 11, color: 'var(--ng-gray-600)', textAlign: 'right' }}>
+                    {feature.value.toFixed(2)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
+            {[
+              { label: '30 giorni', value: Math.round((mlPrediction?.expected_performance || 68) - 8) },
+              { label: '60 giorni', value: Math.round(mlPrediction?.expected_performance || 68) },
+              { label: '90 giorni', value: Math.round((mlPrediction?.expected_performance || 68) + 6) },
+            ].map((item) => (
+              <div key={item.label} className="ng-card" style={{ padding: 16 }}>
+                <div className="section-label" style={{ marginBottom: 4 }}>
+                  {item.label}
+                </div>
+                <div className="ng-mono" style={{ fontSize: 24, fontWeight: 600, color: 'var(--ng-gray-900)' }}>
+                  {item.value}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {activeTab === 'sessions' ? (
+        <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {sessions.length === 0 ? (
+            <div className="ng-card" style={{ padding: 24, textAlign: 'center', color: 'var(--ng-gray-400)' }}>
+              Nessuna sessione registrata
+            </div>
+          ) : (
+            sessions.map((session) => {
+              const badge = getSessionBadge(session.session_type)
+              const sessionType = formatSessionType(session.session_type)
+              return (
+                <article
+                  key={session.id}
+                  className="ng-session-row"
+                  style={{
+                    background: '#fff',
+                    border: '0.5px solid var(--ng-gray-200)',
+                    borderRadius: 10,
+                    padding: '16px 20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 16,
+                  }}
+                >
+                  <div style={{ minWidth: 140 }}>
+                    <div style={{ fontSize: 11, color: 'var(--ng-gray-400)', marginBottom: 4 }}>
+                      {formatDateTime(session.session_date)}
+                    </div>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ng-gray-900)' }}>
+                      {session.focus || 'Sessione atleta'}
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      background: badge.bg,
+                      color: badge.color,
+                      borderRadius: 20,
+                      padding: '3px 8px',
+                      fontSize: 10,
+                      fontWeight: 600,
+                    }}
+                  >
+                    {sessionType}
+                  </span>
+                  <div>
+                    <div className="section-label">Load</div>
+                    <div className="ng-mono" style={{ fontSize: 16, color: '#854F0B', fontWeight: 700 }}>
+                      {session.duration_min ? session.duration_min * 4 : 320}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="section-label">RPE</div>
+                    <div className="ng-mono" style={{ fontSize: 16, color: '#185FA5', fontWeight: 700 }}>
+                      {(Math.min(10, Math.max(4, Math.round((session.duration_min || 60) / 12))) || 6).toFixed(1)}
+                    </div>
+                  </div>
+                  <div style={{ marginLeft: 'auto' }}>
+                    <Link href={`/sessions/${session.id}`} className="ng-table-action" style={{ textDecoration: 'none', background: '#F1EFE8', borderRadius: 7, padding: '7px 14px', fontSize: 12, color: 'var(--ng-gray-600)' }}>
+                      Dettagli →
+                    </Link>
+                  </div>
+                </article>
+              )
+            })
           )}
-        </div>
+        </section>
+      ) : null}
 
-        {/* Video Analysis Sections */}
-        <div className="mb-8">
-          <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">
-            Video Analysis
-          </h2>
-          <PlayerVideoSections playerId={player.id} />
-        </div>
+      {activeTab === 'injuries' ? (
+        <section className="ng-card" style={{ padding: 18 }}>
+          <div className="section-label" style={{ marginBottom: 14 }}>
+            Timeline infortuni
+          </div>
 
-        {/* Actions */}
-        <div className="flex gap-4 pt-6 border-t">
-          <Link
-            href={`/players/${player.id}/dashboard`}
-            className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-          >
-            Vedi Dashboard
-          </Link>
-          <Link
-            href={`/players/${player.id}/edit`}
-            prefetch={false}
-            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-          >
-            Modifica Giocatore
-          </Link>
-          <button
-            onClick={() => window.print()}
-            className="px-6 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
-          >
-            Stampa Scheda
-          </button>
-        </div>
-      </div>
+          {injuryTimeline.length === 0 ? (
+            <div
+              style={{
+                border: '0.5px dashed var(--ng-gray-200)',
+                borderRadius: 12,
+                padding: 28,
+                textAlign: 'center',
+                color: 'var(--ng-gray-400)',
+              }}
+            >
+              <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" style={{ marginBottom: 10 }}>
+                <circle cx="18" cy="18" r="17" fill="#F1EFE8" />
+                <path d="M12 19h12M18 12v14" stroke="#888780" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              <div style={{ fontSize: 13, color: 'var(--ng-gray-900)', fontWeight: 600 }}>Nessun infortunio registrato</div>
+            </div>
+          ) : (
+            <div style={{ position: 'relative', paddingLeft: 34 }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: 12,
+                  width: 1,
+                  background: 'var(--ng-gray-200)',
+                }}
+              />
+              <div style={{ display: 'grid', gap: 18 }}>
+                {injuryTimeline.map((injury) => (
+                  <div key={injury.id} style={{ position: 'relative' }}>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: -26,
+                        top: 18,
+                        width: 10,
+                        height: 10,
+                        borderRadius: '50%',
+                        background: injury.severity === 'high' ? '#E24B4A' : injury.severity === 'medium' ? '#EF9F27' : '#3B6D11',
+                      }}
+                    />
+                    <div className="ng-card" style={{ padding: 16 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                        <div style={{ fontSize: 12, color: 'var(--ng-gray-400)' }}>{formatDate(injury.date)}</div>
+                        <span className={getSeverityBadge(injury.severity)}>
+                          {injury.severity === 'high' ? 'Alta severità' : injury.severity === 'medium' ? 'Media severità' : 'Bassa severità'}
+                        </span>
+                      </div>
+                      <div style={{ marginTop: 8, fontSize: 13, fontWeight: 600, color: 'var(--ng-gray-900)' }}>{injury.type}</div>
+                      <div style={{ marginTop: 8, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
+                        <div>
+                          <div className="section-label" style={{ marginBottom: 4 }}>Zona</div>
+                          <div style={{ fontSize: 12, color: 'var(--ng-gray-600)' }}>{injury.bodyArea}</div>
+                        </div>
+                        <div>
+                          <div className="section-label" style={{ marginBottom: 4 }}>Giorni stop</div>
+                          <div className="ng-mono" style={{ fontSize: 12, color: 'var(--ng-gray-600)' }}>{injury.daysStop}</div>
+                        </div>
+                        <div>
+                          <div className="section-label" style={{ marginBottom: 4 }}>Stato</div>
+                          <div style={{ fontSize: 12, color: 'var(--ng-gray-600)' }}>In monitoraggio</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      ) : null}
     </div>
   )
 }

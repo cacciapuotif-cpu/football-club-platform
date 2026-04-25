@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { API_URL } from '@/lib/api'
 
 interface PlayerProfile {
   id: string
@@ -57,7 +58,7 @@ export default function PlayerProfilePage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch(`http://localhost:8000/api/v1/players/${playerId}/profile`, { headers })
+      const response = await fetch(`${API_URL}/players/${playerId}/profile`, { headers })
       if (!response.ok) throw new Error('Errore nel caricamento del profilo')
       const data = await response.json()
       setProfile(data)
@@ -80,7 +81,7 @@ export default function PlayerProfilePage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch(`http://localhost:8000/api/v1/players/${playerId}/profile`, {
+      const response = await fetch(`${API_URL}/players/${playerId}/profile`, {
         method: 'PUT',
         headers,
         body: JSON.stringify(profile),
@@ -110,7 +111,7 @@ export default function PlayerProfilePage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch(`http://localhost:8000/api/v1/players/${playerId}/weight`, {
+      const response = await fetch(`${API_URL}/players/${playerId}/weight`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -162,7 +163,8 @@ export default function PlayerProfilePage() {
               <>
                 <button
                   onClick={() => setEditing(true)}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  className="px-4 py-2 rounded-lg"
+                  style={{ background: '#185FA5', color: '#fff' }}
                 >
                   Modifica
                 </button>
@@ -178,7 +180,8 @@ export default function PlayerProfilePage() {
                 <button
                   onClick={handleSave}
                   disabled={saving}
-                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg disabled:opacity-50"
+                  style={{ background: '#3B6D11', color: '#fff' }}
                 >
                   {saving ? 'Salvataggio...' : 'Salva'}
                 </button>
@@ -370,7 +373,7 @@ export default function PlayerProfilePage() {
               <input
                 type="url"
                 value={profile.photo_url || ''}
-                onChange={(e) => setProfile({ ...profile, foto_url: e.target.value || null })}
+                onChange={(e) => setProfile({ ...profile, photo_url: e.target.value || null })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 placeholder="https://..."
               />
@@ -433,7 +436,8 @@ export default function PlayerProfilePage() {
           <div className="flex items-end">
             <button
               onClick={handleAddWeight}
-              className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              className="w-full px-4 py-2 rounded-lg"
+              style={{ background: '#185FA5', color: '#fff' }}
             >
               Aggiungi Peso
             </button>
@@ -458,4 +462,3 @@ export default function PlayerProfilePage() {
     </div>
   )
 }
-

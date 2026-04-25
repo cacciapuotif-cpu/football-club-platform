@@ -3,6 +3,7 @@
 import { use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { API_URL } from '@/lib/api'
 
 interface TrendData {
   session_date: string
@@ -59,26 +60,41 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
       setLoading(true)
 
       // Load summary
-      const summaryRes = await fetch(`http://localhost:8000/api/v1/analytics/player/${resolvedParams.id}/summary`)
+      const summaryRes = await fetch(`${API_URL}/analytics/player/${resolvedParams.id}/summary`)
       if (summaryRes.ok) {
         const summaryData = await summaryRes.json()
         setSummary(summaryData)
       }
 
       // Load trend
-      const trendRes = await fetch(`http://localhost:8000/api/v1/analytics/player/${resolvedParams.id}/trend?limit=20`)
+      const trendRes = await fetch(`${API_URL}/analytics/player/${resolvedParams.id}/trend?limit=20`)
       if (trendRes.ok) {
         const trend = await trendRes.json()
         setTrendData(trend)
       }
 
-      // Load ML prediction
-      const mlRes = await fetch(`http://localhost:8000/api/v1/ml/predict/${resolvedParams.id}?recent_sessions=10`, {
-        method: 'POST'
-      })
+      // Load ML wellness prediction (real versioned endpoint)
+      const mlRes = await fetch(`${API_URL}/ml/wellness/${resolvedParams.id}`)
       if (mlRes.ok) {
         const prediction = await mlRes.json()
-        setMlPrediction(prediction)
+        setMlPrediction({
+          expected_performance: prediction.expected_performance,
+          confidence_lower: prediction.confidence_lower,
+          confidence_upper: prediction.confidence_upper,
+          threshold: prediction.threshold,
+          overload_risk: {
+            level: prediction.overload_risk_level,
+            probability: prediction.overload_probability,
+          },
+          explanation: {
+            natural_language: `Top feature: ${Object.entries(prediction.feature_importances || {})
+              .slice(0, 3)
+              .map(([key, value]) => `${key} (${Number(value).toFixed(2)})`)
+              .join(', ') || 'n/d'}`,
+          },
+        })
+      } else {
+        setMlPrediction(null)
       }
 
     } catch (err) {
@@ -91,8 +107,8 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
   if (loading) {
     return (
       <div className="container mx-auto px-4 py-8">
-        <div className="text-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <div className="text-center py-12">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 mx-auto" style={{ borderBottomColor: '#185FA5' }}></div>
           <p className="mt-4 text-gray-600">Caricamento dashboard...</p>
         </div>
       </div>
@@ -131,7 +147,7 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
     <div className="container mx-auto px-4 py-8 max-w-7xl">
       {/* Header */}
       <div className="mb-6">
-        <Link href="/players" className="text-blue-600 hover:text-blue-800">
+        <Link href="/players" style={{ color: '#185FA5', textDecoration: 'none' }}>
           ← Torna ai giocatori
         </Link>
       </div>
@@ -145,7 +161,7 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <div className="bg-white rounded-lg shadow-lg p-6">
           <div className="text-sm font-medium text-gray-500 mb-1">Sessioni Totali</div>
-          <div className="text-3xl font-bold text-blue-600">{summary.total_sessions}</div>
+          <div className="text-3xl font-bold" style={{ color: '#185FA5' }}>{summary.total_sessions}</div>
           <div className="text-xs text-gray-500 mt-1">
             Training: {summary.training_stats.count} | Match: {summary.match_stats.count}
           </div>
@@ -289,8 +305,8 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
                       <span className="font-semibold">{row.performance_index.toFixed(1)}</span>
                       <div className="w-20 bg-gray-200 rounded-full h-2">
                         <div
-                          className="bg-blue-500 h-2 rounded-full"
-                          style={{ width: `${row.performance_index}%` }}
+                          className="h-2 rounded-full"
+                          style={{ background: '#185FA5', width: `${row.performance_index}%` }}
                         />
                       </div>
                     </div>
@@ -389,7 +405,8 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
       <div className="mt-8 flex gap-4">
         <button
           onClick={() => router.push(`/sessions/new`)}
-          className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          className="px-6 py-3 text-white rounded-lg transition-colors"
+          style={{ background: '#185FA5' }}
         >
           + Nuova Sessione
         </button>

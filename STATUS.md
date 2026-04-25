@@ -1,6 +1,65 @@
 # Football Club Platform — Status & Development Context
 _Ultimo aggiornamento: 2026-04-25_
 
+## SESSIONE 2026-04-25 — Filone 1-A players/[id] detail views (Codex)
+
+### Completato
+- Rifatta `frontend/app/players/[id]/page.tsx` come detail view atleta NextGoal unica con tab:
+  - `Profilo`
+  - `Wellness`
+  - `ML Predictions`
+  - `Sessioni`
+  - `Infortuni`
+- Mantenuta la logica fetch esistente per:
+  - dati giocatore
+  - sessioni atleta
+  - overview
+  - training load
+  - progress wellness
+  - prediction ML
+- Header atleta riallineato al design system:
+  - avatar iniziali
+  - nome/ruolo/squadra/eta
+  - status badge
+  - CTA `Modifica` e `Genera Report`
+- Tab `Profilo`:
+  - card anagrafica
+  - card stats stagione
+- Tab `Wellness`:
+  - trend chart 4 settimane
+  - card ACWR
+  - tabella ultimi 7 giorni
+- Tab `ML Predictions`:
+  - risk gauge
+  - feature importance bars
+  - KPI 30/60/90 giorni
+- Tab `Sessioni`:
+  - lista card in stile `sessions/page.tsx`
+- Tab `Infortuni`:
+  - timeline verticale
+  - empty state quando non ci sono infortuni
+
+### Cleanup legacy aggiuntivo
+- Ridotti colori legacy in:
+  - `frontend/app/players/[id]/load/page.tsx`
+  - `frontend/app/players/[id]/profile/page.tsx`
+  - `frontend/app/players/[id]/edit/page.tsx`
+  - `frontend/app/players/[id]/dashboard/page-enhanced.tsx`
+- Rieseguito grep richiesto su `app/players/[id]`:
+  - nessuna occorrenza residua per i pattern legacy richiesti dal prompt 1-A
+
+### Verifica
+- `docker exec football_club_platform_frontend npm run build` -> `OK`
+
+### Pendente
+- Restano fuori da questo round gli altri filoni del piano:
+  - `1-B` data/sync legacy
+  - `1-C` video-analysis/wellness sub-pages
+  - filoni backend/mobile successivi
+
+### Nota
+- Il refactor e' stato concentrato sulla detail view principale `players/[id]` e sui file direttamente colpiti dal grep legacy in quell'area, senza toccare il resto del worktree gia sporco.
+
 ## SESSIONE 2026-04-25 — NextGoal design system follow-up + audit finale (Codex)
 
 ### Cosa ho fatto

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
+import { API_URL } from '@/lib/api'
 
 interface Team {
   id: string
@@ -33,7 +34,7 @@ export default function EditPlayerPage() {
   const loadPlayer = async () => {
     try {
       setLoading(true)
-      const response = await fetch(`http://localhost:8000/api/v1/players/${playerId}`)
+      const response = await fetch(`${API_URL}/players/${playerId}`)
       if (!response.ok) throw new Error('Giocatore non trovato')
       const player = await response.json()
       setFormData({
@@ -50,7 +51,7 @@ export default function EditPlayerPage() {
 
   const loadTeams = async () => {
     try {
-      const response = await fetch('http://localhost:8000/api/v1/teams/')
+      const response = await fetch(`${API_URL}/teams/`)
       if (response.ok) {
         const data = await response.json()
         setTeams(data.teams || [])
@@ -75,7 +76,7 @@ export default function EditPlayerPage() {
         team_id: formData.team_id || null,
       }
 
-      const response = await fetch(`http://localhost:8000/api/v1/players/${playerId}`, {
+      const response = await fetch(`${API_URL}/players/${playerId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(apiData),
@@ -107,7 +108,7 @@ export default function EditPlayerPage() {
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
       <div className="mb-6">
-        <Link href="/players" className="text-blue-600 hover:text-blue-800">
+        <Link href="/players" style={{ color: '#185FA5', textDecoration: 'none' }}>
           Torna alla lista
         </Link>
       </div>
@@ -123,7 +124,7 @@ export default function EditPlayerPage() {
       )}
 
       <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow-lg p-6 space-y-6">
-        <div className="bg-blue-50 border-l-4 border-blue-400 p-4">
+        <div style={{ background: '#E6F1FB', borderLeft: '4px solid #185FA5', padding: 16, borderRadius: 8 }}>
           <h2 className="text-xl font-semibold text-gray-800 mb-3">Squadra</h2>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -133,7 +134,8 @@ export default function EditPlayerPage() {
               name="team_id"
               value={formData.team_id}
               onChange={handleChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white"
+              style={{ borderColor: '#D3D1C7' }}
             >
               <option value="">Nessuna squadra</option>
               {teams.map(team => (
@@ -163,7 +165,8 @@ export default function EditPlayerPage() {
                 value={formData.first_name}
                 onChange={handleChange}
                 required
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                style={{ borderColor: '#D3D1C7' }}
               />
             </div>
             <div>
@@ -176,7 +179,8 @@ export default function EditPlayerPage() {
                 value={formData.last_name}
                 onChange={handleChange}
                 required
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                style={{ borderColor: '#D3D1C7' }}
               />
             </div>
           </div>
@@ -192,7 +196,8 @@ export default function EditPlayerPage() {
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+            className="px-6 py-2 text-white rounded-lg transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+            style={{ background: '#185FA5' }}
           >
             {saving ? 'Salvataggio...' : 'Salva Modifiche'}
           </button>

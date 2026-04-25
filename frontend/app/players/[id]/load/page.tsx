@@ -15,12 +15,13 @@ export default function PlayerLoadPage({ params }: { params: Promise<{ id: strin
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
       {/* Header with back link */}
       <div className="mb-6">
         <Link
           href={`/players/${id}`}
-          className="inline-flex items-center text-blue-600 hover:text-blue-800 mb-4"
+          className="inline-flex items-center mb-4"
+          style={{ color: '#185FA5', textDecoration: 'none' }}
         >
           <svg
             className="w-5 h-5 mr-2"
@@ -37,8 +38,8 @@ export default function PlayerLoadPage({ params }: { params: Promise<{ id: strin
           </svg>
           Torna al profilo
         </Link>
-        <h1 className="text-3xl font-bold text-gray-800">Carico allenamento</h1>
-        <p className="text-gray-600 mt-2">Monitoraggio RPE e carico settimanale</p>
+        <h1 className="page-title">Carico allenamento</h1>
+        <p style={{ color: '#888780', marginTop: 8, fontSize: 13 }}>Monitoraggio RPE e carico settimanale</p>
       </div>
 
       {/* RPE Quick Add Form */}
@@ -52,22 +53,22 @@ export default function PlayerLoadPage({ params }: { params: Promise<{ id: strin
       </div>
 
       {/* Info box */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-        <h3 className="font-semibold text-blue-900 mb-2">💡 Cos'è l'RPE?</h3>
-        <p className="text-sm text-blue-800">
+      <div className="ng-card" style={{ padding: 16, background: '#E6F1FB', borderColor: '#BFD8F3' }}>
+        <h3 style={{ fontWeight: 600, color: '#0C447C', marginBottom: 8, fontSize: 13 }}>💡 Cos'è l'RPE?</h3>
+        <p style={{ fontSize: 12, color: '#0C447C' }}>
           <strong>RPE (Rate of Perceived Exertion)</strong> è una scala da 0 a 10 che indica l'intensità percepita dell'allenamento dal giocatore.
         </p>
-        <ul className="mt-2 text-sm text-blue-800 space-y-1 ml-4">
+        <ul style={{ marginTop: 8, color: '#0C447C', fontSize: 12, lineHeight: 1.6, paddingLeft: 18 }}>
           <li>• <strong>0-2:</strong> Molto leggero</li>
           <li>• <strong>3-4:</strong> Leggero</li>
           <li>• <strong>5-6:</strong> Moderato</li>
           <li>• <strong>7-8:</strong> Intenso</li>
           <li>• <strong>9-10:</strong> Massimo sforzo</li>
         </ul>
-        <p className="mt-3 text-sm text-blue-800">
+        <p style={{ marginTop: 10, fontSize: 12, color: '#0C447C' }}>
           <strong>Carico sessione</strong> = RPE × Durata (minuti)
         </p>
-        <p className="text-sm text-blue-800">
+        <p style={{ fontSize: 12, color: '#0C447C' }}>
           <strong>Carico settimanale</strong> = Somma dei carichi di tutte le sessioni della settimana
         </p>
       </div>
