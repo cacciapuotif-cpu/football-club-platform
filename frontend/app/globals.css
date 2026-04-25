@@ -430,6 +430,54 @@ a:focus-visible {
   animation: ng-alert-pulse 1.8s ease infinite;
 }
 
+.ng-dashboard-module:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+
+.ng-alert-list-item:hover {
+  background: var(--ng-gray-50);
+}
+
+.ng-roster-primary-link:hover {
+  background: #0c447c;
+}
+
+.ng-session-primary-link:hover {
+  background: #d88812;
+}
+
+.ng-table-action {
+  transition: var(--ng-transition);
+}
+
+.ng-table-action:hover {
+  background: var(--ng-green-50) !important;
+  color: var(--ng-green-800) !important;
+}
+
+.ng-session-row:hover {
+  border-color: rgba(239, 159, 39, 0.5);
+}
+
+.ng-report-type-card {
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.ng-report-type-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+}
+
+.ng-questionnaire-card {
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.ng-questionnaire-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+
 @keyframes ng-alert-pulse {
   0%,
   100% {

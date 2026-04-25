@@ -83,7 +83,7 @@ export default function SessionsPage() {
   }, [sessions])
 
   return (
-    <div className="ng-page">
+    <div className="ng-page" style={{ maxWidth: 1200 }}>
       <header
         style={{
           display: 'flex',
@@ -102,6 +102,7 @@ export default function SessionsPage() {
         </div>
         <Link
           href="/sessions/new"
+          className="ng-session-primary-link"
           style={{
             height: 36,
             borderRadius: 8,
@@ -218,7 +219,9 @@ export default function SessionsPage() {
                   display: 'flex',
                   alignItems: 'center',
                   gap: 16,
+                  transition: 'border-color 0.12s ease',
                 }}
+                className="ng-session-row"
               >
                 <div style={{ minWidth: 140 }}>
                   <div style={{ fontSize: 11, color: 'var(--ng-gray-400)', marginBottom: 4 }}>
@@ -250,6 +253,7 @@ export default function SessionsPage() {
                 <div style={{ marginLeft: 'auto' }}>
                   <Link
                     href={`/sessions/${session.session_id}`}
+                    className="ng-table-action"
                     style={{
                       background: 'var(--ng-gray-100)',
                       borderRadius: 7,

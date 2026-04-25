@@ -19,6 +19,12 @@ const mockReports = [
   { id: 'r3', name: 'Roster Wellness U19', type: 'team', period: 'Aprile 2026', createdAt: '2026-04-20', badge: 'Squadra' },
 ]
 
+const mockPlayers: Player[] = [
+  { id: '1', first_name: 'Luca', last_name: 'Bianchi', role_primary: 'MF', jersey_number: 8, is_active: true },
+  { id: '2', first_name: 'Marco', last_name: 'Serra', role_primary: 'DF', jersey_number: 4, is_active: true },
+  { id: '3', first_name: 'Andrea', last_name: 'Neri', role_primary: 'FW', jersey_number: 9, is_active: true },
+]
+
 export default function ReportPage() {
   const [players, setPlayers] = useState<Player[]>([])
   const [loading, setLoading] = useState(true)
@@ -48,7 +54,9 @@ export default function ReportPage() {
           setSelectedEntity(payload[0].id)
         }
       } catch (loadError) {
-        setError(loadError instanceof Error ? loadError.message : 'Errore sconosciuto')
+        setPlayers(mockPlayers)
+        setSelectedEntity(mockPlayers[0]?.id || '')
+        setError(loadError instanceof Error ? `${loadError.message}. Uso dataset demo.` : 'Errore sconosciuto. Uso dataset demo.')
       } finally {
         setLoading(false)
       }
@@ -75,7 +83,7 @@ export default function ReportPage() {
   }
 
   return (
-    <div className="ng-page">
+    <div className="ng-page" style={{ maxWidth: 1200 }}>
       <header
         style={{
           display: 'flex',
@@ -116,6 +124,7 @@ export default function ReportPage() {
               key={type}
               type="button"
               onClick={() => setReportType(type)}
+              className="ng-report-type-card"
               style={{
                 textAlign: 'left',
                 background: selected ? `${item.accent}08` : '#fff',
@@ -185,7 +194,7 @@ export default function ReportPage() {
             </tr>
           </thead>
           <tbody>
-            {(loading ? mockReports : mockReports).map((report) => {
+            {mockReports.map((report) => {
               const accent = report.type === 'athlete' ? '#534AB7' : report.type === 'team' ? '#3B6D11' : '#185FA5'
               return (
                 <tr key={report.id}>

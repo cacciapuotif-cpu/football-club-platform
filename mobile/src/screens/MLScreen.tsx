@@ -23,6 +23,7 @@ export default function MLScreen() {
     <View style={styles.screen}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>ML Predittivo</Text>
+        <Text style={styles.headerSubtitle}>Trend di rischio e explainability per le prossime 72h.</Text>
         <View style={styles.scoreGrid}>
           {[
             ['30d', '74'],
@@ -47,6 +48,7 @@ export default function MLScreen() {
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Feature importance</Text>
+        <Text style={styles.sectionLead}>Le feature in cima influenzano maggiormente lo score attuale.</Text>
         <View style={styles.featureList}>
           {features.map(([label, value, color]) => (
             <View key={label} style={styles.featureRow}>
@@ -73,6 +75,7 @@ export default function MLScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    backgroundColor: colors.gray[50],
     padding: spacing.xxl,
     gap: spacing.lg,
   },
@@ -86,6 +89,13 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '600',
     color: colors.green[50],
+  },
+  headerSubtitle: {
+    marginTop: 6,
+    fontFamily: fonts.display,
+    fontSize: 12,
+    color: colors.green[50],
+    opacity: 0.92,
   },
   scoreGrid: {
     flexDirection: 'row',
@@ -122,6 +132,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: colors.gray[900],
+  },
+  sectionLead: {
+    marginTop: 6,
+    fontFamily: fonts.display,
+    fontSize: 12,
+    color: colors.gray[400],
   },
   riskBarTrack: {
     height: 6,

@@ -19,6 +19,19 @@ const accentByQuestionnaire: Record<string, string> = {
   'Post-partita': '#185FA5',
 }
 
+function inputTypeLabel(value: string) {
+  switch (value) {
+    case 'scale_1_10':
+      return 'scala 1-10'
+    case 'boolean':
+      return 'si/no'
+    case 'text':
+      return 'testo'
+    default:
+      return value.replaceAll('_', ' ')
+  }
+}
+
 export default function QuestionnairesPage() {
   const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([])
   const [teams, setTeams] = useState<Team[]>([])
@@ -71,7 +84,7 @@ export default function QuestionnairesPage() {
   }
 
   return (
-    <div className="ng-page">
+    <div className="ng-page" style={{ maxWidth: 1200 }}>
       <header
         style={{
           display: 'flex',
@@ -115,6 +128,7 @@ export default function QuestionnairesPage() {
                   key={q.id}
                   type="button"
                   onClick={() => setSelected(q)}
+                  className="ng-questionnaire-card"
                   style={{
                     textAlign: 'left',
                     background: '#fff',
@@ -175,9 +189,9 @@ export default function QuestionnairesPage() {
               </div>
             </div>
             <div style={{ display: 'grid', gap: 10 }}>
-              {(selected?.items || []).map((item, index) => (
+                  {(selected?.items || []).map((item, index) => (
                 <div key={item.id} style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--ng-gray-50)', border: '0.5px solid var(--ng-gray-200)' }}>
-                  <div style={{ fontSize: 11, color: 'var(--ng-gray-400)' }}>#{index + 1} · {item.input_type}</div>
+                  <div style={{ fontSize: 11, color: 'var(--ng-gray-400)' }}>#{index + 1} · {inputTypeLabel(item.input_type)}</div>
                   <div style={{ marginTop: 4, fontSize: 13, color: 'var(--ng-gray-900)' }}>{item.label}</div>
                 </div>
               ))}

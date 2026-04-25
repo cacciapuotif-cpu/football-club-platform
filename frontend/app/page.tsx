@@ -116,7 +116,7 @@ export default function HomePage() {
   }).format(new Date())
 
   return (
-    <div className="ng-page">
+    <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
       <header
         style={{
           display: 'flex',
@@ -211,6 +211,7 @@ export default function HomePage() {
                     cursor: 'pointer',
                     transition: 'transform 0.12s ease, box-shadow 0.12s ease',
                   }}
+                  className="ng-dashboard-module"
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                     <div
@@ -280,6 +281,7 @@ export default function HomePage() {
                   padding: '10px 14px',
                   borderBottom: '0.5px solid var(--ng-gray-100)',
                 }}
+                className="ng-alert-list-item"
               >
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                   <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style={{ marginTop: 4, flex: '0 0 auto' }}>

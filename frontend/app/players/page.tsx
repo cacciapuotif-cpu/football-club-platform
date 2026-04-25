@@ -9,6 +9,12 @@ import type { Player } from '@/types/player'
 
 type TeamOption = { id: string; name: string }
 
+const fallbackTeams: TeamOption[] = [
+  { id: 't1', name: 'Prima Squadra' },
+  { id: 't2', name: 'U19' },
+  { id: 't3', name: 'U17' },
+]
+
 const roleOptions = [
   { value: '', label: 'Tutti i ruoli' },
   { value: 'GK', label: 'Portiere' },
@@ -72,12 +78,13 @@ export default function PlayersPage() {
         setError(null)
         const [playersData, teamsData] = await Promise.all([
           fetchPlayersAPI(),
-          fetchTeams().catch(() => []),
+          fetchTeams().catch(() => fallbackTeams),
         ])
         setPlayers(playersData)
-        setTeams(teamsData.map((team) => ({ id: team.id, name: team.name })))
+        setTeams(teamsData.map((team) => ({ id: String(team.id), name: team.name })))
       } catch (loadError) {
         setError(loadError instanceof Error ? loadError.message : 'Errore sconosciuto')
+        setTeams(fallbackTeams)
       } finally {
         setLoading(false)
       }
@@ -97,7 +104,7 @@ export default function PlayersPage() {
   }, [players, roleFilter, search, teamFilter])
 
   return (
-    <div className="ng-page">
+    <div className="ng-page" style={{ maxWidth: 1200 }}>
       <header
         style={{
           display: 'flex',
@@ -116,6 +123,7 @@ export default function PlayersPage() {
         </div>
         <Link
           href="/players/new"
+          className="ng-roster-primary-link"
           style={{
             height: 36,
             borderRadius: 8,
@@ -228,6 +236,7 @@ export default function PlayersPage() {
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <Link
                         href={`/players/${player.id}/profile`}
+                        className="ng-table-action"
                         style={{
                           background: 'var(--ng-gray-100)',
                           borderRadius: 6,
@@ -241,6 +250,7 @@ export default function PlayersPage() {
                       </Link>
                       <Link
                         href={`/players/${player.id}/dashboard`}
+                        className="ng-table-action"
                         style={{
                           background: 'var(--ng-gray-100)',
                           borderRadius: 6,

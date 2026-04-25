@@ -10,6 +10,10 @@ export default function WhatsAppScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.chatArea}>
+        <View style={styles.metaRow}>
+          <Text style={styles.metaPill}>Canale attivo</Text>
+          <Text style={styles.metaMuted}>Ultimo sync 08:12</Text>
+        </View>
         <View style={styles.inBubble}>
           <Text style={styles.inText}>Ciao Luca, vuoi ricevere il reminder wellness ogni mattina?</Text>
         </View>
@@ -41,6 +45,7 @@ export default function WhatsAppScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    backgroundColor: colors.gray[50],
     padding: spacing.xxl,
     gap: spacing.lg,
   },
@@ -64,6 +69,26 @@ const styles = StyleSheet.create({
   chatArea: {
     gap: spacing.md,
     paddingBottom: spacing.md,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  metaPill: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.green[50],
+    color: colors.green[800],
+    fontFamily: fonts.display,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  metaMuted: {
+    color: colors.gray[400],
+    fontFamily: fonts.mono,
+    fontSize: 11,
   },
   inBubble: {
     alignSelf: 'flex-start',

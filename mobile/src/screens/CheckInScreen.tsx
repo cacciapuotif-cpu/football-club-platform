@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Animated, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import Slider from '@react-native-community/slider'
 import { colors, fonts, radius, spacing, status } from '../theme/tokens'
 
@@ -35,11 +35,11 @@ export default function CheckInScreen({ onOpenML }: { onOpenML: () => void }) {
   }
 
   return (
-    <View style={styles.screen}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View>
           <Text style={styles.greeting}>Ciao Luca</Text>
-          <Text style={styles.date}>Venerdi 24 Aprile 2026</Text>
+          <Text style={styles.date}>Sabato 25 Aprile 2026</Text>
         </View>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>LB</Text>
@@ -57,6 +57,7 @@ export default function CheckInScreen({ onOpenML }: { onOpenML: () => void }) {
       {step === 0 ? (
         <View style={styles.card}>
           <Text style={styles.stepTitle}>Come ti senti</Text>
+          <Text style={styles.cardLead}>Aggiorna rapidamente il tuo stato prima della seduta.</Text>
           <View style={styles.emojiRow}>
             {moodOptions.map((emoji) => (
               <Pressable key={emoji} onPress={() => setMood(emoji)} style={[styles.emoji, mood === emoji && styles.emojiSelected]}>
@@ -64,7 +65,10 @@ export default function CheckInScreen({ onOpenML }: { onOpenML: () => void }) {
               </Pressable>
             ))}
           </View>
-          <Text style={styles.metricLabel}>Dolori muscolari</Text>
+          <View style={styles.metricHeader}>
+            <Text style={styles.metricLabel}>Dolori muscolari</Text>
+            <Text style={styles.metricValue}>{dolori}/10</Text>
+          </View>
           <Slider minimumValue={1} maximumValue={10} step={1} value={dolori} onValueChange={setDolori} minimumTrackTintColor={colors.green[600]} maximumTrackTintColor={colors.gray[200]} thumbTintColor={colors.green[600]} />
         </View>
       ) : null}
@@ -72,6 +76,7 @@ export default function CheckInScreen({ onOpenML }: { onOpenML: () => void }) {
       {step === 1 ? (
         <View style={styles.card}>
           <Text style={styles.stepTitle}>Sonno</Text>
+          <Text style={styles.cardLead}>Durata e qualita aiutano il motore ML a stimare la readiness.</Text>
           <View style={styles.sleepCounter}>
             <TouchableOpacity style={styles.circleButton} onPress={() => setSleepHours((value) => Math.max(3, value - 0.5))}>
               <Text style={styles.circleButtonText}>-</Text>
@@ -81,7 +86,10 @@ export default function CheckInScreen({ onOpenML }: { onOpenML: () => void }) {
               <Text style={styles.circleButtonText}>+</Text>
             </TouchableOpacity>
           </View>
-          <Text style={styles.metricLabel}>Qualita sonno</Text>
+          <View style={styles.metricHeader}>
+            <Text style={styles.metricLabel}>Qualita sonno</Text>
+            <Text style={styles.metricValue}>{sleepQuality}/10</Text>
+          </View>
           <Slider minimumValue={1} maximumValue={10} step={1} value={sleepQuality} onValueChange={setSleepQuality} minimumTrackTintColor={colors.green[600]} maximumTrackTintColor={colors.gray[200]} thumbTintColor={colors.green[600]} />
         </View>
       ) : null}
@@ -89,9 +97,16 @@ export default function CheckInScreen({ onOpenML }: { onOpenML: () => void }) {
       {step === 2 ? (
         <View style={styles.card}>
           <Text style={styles.stepTitle}>Stress e fatica</Text>
-          <Text style={styles.metricLabel}>Stress</Text>
+          <Text style={styles.cardLead}>Completa gli ultimi indicatori soggettivi del check-in.</Text>
+          <View style={styles.metricHeader}>
+            <Text style={styles.metricLabel}>Stress</Text>
+            <Text style={styles.metricValue}>{stress}/10</Text>
+          </View>
           <Slider minimumValue={1} maximumValue={10} step={1} value={stress} onValueChange={setStress} minimumTrackTintColor={colors.green[600]} maximumTrackTintColor={colors.gray[200]} thumbTintColor={colors.green[600]} />
-          <Text style={styles.metricLabel}>Fatica</Text>
+          <View style={styles.metricHeader}>
+            <Text style={styles.metricLabel}>Fatica</Text>
+            <Text style={styles.metricValue}>{fatigue}/10</Text>
+          </View>
           <Slider minimumValue={1} maximumValue={10} step={1} value={fatigue} onValueChange={setFatigue} minimumTrackTintColor={colors.green[600]} maximumTrackTintColor={colors.gray[200]} thumbTintColor={colors.green[600]} />
         </View>
       ) : null}
@@ -103,6 +118,7 @@ export default function CheckInScreen({ onOpenML }: { onOpenML: () => void }) {
           </Animated.View>
           <Text style={styles.stepTitle}>Risultato</Text>
           <Text style={[styles.readinessValue, { color: risk.accent }]}>{readiness}</Text>
+          <Text style={styles.resultCaption}>Readiness score aggiornato in tempo reale.</Text>
           <View style={styles.summaryRow}>
             {[
               `Wellness ${((sleepQuality + (10 - stress)) / 2).toFixed(1)}`,
@@ -144,13 +160,16 @@ export default function CheckInScreen({ onOpenML }: { onOpenML: () => void }) {
           </TouchableOpacity>
         </View>
       ) : null}
-    </View>
+    </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    backgroundColor: colors.gray[50],
+  },
+  content: {
     padding: spacing.xxl,
     gap: spacing.lg,
   },
@@ -217,6 +236,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.gray[900],
   },
+  cardLead: {
+    fontFamily: fonts.display,
+    fontSize: 12,
+    color: colors.gray[400],
+    lineHeight: 18,
+  },
   emojiRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -244,6 +269,17 @@ const styles = StyleSheet.create({
     fontFamily: fonts.display,
     fontSize: 13,
     color: colors.gray[600],
+  },
+  metricHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: spacing.sm,
+  },
+  metricValue: {
+    fontFamily: fonts.mono,
+    fontSize: 13,
+    color: colors.gray[900],
   },
   sleepCounter: {
     flexDirection: 'row',
@@ -311,6 +347,13 @@ const styles = StyleSheet.create({
     fontSize: 48,
     fontWeight: '600',
     textAlign: 'center',
+  },
+  resultCaption: {
+    marginTop: -4,
+    textAlign: 'center',
+    fontFamily: fonts.display,
+    fontSize: 12,
+    color: colors.gray[400],
   },
   summaryRow: {
     flexDirection: 'row',

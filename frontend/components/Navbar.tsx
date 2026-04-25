@@ -1,28 +1,27 @@
 'use client'
 
-import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   Activity,
-  AlertTriangle,
   Bell,
   Brain,
+  ClipboardList,
   Database,
   FileBarChart2,
   Heart,
   LayoutDashboard,
+  type LucideIcon,
+  RefreshCw,
   ShieldHalf,
   Users,
   Video,
-  ClipboardList,
-  RefreshCw,
 } from 'lucide-react'
 
 type NavItem = {
   name: string
   path: string
-  icon: ReactNode
+  icon: LucideIcon
   badge?: string
 }
 
@@ -34,37 +33,37 @@ type NavGroup = {
 const NAV_GROUPS: NavGroup[] = [
   {
     label: '',
-    items: [{ name: 'Dashboard', path: '/', icon: <LayoutDashboard size={16} /> }],
+    items: [{ name: 'Dashboard', path: '/', icon: LayoutDashboard }],
   },
   {
     label: 'ROSTER',
     items: [
-      { name: 'Giocatori', path: '/players', icon: <Users size={16} /> },
-      { name: 'Squadre', path: '/teams', icon: <ShieldHalf size={16} /> },
+      { name: 'Giocatori', path: '/players', icon: Users },
+      { name: 'Squadre', path: '/teams', icon: ShieldHalf },
     ],
   },
   {
     label: 'ALLENAMENTO',
     items: [
-      { name: 'Sessioni', path: '/sessions', icon: <Activity size={16} /> },
-      { name: 'Video Analysis', path: '/video-analysis', icon: <Video size={16} /> },
+      { name: 'Sessioni', path: '/sessions', icon: Activity },
+      { name: 'Video Analysis', path: '/video-analysis', icon: Video },
     ],
   },
   {
     label: 'SALUTE',
     items: [
-      { name: 'Wellness', path: '/wellness', icon: <Heart size={16} /> },
-      { name: 'Questionari', path: '/questionnaires', icon: <ClipboardList size={16} /> },
-      { name: 'Alerts', path: '/alerts', icon: <Bell size={16} />, badge: '4' },
+      { name: 'Wellness', path: '/wellness', icon: Heart },
+      { name: 'Questionari', path: '/questionnaires', icon: ClipboardList },
+      { name: 'Alerts', path: '/alerts', icon: Bell, badge: '4' },
     ],
   },
   {
     label: 'ANALYTICS',
     items: [
-      { name: 'ML Predittivo', path: '/ml-predictive', icon: <Brain size={16} /> },
-      { name: 'Report', path: '/report', icon: <FileBarChart2 size={16} /> },
-      { name: 'Data Hub', path: '/data-hub', icon: <Database size={16} /> },
-      { name: 'Sync', path: '/sync-monitoring', icon: <RefreshCw size={16} /> },
+      { name: 'ML Predittivo', path: '/ml-predictive', icon: Brain },
+      { name: 'Report', path: '/report', icon: FileBarChart2 },
+      { name: 'Data Hub', path: '/data-hub', icon: Database },
+      { name: 'Sync', path: '/sync-monitoring', icon: RefreshCw },
     ],
   },
 ]
@@ -72,7 +71,12 @@ const NAV_GROUPS: NavGroup[] = [
 export default function Navbar() {
   const pathname = usePathname()
 
-  const isActive = (path: string) => (path === '/' ? pathname === '/' : pathname.startsWith(path))
+  const isActive = (path: string) => {
+    if (path === '/') {
+      return pathname === '/'
+    }
+    return pathname === path || pathname.startsWith(`${path}/`)
+  }
 
   return (
     <aside className="sidebar-wrapper">
@@ -97,7 +101,9 @@ export default function Navbar() {
                   prefetch={false}
                   aria-current={isActive(item.path) ? 'page' : undefined}
                 >
-                  <span className="sidebar-item-icon">{item.icon}</span>
+                  <span className="sidebar-item-icon">
+                    <item.icon size={16} strokeWidth={1.9} />
+                  </span>
                   <span className="sidebar-item-label">{item.name}</span>
                   {item.badge ? <span className="sidebar-item-badge">{item.badge}</span> : null}
                 </Link>

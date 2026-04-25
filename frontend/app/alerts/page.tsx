@@ -147,7 +147,7 @@ export default function AlertsPage() {
   }
 
   return (
-    <div className="ng-page">
+    <div className="ng-page" style={{ maxWidth: 1200 }}>
       <header
         style={{
           display: 'flex',
@@ -202,7 +202,14 @@ export default function AlertsPage() {
         <button type="button" onClick={() => setShowRead((current) => !current)} className="ng-btn" style={{ marginBottom: 12 }}>
           {showRead ? 'Nascondi letti' : 'Mostra letti'}
         </button>
-        {showRead ? <div style={{ display: 'grid', gap: 12 }}>{read.map((alert) => renderAlert(alert, true))}</div> : null}
+        {showRead ? (
+          <div>
+            <div className="section-label" style={{ marginBottom: 12 }}>
+              LETTI · {read.length}
+            </div>
+            <div style={{ display: 'grid', gap: 12 }}>{read.map((alert) => renderAlert(alert, true))}</div>
+          </div>
+        ) : null}
       </section>
     </div>
   )

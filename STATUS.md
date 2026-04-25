@@ -1,5 +1,74 @@
 # Football Club Platform — Status & Development Context
-_Ultimo aggiornamento: 2026-04-24_
+_Ultimo aggiornamento: 2026-04-25_
+
+## SESSIONE 2026-04-25 — NextGoal design system follow-up + audit finale (Codex)
+
+### Cosa ho fatto
+- Letto `STATUS.md` a inizio sessione e ripreso dal round design system gia avviato.
+- Rifinito la sidebar App Router in `frontend/components/Navbar.tsx` mantenendo le route reali del progetto e rendendo piu robusto l'active state con `usePathname()`.
+- Consolidate le pagine principali gia oggetto del rollout:
+  - `frontend/app/page.tsx`
+  - `frontend/app/players/page.tsx`
+  - `frontend/app/sessions/page.tsx`
+  - `frontend/app/report/page.tsx`
+  - `frontend/app/questionnaires/page.tsx`
+  - `frontend/app/alerts/page.tsx`
+- Aggiornato `frontend/app/globals.css` con hover states e microinterazioni coerenti al design system NextGoal.
+- Su `report` ho reso il fallback dati piu sicuro in caso di fetch players non disponibile.
+- Su `players` ho reso piu robusto il fallback squadre senza rompere il rendering della tabella.
+- Esteso il mobile Expo:
+  - `mobile/App.tsx`
+  - `mobile/src/screens/CheckInScreen.tsx`
+  - `mobile/src/screens/MLScreen.tsx`
+  - `mobile/src/screens/WhatsAppScreen.tsx`
+  - completati i passaggi del check-in, migliorato il risultato finale, rifinite score ML, chat/setup e aggiunta una schermata profilo con bottom navigation custom.
+
+### Verifiche eseguite
+- `docker exec football_club_platform_frontend npm run build` -> `OK`
+- Audit grep frontend:
+  - colori dark legacy residui -> presenti in varie superfici legacy/detail
+  - green non standard -> nessun residuo rilevato
+  - font legacy (`DM Sans`, `DM Mono`, `Space Grotesk`) -> nessun residuo rilevato
+- `npx expo export --platform web`:
+  - verifica non conclusa in modo affidabile nel sandbox corrente
+  - non ho un esito finale attendibile da riportare come pass/fail
+
+### Decisioni prese
+- Ho mantenuto gli href reali (`/players`, `/teams`, `/sessions`, `/data-hub`, `/sync-monitoring`) invece di introdurre route italiane non presenti.
+- Per il mobile ho mantenuto una bottom navigation custom basata su state locale:
+  - motivo: minimizzare il rischio build nel contesto corrente senza aggiungere dipendenze o migrare lo scaffold
+- Ho considerato il round attuale come consolidamento del rollout, non come cleanup completo di tutto il frontend legacy.
+
+### Stato aggiornato pagine principali
+- `Sidebar` -> allineata e rifinita
+- `Dashboard` -> allineata
+- `Giocatori` -> allineata
+- `Sessioni` -> allineata
+- `Report` -> allineata con fallback demo piu sicuro
+- `Questionari` -> allineata
+- `Alerts` -> allineata
+- `Wellness` -> gia allineata dal round precedente
+- `Video Analysis` -> gia allineata nel perimetro principale, ma con residui in componenti interni
+- `ML Predittivo` -> gia allineata nel perimetro principale, ma con residui cromatici interni
+- `Mobile Expo` -> schermate principali completate a livello UI, verifica export ancora da chiudere
+
+### Pendente reale
+- Ripulire i residui grep nelle aree legacy/detail:
+  - `players/[id]/*`
+  - `report/player/[id]`
+  - `data*`
+  - `sync-monitoring`
+  - `forms/q public`
+  - componenti `alerts/*`, `video-analysis/*`, `wellness/*`
+- Chiudere una verifica affidabile del mobile:
+  - `expo export --platform web` o alternativa equivalente eseguita in ambiente con toolchain pronta
+- Se si vuole aderire letteralmente alla specifica mobile:
+  - migrare la bottom nav a `@react-navigation/bottom-tabs` o Expo Router tabs
+
+### Prossimi passi consigliati
+1. Round 3 dedicato esclusivamente ai file emersi dal grep audit.
+2. Verifica mobile reale in ambiente con Expo toolchain disponibile.
+3. Dopo cleanup residui, nuovo pass documentale su coverage design system e riduzione hardcoded colors.
 
 ## SESSIONE 2026-04-24 — Audit profondo stato reale prodotto (Codex)
 
