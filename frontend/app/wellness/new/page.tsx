@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { PlayerBasic as Player } from '@/types/player'
+import { API_URL } from '@/lib/api'
 
 export default function NewWellnessPage() {
   const router = useRouter()
@@ -69,7 +70,7 @@ export default function NewWellnessPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch('http://localhost:8000/api/v1/players', {
+      const response = await fetch(`${API_URL}/players`, {
         headers,
       })
 
@@ -129,7 +130,7 @@ export default function NewWellnessPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch('http://localhost:8000/api/v1/wellness', {
+      const response = await fetch(`${API_URL}/wellness`, {
         method: 'POST',
         headers,
         body: JSON.stringify(apiData),
@@ -149,28 +150,29 @@ export default function NewWellnessPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
+    <div className="min-h-screen bg-[#F8F7F4] px-8 py-8">
+      <div className="mx-auto max-w-4xl">
       <div className="mb-6">
-        <Link href="/wellness" className="text-blue-600 hover:text-blue-800">
+        <Link href="/wellness" className="text-sm font-medium text-[#27500A] hover:text-[#3B6D11]">
           ← Torna alla lista
         </Link>
       </div>
 
-      <h1 className="text-3xl font-bold text-gray-800 mb-6">Nuovo Monitoraggio Wellness</h1>
+      <h1 className="mb-6 text-3xl font-semibold text-[#1A1917]">Nuovo Monitoraggio Wellness</h1>
 
       {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+        <div className="mb-6 rounded-xl border border-[#F7C1C1] bg-[#FCEBEB] px-4 py-3 text-[#791F1F]">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow-lg p-6 space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-6 rounded-2xl border border-[#D3D1C7] bg-white p-6 shadow-sm">
         {/* Informazioni Base */}
         <div>
-          <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Informazioni Base</h2>
+          <h2 className="mb-4 border-b border-[#D3D1C7] pb-2 text-xl font-semibold text-[#1A1917]">Informazioni Base</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 Data *
               </label>
               <input
@@ -179,11 +181,11 @@ export default function NewWellnessPage() {
                 value={formData.date}
                 onChange={handleChange}
                 required
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 Giocatore *
               </label>
               <select
@@ -191,7 +193,7 @@ export default function NewWellnessPage() {
                 value={formData.player_id}
                 onChange={handleChange}
                 required
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               >
                 <option value="">Seleziona un giocatore</option>
                 {players.map((player) => (
@@ -206,10 +208,10 @@ export default function NewWellnessPage() {
 
         {/* Sonno */}
         <div>
-          <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Sonno</h2>
+          <h2 className="mb-4 border-b border-[#D3D1C7] pb-2 text-xl font-semibold text-[#1A1917]">Sonno</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 Ore di sonno
               </label>
               <input
@@ -220,18 +222,18 @@ export default function NewWellnessPage() {
                 min="0"
                 max="24"
                 step="0.5"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 Qualità del sonno (1-5)
               </label>
               <select
                 name="sleep_quality"
                 value={formData.sleep_quality}
                 onChange={handleChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               >
                 <option value="1">1 - Pessimo</option>
                 <option value="2">2 - Scarso</option>
@@ -245,10 +247,10 @@ export default function NewWellnessPage() {
 
         {/* Recupero */}
         <div>
-          <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Recupero</h2>
+          <h2 className="mb-4 border-b border-[#D3D1C7] pb-2 text-xl font-semibold text-[#1A1917]">Recupero</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 HRV (ms)
               </label>
               <input
@@ -258,11 +260,11 @@ export default function NewWellnessPage() {
                 onChange={handleChange}
                 min="0"
                 step="0.1"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 FC a riposo (bpm)
               </label>
               <input
@@ -272,18 +274,18 @@ export default function NewWellnessPage() {
                 onChange={handleChange}
                 min="30"
                 max="220"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 DOMS (1-5)
               </label>
               <select
                 name="doms_rating"
                 value={formData.doms_rating}
                 onChange={handleChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               >
                 <option value="1">1 - Nessuno</option>
                 <option value="2">2 - Leggero</option>
@@ -297,17 +299,17 @@ export default function NewWellnessPage() {
 
         {/* Stato Percepito */}
         <div>
-          <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Stato Percepito</h2>
+          <h2 className="mb-4 border-b border-[#D3D1C7] pb-2 text-xl font-semibold text-[#1A1917]">Stato Percepito</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 Fatica (1-5)
               </label>
               <select
                 name="fatigue_rating"
                 value={formData.fatigue_rating}
                 onChange={handleChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               >
                 <option value="1">1 - Molto bassa</option>
                 <option value="2">2 - Bassa</option>
@@ -317,14 +319,14 @@ export default function NewWellnessPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 Stress (1-5)
               </label>
               <select
                 name="stress_rating"
                 value={formData.stress_rating}
                 onChange={handleChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               >
                 <option value="1">1 - Molto basso</option>
                 <option value="2">2 - Basso</option>
@@ -334,14 +336,14 @@ export default function NewWellnessPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 Umore (1-5)
               </label>
               <select
                 name="mood_rating"
                 value={formData.mood_rating}
                 onChange={handleChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               >
                 <option value="1">1 - Pessimo</option>
                 <option value="2">2 - Scarso</option>
@@ -351,14 +353,14 @@ export default function NewWellnessPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 Motivazione (1-5)
               </label>
               <select
                 name="motivation_rating"
                 value={formData.motivation_rating}
                 onChange={handleChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               >
                 <option value="1">1 - Molto bassa</option>
                 <option value="2">2 - Bassa</option>
@@ -368,14 +370,14 @@ export default function NewWellnessPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 Idratazione (1-5)
               </label>
               <select
                 name="hydration_rating"
                 value={formData.hydration_rating}
                 onChange={handleChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               >
                 <option value="1">1 - Pessima</option>
                 <option value="2">2 - Scarsa</option>
@@ -389,10 +391,10 @@ export default function NewWellnessPage() {
 
         {/* Session RPE */}
         <div>
-          <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Carico di Allenamento (sRPE)</h2>
+          <h2 className="mb-4 border-b border-[#D3D1C7] pb-2 text-xl font-semibold text-[#1A1917]">Carico di Allenamento (sRPE)</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 RPE (1-10)
               </label>
               <input
@@ -402,11 +404,11 @@ export default function NewWellnessPage() {
                 onChange={handleChange}
                 min="1"
                 max="10"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                 Durata sessione (minuti)
               </label>
               <input
@@ -415,15 +417,15 @@ export default function NewWellnessPage() {
                 value={formData.session_duration_min}
                 onChange={handleChange}
                 min="0"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
               />
             </div>
           </div>
           {formData.srpe && formData.session_duration_min && (
-            <div className="mt-2 p-3 bg-blue-50 rounded-md">
-              <p className="text-sm text-gray-700">
+            <div className="mt-2 rounded-lg border border-[#F0D7A5] bg-[#FAEEDA] p-3">
+              <p className="text-sm text-[#5F5E5A]">
                 Carico di allenamento calcolato:{' '}
-                <span className="font-bold">
+                <span className="font-mono font-bold text-[#854F0B]">
                   {parseInt(formData.srpe) * parseInt(formData.session_duration_min)} AU
                 </span>
               </p>
@@ -433,7 +435,7 @@ export default function NewWellnessPage() {
 
         {/* Note */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
             Note
           </label>
           <textarea
@@ -442,7 +444,7 @@ export default function NewWellnessPage() {
             onChange={handleChange}
             rows={4}
             placeholder="Note aggiuntive, sintomi particolari, ecc..."
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full rounded-lg border border-[#D3D1C7] px-3 py-2 focus:border-[#3B6D11] focus:outline-none focus:ring-2 focus:ring-[#EAF3DE]"
           />
         </div>
 
@@ -450,19 +452,20 @@ export default function NewWellnessPage() {
         <div className="flex justify-end gap-4 pt-4">
           <Link
             href="/wellness"
-            className="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+            className="rounded-lg border border-[#D3D1C7] px-6 py-2 text-[#5F5E5A] transition-colors hover:bg-[#F1EFE8]"
           >
             Annulla
           </Link>
           <button
             type="submit"
             disabled={loading}
-            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+            className="rounded-lg bg-[#3B6D11] px-6 py-2 text-[#EAF3DE] transition-colors hover:bg-[#27500A] disabled:bg-[#A7BF8A] disabled:cursor-not-allowed"
           >
             {loading ? 'Salvataggio...' : 'Salva Dati'}
           </button>
         </div>
       </form>
+      </div>
     </div>
   )
 }

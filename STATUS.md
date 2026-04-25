@@ -843,3 +843,54 @@ _Ultimo aggiornamento: 2026-04-25_
 
 ### Punto ancora aperto
 1. Rendere persistente `tailscaled` dopo reboot/riavvio host, altrimenti accesso remoto e Funnel potrebbero sparire.
+
+## Aggiornamento 2026-04-25 - Filone 1-C detail views wellness/video-analysis
+
+### Fatto
+- Completato il cleanup design system NextGoal delle sotto-pagine `wellness` e dei componenti interni `video-analysis`/`wellness`.
+- Aggiornati i file:
+  - `frontend/app/wellness/[id]/page.tsx`
+  - `frontend/app/wellness/[id]/edit/page.tsx`
+  - `frontend/app/wellness/new/page.tsx`
+  - `frontend/components/wellness/WellnessTable.tsx`
+  - `frontend/components/wellness/WellnessPlayerDrawer.tsx`
+  - `frontend/components/wellness/HeatmapGrid.tsx`
+  - `frontend/components/wellness/WellnessGuideModal.tsx`
+  - `frontend/components/video-analysis/EventsClipsTab.tsx`
+  - `frontend/components/video-analysis/UploadProcessingTab.tsx`
+  - `frontend/components/video-analysis/HeatmapTab.tsx`
+  - `frontend/components/video-analysis/PlayerVideoSections.tsx`
+  - `frontend/components/video-analysis/VideoAnalysisGuideModal.tsx`
+- Rimossi i principali colori legacy `blue-*`/`slate-*` nel perimetro target e sostituiti con token NextGoal:
+  - green primary `#3B6D11`
+  - roster/info blue `#185FA5`
+  - surfaces `#F8F7F4`, `#F1EFE8`, `#E6F1FB`, `#EAF3DE`, `#FAEEDA`, `#FCEBEB`
+  - border `#D3D1C7`
+- `HeatmapGrid` ora linka il dettaglio atleta verso `/players/[id]` invece del vecchio path `/athletes/[id]`.
+- Non esistono route dedicate `video-analysis/[id]` o `alerts/[id]` nel frontend corrente, quindi il round ha coperto solo le sotto-view/componenti realmente presenti.
+
+### Verifiche
+- Grep residui legacy sul perimetro:
+  - nessuna occorrenza per `bg-blue|bg-slate|text-slate|border-slate|#0f172a|#1e293b|#2563eb|#1d4ed8|#22c55e|#16a34a`
+- Build frontend:
+  - `docker exec football_club_platform_frontend npm run build`
+  - esito: `OK`
+
+### Diagnosi errore console chunk mancante
+- Errore osservato:
+  - `Cannot find module './2329.js'`
+  - stack su `.next/server/webpack-runtime.js` e `app/not-found.js`
+- Diagnosi confermata:
+  - non è un errore di codice applicativo nel build production
+  - è un problema di stato incoerente del build dev/HMR in `.next/server`, tipico quando Next prova a richiedere un chunk server già referenziato dal manifest ma non più presente su disco dopo rebuild/parziali invalidazioni
+- Segnale forte:
+  - il build production completo passa senza errori dopo il refactor
+
+### Pendente
+- Fare un round finale sui residui design fuori dal perimetro già coperto se si vuole chiudere tutto il frontend.
+- Se il dev server ripresenta chunk mancanti:
+  1. riavviare il container frontend
+  2. se persiste, pulire `.next` e lasciare ricompilare da zero
+
+### Prossimo passo consigliato
+1. Proseguire con i filoni backend reali (`WhatsApp`, `Zepp`, `SHAP`) oppure chiudere il frontend con un audit completo round finale.

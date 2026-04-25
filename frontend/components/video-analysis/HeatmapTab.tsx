@@ -10,7 +10,7 @@ export default function HeatmapTab() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-semibold text-gray-800">Heatmap Analisi</h2>
+        <h2 className="text-xl font-semibold text-[#1A1917]">Heatmap Analisi</h2>
 
         <div className="flex gap-2">
           <button
@@ -18,8 +18,8 @@ export default function HeatmapTab() {
             onClick={() => setViewType('player')}
             className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
               viewType === 'player'
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                ? 'bg-[#185FA5] text-white'
+                : 'bg-[#F1EFE8] text-[#5F5E5A] hover:bg-[#E6F1FB]'
             }`}
           >
             👤 Giocatore
@@ -29,8 +29,8 @@ export default function HeatmapTab() {
             onClick={() => setViewType('team')}
             className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
               viewType === 'team'
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                ? 'bg-[#185FA5] text-white'
+                : 'bg-[#F1EFE8] text-[#5F5E5A] hover:bg-[#E6F1FB]'
             }`}
           >
             🏆 Squadra
@@ -41,17 +41,17 @@ export default function HeatmapTab() {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Filters */}
         <div className="lg:col-span-1">
-          <div className="bg-white rounded-lg shadow p-6">
-            <h3 className="text-sm font-semibold text-gray-700 mb-4">Filtri</h3>
+          <div className="rounded-xl border border-[#D3D1C7] bg-white p-6 shadow-sm">
+            <h3 className="mb-4 text-sm font-semibold text-[#5F5E5A]">Filtri</h3>
 
             <div className="space-y-4">
               {viewType === 'player' ? (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">
                     Giocatore
                   </label>
                   <select
-                    className="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                    className="w-full rounded-lg border border-[#D3D1C7] shadow-sm focus:border-[#185FA5] focus:ring-[#C8DDF4]"
                     value={selectedPlayer}
                     onChange={(e) => setSelectedPlayer(e.target.value)}
                   >
@@ -62,9 +62,9 @@ export default function HeatmapTab() {
                 </div>
               ) : (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Squadra</label>
+                  <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">Squadra</label>
                   <select
-                    className="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                    className="w-full rounded-lg border border-[#D3D1C7] shadow-sm focus:border-[#185FA5] focus:ring-[#C8DDF4]"
                     value={selectedTeam}
                     onChange={(e) => setSelectedTeam(e.target.value)}
                   >
@@ -76,8 +76,8 @@ export default function HeatmapTab() {
               )}
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Sessione</label>
-                <select className="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">Sessione</label>
+                <select className="w-full rounded-lg border border-[#D3D1C7] shadow-sm focus:border-[#185FA5] focus:ring-[#C8DDF4]">
                   <option value="">Seleziona...</option>
                   <option value="session1">Partita vs Juventus - 2024-11-10</option>
                   <option value="session2">Allenamento - 2024-11-12</option>
@@ -85,8 +85,8 @@ export default function HeatmapTab() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Periodo</label>
-                <select className="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                <label className="mb-1 block text-sm font-medium text-[#5F5E5A]">Periodo</label>
+                <select className="w-full rounded-lg border border-[#D3D1C7] shadow-sm focus:border-[#185FA5] focus:ring-[#C8DDF4]">
                   <option value="">Intero match</option>
                   <option value="1">Primo Tempo</option>
                   <option value="2">Secondo Tempo</option>
@@ -96,20 +96,20 @@ export default function HeatmapTab() {
           </div>
 
           {/* Heatmap Stats */}
-          <div className="bg-white rounded-lg shadow p-6 mt-6">
-            <h3 className="text-sm font-semibold text-gray-700 mb-4">Metriche</h3>
+          <div className="mt-6 rounded-xl border border-[#D3D1C7] bg-white p-6 shadow-sm">
+            <h3 className="mb-4 text-sm font-semibold text-[#5F5E5A]">Metriche</h3>
             <div className="space-y-3">
               <div className="flex justify-between">
-                <span className="text-sm text-gray-600">Zona prevalente:</span>
-                <span className="text-sm font-semibold text-gray-900">Centro campo</span>
+                <span className="text-sm text-[#5F5E5A]">Zona prevalente:</span>
+                <span className="text-sm font-semibold text-[#1A1917]">Centro campo</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-sm text-gray-600">Copertura campo:</span>
-                <span className="text-sm font-semibold text-gray-900">68%</span>
+                <span className="text-sm text-[#5F5E5A]">Copertura campo:</span>
+                <span className="font-mono text-sm font-semibold text-[#1A1917]">68%</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-sm text-gray-600">Pressing alto:</span>
-                <span className="text-sm font-semibold text-gray-900">32%</span>
+                <span className="text-sm text-[#5F5E5A]">Pressing alto:</span>
+                <span className="font-mono text-sm font-semibold text-[#1A1917]">32%</span>
               </div>
             </div>
           </div>
@@ -117,8 +117,8 @@ export default function HeatmapTab() {
 
         {/* Heatmap Visualization */}
         <div className="lg:col-span-3">
-          <div className="bg-white rounded-lg shadow p-6">
-            <h3 className="text-sm font-semibold text-gray-700 mb-4">
+          <div className="rounded-xl border border-[#D3D1C7] bg-white p-6 shadow-sm">
+            <h3 className="mb-4 text-sm font-semibold text-[#5F5E5A]">
               Heatmap {viewType === 'player' ? 'Giocatore' : 'Squadra'}
             </h3>
 
@@ -145,41 +145,41 @@ export default function HeatmapTab() {
               {/* Legend */}
               <div className="mt-4 flex items-center justify-center gap-6">
                 <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 bg-blue-400 rounded"></div>
-                  <span className="text-xs text-gray-600">Bassa intensità</span>
+                  <div className="h-4 w-4 rounded bg-[#378ADD]"></div>
+                  <span className="text-xs text-[#5F5E5A]">Bassa intensità</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-4 h-4 bg-yellow-400 rounded"></div>
-                  <span className="text-xs text-gray-600">Media intensità</span>
+                  <span className="text-xs text-[#5F5E5A]">Media intensità</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-4 h-4 bg-red-400 rounded"></div>
-                  <span className="text-xs text-gray-600">Alta intensità</span>
+                  <span className="text-xs text-[#5F5E5A]">Alta intensità</span>
                 </div>
               </div>
             </div>
 
             {/* Zone Analysis */}
             <div className="mt-6 grid grid-cols-3 gap-4">
-              <div className="bg-gray-50 rounded p-3">
-                <p className="text-xs text-gray-500 mb-1">Zona Difensiva</p>
-                <p className="text-lg font-semibold text-gray-900">28%</p>
+              <div className="rounded-lg bg-[#F8F7F4] p-3">
+                <p className="mb-1 text-xs text-[#888780]">Zona Difensiva</p>
+                <p className="font-mono text-lg font-semibold text-[#1A1917]">28%</p>
               </div>
-              <div className="bg-gray-50 rounded p-3">
-                <p className="text-xs text-gray-500 mb-1">Zona Centrocampo</p>
-                <p className="text-lg font-semibold text-gray-900">45%</p>
+              <div className="rounded-lg bg-[#F8F7F4] p-3">
+                <p className="mb-1 text-xs text-[#888780]">Zona Centrocampo</p>
+                <p className="font-mono text-lg font-semibold text-[#1A1917]">45%</p>
               </div>
-              <div className="bg-gray-50 rounded p-3">
-                <p className="text-xs text-gray-500 mb-1">Zona Offensiva</p>
-                <p className="text-lg font-semibold text-gray-900">27%</p>
+              <div className="rounded-lg bg-[#F8F7F4] p-3">
+                <p className="mb-1 text-xs text-[#888780]">Zona Offensiva</p>
+                <p className="font-mono text-lg font-semibold text-[#1A1917]">27%</p>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="mt-6 bg-yellow-50 border border-yellow-200 rounded-md p-4">
-        <p className="text-sm text-yellow-800">
+      <div className="mt-6 rounded-xl border border-[#F0D7A5] bg-[#FAEEDA] p-4">
+        <p className="text-sm text-[#633806]">
           💡 <strong>Prossimi sviluppi:</strong> Rendering heatmap reale con Canvas/D3.js, export PNG, confronto multi-sessione, zone personalizzate.
         </p>
       </div>

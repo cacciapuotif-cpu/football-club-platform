@@ -11,10 +11,10 @@ type Props = {
 }
 
 const severityColor: Record<string, string> = {
-  low: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  medium: 'bg-amber-100 text-amber-700 border-amber-200',
-  high: 'bg-orange-100 text-orange-700 border-orange-200',
-  critical: 'bg-red-100 text-red-700 border-red-200',
+  low: 'bg-[#EAF3DE] text-[#27500A] border-[#CFE1BA]',
+  medium: 'bg-[#FAEEDA] text-[#633806] border-[#F0D7A5]',
+  high: 'bg-[#FAEEDA] text-[#854F0B] border-[#EF9F27]',
+  critical: 'bg-[#FCEBEB] text-[#791F1F] border-[#F7C1C1]',
 }
 
 export function HeatmapGrid({ cells, loading = false, emptyMessage = 'Nessun atleta disponibile.' }: Props) {
@@ -22,12 +22,12 @@ export function HeatmapGrid({ cells, loading = false, emptyMessage = 'Nessun atl
     return (
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="animate-pulse rounded-lg border border-gray-200 bg-white p-4">
-            <div className="h-4 w-1/2 rounded bg-gray-200" />
-            <div className="mt-3 h-8 rounded bg-gray-100" />
+          <div key={index} className="animate-pulse rounded-xl border border-[#D3D1C7] bg-white p-4">
+            <div className="h-4 w-1/2 rounded bg-[#D3D1C7]" />
+            <div className="mt-3 h-8 rounded bg-[#F1EFE8]" />
             <div className="mt-4 flex gap-2">
-              <div className="h-6 w-16 rounded bg-gray-100" />
-              <div className="h-6 w-12 rounded bg-gray-100" />
+              <div className="h-6 w-16 rounded bg-[#F1EFE8]" />
+              <div className="h-6 w-12 rounded bg-[#F1EFE8]" />
             </div>
           </div>
         ))}
@@ -37,7 +37,7 @@ export function HeatmapGrid({ cells, loading = false, emptyMessage = 'Nessun atl
 
   if (!cells.length) {
     return (
-      <div className="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-gray-500">
+      <div className="rounded-xl border border-dashed border-[#D3D1C7] bg-white p-8 text-center text-[#888780]">
         {emptyMessage}
       </div>
     )
@@ -47,18 +47,18 @@ export function HeatmapGrid({ cells, loading = false, emptyMessage = 'Nessun atl
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {cells.map((cell) => {
         const severityClass =
-          (cell.risk_severity && severityColor[cell.risk_severity]) || 'bg-blue-50 text-blue-800 border-blue-100'
+          (cell.risk_severity && severityColor[cell.risk_severity]) || 'border-[#C8DDF4] bg-[#E6F1FB] text-[#0C447C]'
         return (
           <div
             key={cell.athlete_id}
-            className={`flex flex-col rounded-lg border ${severityClass} p-4 shadow-sm transition hover:-translate-y-1`}
+            className={`flex flex-col rounded-xl border ${severityClass} p-4 shadow-sm transition hover:-translate-y-1`}
           >
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm font-semibold">
                   {cell.full_name ?? `Athlete ${cell.athlete_id.slice(0, 6)}`}
                 </p>
-                {cell.role && <p className="text-xs uppercase text-gray-500">{cell.role}</p>}
+                {cell.role && <p className="text-xs uppercase text-[#888780]">{cell.role}</p>}
               </div>
               <div className="flex items-center gap-1">
                 <span className="text-xs font-semibold uppercase">{cell.risk_severity ?? 'n/a'}</span>
@@ -68,10 +68,10 @@ export function HeatmapGrid({ cells, loading = false, emptyMessage = 'Nessun atl
                       <div>
                         <p className="mb-2 font-semibold">Livello di Rischio</p>
                         <ul className="space-y-1 text-xs">
-                          <li><strong className="text-emerald-700">LOW:</strong> Rischio basso, atleta in buone condizioni</li>
-                          <li><strong className="text-amber-700">MEDIUM:</strong> Rischio medio, monitorare attentamente</li>
-                          <li><strong className="text-orange-700">HIGH:</strong> Rischio alto, considerare riduzione del carico</li>
-                          <li><strong className="text-red-700">CRITICAL:</strong> Rischio critico, richiede intervento immediato</li>
+                          <li><strong className="text-[#27500A]">LOW:</strong> Rischio basso, atleta in buone condizioni</li>
+                          <li><strong className="text-[#633806]">MEDIUM:</strong> Rischio medio, monitorare attentamente</li>
+                          <li><strong className="text-[#854F0B]">HIGH:</strong> Rischio alto, considerare riduzione del carico</li>
+                          <li><strong className="text-[#791F1F]">CRITICAL:</strong> Rischio critico, richiede intervento immediato</li>
                         </ul>
                       </div>
                     }
@@ -85,20 +85,20 @@ export function HeatmapGrid({ cells, loading = false, emptyMessage = 'Nessun atl
             <div className="mt-4 flex items-center justify-between">
               <div>
                 <div className="flex items-center gap-1">
-                  <p className="text-xs text-gray-600">Readiness</p>
+                  <p className="text-xs text-[#5F5E5A]">Readiness</p>
                   <InfoTooltip
                     content="Il punteggio di Readiness indica quanto è pronto l&apos;atleta (0-100). È calcolato combinando sonno, fatica, stress, umore e recupero muscolare. Più alto è il punteggio, più l&apos;atleta è pronto per l&apos;allenamento o la partita."
                     position="top"
                     size="sm"
                   />
                 </div>
-                <p className="text-xl font-bold text-gray-900">
+                <p className="font-mono text-xl font-bold text-[#1A1917]">
                   {cell.readiness_score !== undefined && cell.readiness_score !== null
                     ? Math.round(cell.readiness_score)
                     : '—'}
                 </p>
               </div>
-              <div className="text-right text-xs text-gray-600">
+              <div className="text-right text-xs text-[#5F5E5A]">
                 <div className="flex items-center justify-end gap-1">
                   <p>
                     Δ{' '}
@@ -127,8 +127,8 @@ export function HeatmapGrid({ cells, loading = false, emptyMessage = 'Nessun atl
 
             <div className="mt-4 border-t border-white/40 pt-3">
               <Link
-                href={`/athletes/${cell.athlete_id}`}
-                className="text-xs font-semibold text-blue-700 hover:text-blue-900"
+                href={`/players/${cell.athlete_id}`}
+                className="text-xs font-semibold text-[#27500A] hover:text-[#3B6D11]"
               >
                 Apri Athlete 360 →
               </Link>
@@ -139,4 +139,3 @@ export function HeatmapGrid({ cells, loading = false, emptyMessage = 'Nessun atl
     </div>
   )
 }
-

@@ -37,7 +37,7 @@ export default function WellnessTable({
 
   if (loading) {
     return (
-      <div className="bg-white rounded-lg shadow overflow-hidden">
+      <div className="overflow-hidden rounded-xl border border-[#D3D1C7] bg-white shadow-sm">
         <div className="animate-pulse">
           <div className="h-12 bg-gray-200"></div>
           {[...Array(5)].map((_, i) => (
@@ -50,8 +50,8 @@ export default function WellnessTable({
 
   if (data.length === 0) {
     return (
-      <div className="bg-white rounded-lg shadow p-8 text-center">
-        <div className="text-gray-400 text-lg">
+      <div className="rounded-xl border border-[#D3D1C7] bg-white p-8 text-center shadow-sm">
+        <div className="text-lg text-[#888780]">
           <svg
             className="mx-auto h-12 w-12 mb-4"
             fill="none"
@@ -72,60 +72,60 @@ export default function WellnessTable({
   }
 
   return (
-    <div className="bg-white rounded-lg shadow overflow-hidden">
-      <table className="min-w-full divide-y divide-gray-200">
-        <thead className="bg-gray-50">
+    <div className="overflow-hidden rounded-xl border border-[#D3D1C7] bg-white shadow-sm">
+      <table className="min-w-full divide-y divide-[#D3D1C7]">
+        <thead className="bg-[#F8F7F4]">
           <tr>
             <th
               scope="col"
-              className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
+              className="cursor-pointer px-6 py-3 text-left text-xs font-semibold uppercase tracking-[0.07em] text-[#888780] hover:bg-[#F1EFE8]"
               onClick={() => toggleSort('last_name')}
             >
               <div className="flex items-center space-x-1">
                 <span>Last Name</span>
-                <span className="text-gray-400">{getSortIcon('last_name')}</span>
+                <span className="text-[#888780]">{getSortIcon('last_name')}</span>
               </div>
             </th>
             <th
               scope="col"
-              className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+              className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-[0.07em] text-[#888780]"
             >
               First Name
             </th>
             <th
               scope="col"
-              className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+              className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-[0.07em] text-[#888780]"
             >
               Role
             </th>
             <th
               scope="col"
-              className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
+              className="cursor-pointer px-6 py-3 text-left text-xs font-semibold uppercase tracking-[0.07em] text-[#888780] hover:bg-[#F1EFE8]"
               onClick={() => toggleSort('sessions')}
             >
               <div className="flex items-center space-x-1">
                 <span># Sessioni</span>
-                <span className="text-gray-400">{getSortIcon('sessions')}</span>
+                <span className="text-[#888780]">{getSortIcon('sessions')}</span>
               </div>
             </th>
             <th
               scope="col"
-              className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
+              className="cursor-pointer px-6 py-3 text-left text-xs font-semibold uppercase tracking-[0.07em] text-[#888780] hover:bg-[#F1EFE8]"
               onClick={() => toggleSort('last_entry')}
             >
               <div className="flex items-center space-x-1">
                 <span>Ultima Entry</span>
-                <span className="text-gray-400">{getSortIcon('last_entry')}</span>
+                <span className="text-[#888780]">{getSortIcon('last_entry')}</span>
               </div>
             </th>
           </tr>
         </thead>
-        <tbody className="bg-white divide-y divide-gray-200">
+        <tbody className="divide-y divide-[#F1EFE8] bg-white">
           {data.map((player) => (
             <tr
               key={player.player_id}
               onClick={() => onRowClick(player.player_id)}
-              className="hover:bg-blue-50 cursor-pointer transition-colors"
+              className="cursor-pointer transition-colors hover:bg-[#F8F7F4]"
               tabIndex={0}
               role="button"
               onKeyDown={(e) => {
@@ -135,28 +135,28 @@ export default function WellnessTable({
                 }
               }}
             >
-              <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+              <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-[#1A1917]">
                 {player.last_name}
               </td>
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+              <td className="px-6 py-4 whitespace-nowrap text-sm text-[#5F5E5A]">
                 {player.first_name}
               </td>
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+              <td className="px-6 py-4 whitespace-nowrap text-sm text-[#5F5E5A]">
                 <span
-                  className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getRoleBadgeColor(
+                  className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${getRoleBadgeColor(
                     player.role
                   )}`}
                 >
                   {player.role}
                 </span>
               </td>
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                <span className="font-semibold">{player.wellness_sessions_count}</span>
+              <td className="px-6 py-4 whitespace-nowrap text-sm text-[#1A1917]">
+                <span className="font-mono font-semibold">{player.wellness_sessions_count}</span>
               </td>
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+              <td className="px-6 py-4 whitespace-nowrap text-sm text-[#5F5E5A]">
                 {player.last_entry_date
                   ? formatDate(player.last_entry_date)
-                  : <span className="text-gray-400 italic">Mai</span>}
+                  : <span className="italic text-[#888780]">Mai</span>}
               </td>
             </tr>
           ))}
@@ -169,15 +169,15 @@ export default function WellnessTable({
 function getRoleBadgeColor(role: string): string {
   switch (role) {
     case 'GK':
-      return 'bg-yellow-100 text-yellow-800'
+      return 'bg-[#FAEEDA] text-[#633806]'
     case 'DF':
-      return 'bg-blue-100 text-blue-800'
+      return 'bg-[#E6F1FB] text-[#0C447C]'
     case 'MF':
-      return 'bg-green-100 text-green-800'
+      return 'bg-[#EAF3DE] text-[#27500A]'
     case 'FW':
-      return 'bg-red-100 text-red-800'
+      return 'bg-[#FCEBEB] text-[#791F1F]'
     default:
-      return 'bg-gray-100 text-gray-800'
+      return 'bg-[#F1EFE8] text-[#5F5E5A]'
   }
 }
 

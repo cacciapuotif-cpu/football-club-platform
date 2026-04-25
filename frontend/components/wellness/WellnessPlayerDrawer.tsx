@@ -110,7 +110,7 @@ export default function WellnessPlayerDrawer({
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black bg-opacity-50 z-40 transition-opacity"
+        className="fixed inset-0 z-40 bg-black/45 transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       ></div>
@@ -118,21 +118,21 @@ export default function WellnessPlayerDrawer({
       {/* Drawer */}
       <div
         ref={drawerRef}
-        className="fixed inset-y-0 right-0 max-w-2xl w-full bg-white shadow-xl z-50 transform transition-transform"
+        className="fixed inset-y-0 right-0 z-50 w-full max-w-2xl transform bg-white shadow-xl transition-transform"
         role="dialog"
         aria-modal="true"
         aria-labelledby="drawer-title"
       >
         {/* Header */}
-        <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 z-10">
+        <div className="sticky top-0 z-10 border-b border-[#D3D1C7] bg-white px-6 py-4">
           <div className="flex items-center justify-between">
-            <h2 id="drawer-title" className="text-xl font-bold text-gray-900">
+            <h2 id="drawer-title" className="text-xl font-semibold text-[#1A1917]">
               Sessioni Wellness — {playerSurname} {playerName}
             </h2>
             <button
               ref={closeButtonRef}
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
+              className="text-[#888780] transition-colors hover:text-[#1A1917]"
               aria-label="Chiudi drawer"
             >
               <svg
@@ -156,7 +156,7 @@ export default function WellnessPlayerDrawer({
             <button
               onClick={exportToCSV}
               disabled={entries.length === 0}
-              className="flex-1 bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+              className="flex-1 rounded-lg bg-[#3B6D11] px-4 py-2 text-sm font-medium text-[#EAF3DE] transition-colors hover:bg-[#27500A] disabled:bg-[#D3D1C7] disabled:text-[#888780] disabled:cursor-not-allowed"
             >
               <span className="flex items-center justify-center space-x-2">
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -172,7 +172,7 @@ export default function WellnessPlayerDrawer({
             </button>
             <button
               onClick={openPlayerProfile}
-              className="flex-1 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors text-sm font-medium"
+              className="flex-1 rounded-lg bg-[#185FA5] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#0C447C]"
             >
               <span className="flex items-center justify-center space-x-2">
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -194,7 +194,7 @@ export default function WellnessPlayerDrawer({
           {loading ? (
             <div className="space-y-4">
               {[...Array(3)].map((_, i) => (
-                <div key={i} className="animate-pulse bg-gray-100 h-40 rounded-lg"></div>
+                <div key={i} className="h-40 animate-pulse rounded-xl bg-[#F1EFE8]"></div>
               ))}
             </div>
           ) : entries.length === 0 ? (
@@ -219,14 +219,14 @@ export default function WellnessPlayerDrawer({
               {entries.map((entry, index) => (
                 <div
                   key={index}
-                  className="bg-gray-50 rounded-lg p-4 border border-gray-200 hover:border-blue-300 transition-colors"
+                  className="rounded-xl border border-[#D3D1C7] bg-[#F8F7F4] p-4 transition-colors hover:border-[#C8DDF4]"
                 >
                   <div className="flex justify-between items-start mb-3">
-                    <h3 className="text-lg font-semibold text-gray-900">
+                    <h3 className="text-lg font-semibold text-[#1A1917]">
                       {formatDate(entry.date)}
                     </h3>
                     {entry.weight_kg && (
-                      <span className="text-sm text-gray-600 bg-white px-2 py-1 rounded">
+                      <span className="rounded bg-white px-2 py-1 text-sm text-[#5F5E5A]">
                         {entry.weight_kg} kg
                       </span>
                     )}
@@ -235,7 +235,7 @@ export default function WellnessPlayerDrawer({
                   {/* Sleep */}
                   <div className="grid grid-cols-2 gap-4 mb-3">
                     <div>
-                      <p className="text-xs text-gray-500 mb-1">Sonno</p>
+                      <p className="mb-1 text-xs text-[#888780]">Sonno</p>
                       <div className="flex items-center space-x-2">
                         <span className="text-2xl">😴</span>
                         <span className="text-sm font-medium">
@@ -281,8 +281,8 @@ export default function WellnessPlayerDrawer({
                   {/* Notes */}
                   {entry.notes && (
                     <div className="mt-3 pt-3 border-t border-gray-200">
-                      <p className="text-xs text-gray-500 mb-1">Note</p>
-                      <p className="text-sm text-gray-700 italic">"{entry.notes}"</p>
+                      <p className="mb-1 text-xs text-[#888780]">Note</p>
+                      <p className="text-sm italic text-[#5F5E5A]">"{entry.notes}"</p>
                     </div>
                   )}
                 </div>
@@ -309,15 +309,15 @@ function RatingItem({
   color: 'blue' | 'yellow' | 'green' | 'red'
 }) {
   const colorClasses = {
-    blue: 'bg-blue-100 text-blue-800',
-    yellow: 'bg-yellow-100 text-yellow-800',
-    green: 'bg-green-100 text-green-800',
-    red: 'bg-red-100 text-red-800',
+    blue: 'bg-[#E6F1FB] text-[#0C447C]',
+    yellow: 'bg-[#FAEEDA] text-[#633806]',
+    green: 'bg-[#EAF3DE] text-[#27500A]',
+    red: 'bg-[#FCEBEB] text-[#791F1F]',
   }
 
   return (
-    <div className="bg-white rounded p-2">
-      <p className="text-xs text-gray-500 mb-1">{label}</p>
+    <div className="rounded-lg bg-white p-2">
+      <p className="mb-1 text-xs text-[#888780]">{label}</p>
       <div className="flex items-center justify-between">
         <span className="text-xl">{icon}</span>
         {value !== null ? (

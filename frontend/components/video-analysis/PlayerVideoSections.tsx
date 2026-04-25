@@ -13,12 +13,12 @@ export default function PlayerVideoSections({ playerId }: PlayerVideoSectionsPro
   return (
     <div className="space-y-6">
       {/* Movement & Heatmap Section */}
-      <section className="bg-white rounded-lg shadow p-6">
+      <section className="rounded-xl border border-[#D3D1C7] bg-white p-6 shadow-sm">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-gray-800">🔥 Movement & Heatmap</h3>
+          <h3 className="text-lg font-semibold text-[#1A1917]">🔥 Movement & Heatmap</h3>
           <Link
             href={`/video-analysis?playerId=${playerId}`}
-            className="text-sm text-blue-600 hover:text-blue-800"
+            className="text-sm text-[#185FA5] hover:text-[#0C447C]"
           >
             Visualizza dettaglio →
           </Link>
@@ -45,16 +45,16 @@ export default function PlayerVideoSections({ playerId }: PlayerVideoSectionsPro
 
             <div className="mt-3 flex items-center justify-center gap-4 text-xs">
               <div className="flex items-center gap-1">
-                <div className="w-3 h-3 bg-blue-400 rounded"></div>
-                <span className="text-gray-600">Bassa</span>
+                <div className="h-3 w-3 rounded bg-[#378ADD]"></div>
+                <span className="text-[#5F5E5A]">Bassa</span>
               </div>
               <div className="flex items-center gap-1">
                 <div className="w-3 h-3 bg-yellow-400 rounded"></div>
-                <span className="text-gray-600">Media</span>
+                <span className="text-[#5F5E5A]">Media</span>
               </div>
               <div className="flex items-center gap-1">
                 <div className="w-3 h-3 bg-red-400 rounded"></div>
-                <span className="text-gray-600">Alta</span>
+                <span className="text-[#5F5E5A]">Alta</span>
               </div>
             </div>
           </div>
@@ -62,41 +62,41 @@ export default function PlayerVideoSections({ playerId }: PlayerVideoSectionsPro
           {/* Movement Stats */}
           <div className="space-y-4">
             <div>
-              <h4 className="text-sm font-semibold text-gray-700 mb-3">Metriche Movimento</h4>
+              <h4 className="mb-3 text-sm font-semibold text-[#5F5E5A]">Metriche Movimento</h4>
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-gray-600">Km medi per partita:</span>
-                  <span className="text-sm font-bold text-gray-900">9.8 km</span>
+                  <span className="text-sm text-[#5F5E5A]">Km medi per partita:</span>
+                  <span className="font-mono text-sm font-bold text-[#1A1917]">9.8 km</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-gray-600">Velocità media:</span>
-                  <span className="text-sm font-bold text-gray-900">4.2 m/s</span>
+                  <span className="text-sm text-[#5F5E5A]">Velocità media:</span>
+                  <span className="font-mono text-sm font-bold text-[#1A1917]">4.2 m/s</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-gray-600">Sprint totali:</span>
-                  <span className="text-sm font-bold text-gray-900">38</span>
+                  <span className="text-sm text-[#5F5E5A]">Sprint totali:</span>
+                  <span className="font-mono text-sm font-bold text-[#1A1917]">38</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-gray-600">Zona prevalente:</span>
-                  <span className="text-sm font-bold text-gray-900">Centrocampo</span>
+                  <span className="text-sm text-[#5F5E5A]">Zona prevalente:</span>
+                  <span className="text-sm font-bold text-[#1A1917]">Centrocampo</span>
                 </div>
               </div>
             </div>
 
-            <div className="pt-4 border-t border-gray-200">
-              <h4 className="text-sm font-semibold text-gray-700 mb-2">Zone Campo</h4>
+            <div className="border-t border-[#D3D1C7] pt-4">
+              <h4 className="mb-2 text-sm font-semibold text-[#5F5E5A]">Zone Campo</h4>
               <div className="grid grid-cols-3 gap-2">
-                <div className="bg-gray-50 rounded p-2 text-center">
-                  <p className="text-xs text-gray-500">Difensiva</p>
-                  <p className="text-sm font-bold text-gray-900">25%</p>
+                <div className="rounded-lg bg-[#F8F7F4] p-2 text-center">
+                  <p className="text-xs text-[#888780]">Difensiva</p>
+                  <p className="font-mono text-sm font-bold text-[#1A1917]">25%</p>
                 </div>
-                <div className="bg-gray-50 rounded p-2 text-center">
-                  <p className="text-xs text-gray-500">Centro</p>
-                  <p className="text-sm font-bold text-gray-900">48%</p>
+                <div className="rounded-lg bg-[#F8F7F4] p-2 text-center">
+                  <p className="text-xs text-[#888780]">Centro</p>
+                  <p className="font-mono text-sm font-bold text-[#1A1917]">48%</p>
                 </div>
-                <div className="bg-gray-50 rounded p-2 text-center">
-                  <p className="text-xs text-gray-500">Offensiva</p>
-                  <p className="text-sm font-bold text-gray-900">27%</p>
+                <div className="rounded-lg bg-[#F8F7F4] p-2 text-center">
+                  <p className="text-xs text-[#888780]">Offensiva</p>
+                  <p className="font-mono text-sm font-bold text-[#1A1917]">27%</p>
                 </div>
               </div>
             </div>
@@ -105,12 +105,12 @@ export default function PlayerVideoSections({ playerId }: PlayerVideoSectionsPro
       </section>
 
       {/* Video Clips Section */}
-      <section className="bg-white rounded-lg shadow p-6">
+      <section className="rounded-xl border border-[#D3D1C7] bg-white p-6 shadow-sm">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-gray-800">🎬 Video Clips</h3>
+          <h3 className="text-lg font-semibold text-[#1A1917]">🎬 Video Clips</h3>
           <Link
             href={`/video-analysis?playerId=${playerId}`}
-            className="text-sm text-blue-600 hover:text-blue-800"
+            className="text-sm text-[#185FA5] hover:text-[#0C447C]"
           >
             Vedi tutte le clip →
           </Link>
@@ -118,37 +118,37 @@ export default function PlayerVideoSections({ playerId }: PlayerVideoSectionsPro
 
         <div className="space-y-3">
           {/* Sample clips (in real app, fetch from API) */}
-          <div className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer">
+          <div className="flex cursor-pointer items-center gap-4 rounded-lg bg-[#F8F7F4] p-3 transition-colors hover:bg-[#F1EFE8]">
             <div className="w-20 h-20 bg-gray-300 rounded flex items-center justify-center flex-shrink-0">
               <span className="text-2xl">⚽</span>
             </div>
             <div className="flex-1">
-              <p className="text-sm font-semibold text-gray-900">Gol vs Juventus</p>
-              <p className="text-xs text-gray-500">Partita • 2024-11-10 • 10s</p>
+              <p className="text-sm font-semibold text-[#1A1917]">Gol vs Juventus</p>
+              <p className="text-xs text-[#888780]">Partita • 2024-11-10 • 10s</p>
             </div>
-            <button className="text-sm text-blue-600 hover:text-blue-800">▶ Play</button>
+            <button className="text-sm text-[#185FA5] hover:text-[#0C447C]">▶ Play</button>
           </div>
 
-          <div className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer">
+          <div className="flex cursor-pointer items-center gap-4 rounded-lg bg-[#F8F7F4] p-3 transition-colors hover:bg-[#F1EFE8]">
             <div className="w-20 h-20 bg-gray-300 rounded flex items-center justify-center flex-shrink-0">
               <span className="text-2xl">🎯</span>
             </div>
             <div className="flex-1">
-              <p className="text-sm font-semibold text-gray-900">Assist chiave</p>
-              <p className="text-xs text-gray-500">Allenamento • 2024-11-12 • 8s</p>
+              <p className="text-sm font-semibold text-[#1A1917]">Assist chiave</p>
+              <p className="text-xs text-[#888780]">Allenamento • 2024-11-12 • 8s</p>
             </div>
-            <button className="text-sm text-blue-600 hover:text-blue-800">▶ Play</button>
+            <button className="text-sm text-[#185FA5] hover:text-[#0C447C]">▶ Play</button>
           </div>
 
-          <div className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer">
+          <div className="flex cursor-pointer items-center gap-4 rounded-lg bg-[#F8F7F4] p-3 transition-colors hover:bg-[#F1EFE8]">
             <div className="w-20 h-20 bg-gray-300 rounded flex items-center justify-center flex-shrink-0">
               <span className="text-2xl">🏃</span>
             </div>
             <div className="flex-1">
-              <p className="text-sm font-semibold text-gray-900">Sprint vincente</p>
-              <p className="text-xs text-gray-500">Partita • 2024-11-08 • 12s</p>
+              <p className="text-sm font-semibold text-[#1A1917]">Sprint vincente</p>
+              <p className="text-xs text-[#888780]">Partita • 2024-11-08 • 12s</p>
             </div>
-            <button className="text-sm text-blue-600 hover:text-blue-800">▶ Play</button>
+            <button className="text-sm text-[#185FA5] hover:text-[#0C447C]">▶ Play</button>
           </div>
         </div>
 
