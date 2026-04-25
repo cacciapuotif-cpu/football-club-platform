@@ -1,8 +1,21 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { Search } from 'lucide-react'
 import { PlayerSummary as Player } from '@/types/player'
+import { API_URL } from '@/lib/api'
+
+function getRoleName(role: string) {
+  return (
+    {
+      GK: 'Portiere',
+      DF: 'Difensore',
+      MF: 'Centrocampista',
+      FW: 'Attaccante',
+    }[role] || role
+  )
+}
 
 export default function DataPage() {
   const [players, setPlayers] = useState<Player[]>([])
@@ -12,25 +25,20 @@ export default function DataPage() {
   const [roleFilter, setRoleFilter] = useState<string>('')
 
   useEffect(() => {
-    fetchPlayers()
+    void fetchPlayers()
   }, [])
 
   const fetchPlayers = async () => {
     try {
       setLoading(true)
       const token = localStorage.getItem('access_token')
-      const headers: HeadersInit = {
-        'Content-Type': 'application/json',
-      }
+      const headers: HeadersInit = { 'Content-Type': 'application/json' }
 
       if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch('http://localhost:8000/api/v1/players/', {
-        headers,
-      })
-
+      const response = await fetch(`${API_URL}/players/`, { headers })
       if (!response.ok) {
         throw new Error('Errore nel caricamento dei giocatori')
       }
@@ -44,184 +52,126 @@ export default function DataPage() {
     }
   }
 
-  const getRoleName = (role: string) => {
-    const roles: Record<string, string> = {
-      GK: 'Portiere',
-      DF: 'Difensore',
-      MF: 'Centrocampista',
-      FW: 'Attaccante',
-    }
-    return roles[role] || role
-  }
-
-  // Filter players
-  const filteredPlayers = players.filter((player) => {
-    const matchesSearch = searchQuery === '' ||
-      `${player.first_name} ${player.last_name}`.toLowerCase().includes(searchQuery.toLowerCase())
-    const matchesRole = roleFilter === '' || player.role_primary === roleFilter
-    return matchesSearch && matchesRole && player.is_active
-  })
+  const filteredPlayers = useMemo(() => {
+    return players.filter((player) => {
+      const matchesSearch =
+        searchQuery === '' || `${player.first_name} ${player.last_name}`.toLowerCase().includes(searchQuery.toLowerCase())
+      const matchesRole = roleFilter === '' || player.role_primary === roleFilter
+      return matchesSearch && matchesRole && player.is_active
+    })
+  }, [players, roleFilter, searchQuery])
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-center items-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
+        <div className="ng-card" style={{ padding: 28, textAlign: 'center', color: 'var(--ng-gray-400)' }}>
+          Caricamento data views...
         </div>
       </div>
     )
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
-      <div className="mb-8">
-        <h1 className="text-4xl font-bold text-gray-800 mb-2">Dati Giocatori</h1>
-        <p className="text-gray-600">
-          Seleziona un giocatore per visualizzare i suoi dati wellness e performance
+    <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
+      <header style={{ marginBottom: 24 }}>
+        <h1 className="page-title">Data Views</h1>
+        <p style={{ marginTop: 6, fontSize: 13, color: 'var(--ng-gray-400)' }}>
+          Seleziona un atleta per aprire il dataset storico wellness e performance.
         </p>
-      </div>
+      </header>
 
-      {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+      {error ? (
+        <div className="ng-card" style={{ padding: 14, marginBottom: 20, borderColor: '#F7C1C1', background: '#FCEBEB', color: '#791F1F' }}>
           {error}
         </div>
-      )}
+      ) : null}
 
-      {/* Filters */}
-      <div className="bg-white rounded-lg shadow p-6 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Search Player
-            </label>
+      <section className="ng-card" style={{ padding: 16, marginBottom: 18 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 220px', gap: 12 }}>
+          <label style={{ position: 'relative' }}>
+            <Search size={14} style={{ position: 'absolute', left: 12, top: 11, color: 'var(--ng-gray-400)' }} />
             <input
               type="text"
-              placeholder="First or last name..."
+              placeholder="Cerca atleta..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="ng-input"
+              style={{ paddingLeft: 36 }}
             />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Filter by Role
-            </label>
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Tutti i ruoli</option>
-              <option value="GK">Portiere (GK)</option>
-              <option value="DF">Difensore (DF)</option>
-              <option value="MF">Centrocampista (MF)</option>
-              <option value="FW">Attaccante (FW)</option>
-            </select>
-          </div>
+          </label>
+          <select className="ng-select" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+            <option value="">Tutti i ruoli</option>
+            <option value="GK">Portiere</option>
+            <option value="DF">Difensore</option>
+            <option value="MF">Centrocampista</option>
+            <option value="FW">Attaccante</option>
+          </select>
         </div>
+      </section>
 
-        {(searchQuery || roleFilter) && (
-          <div className="mt-4 flex justify-end">
-            <button
-              onClick={() => {
-                setSearchQuery('')
-                setRoleFilter('')
-              }}
-              className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 underline"
-            >
-              Azzera filtri
-            </button>
-          </div>
-        )}
+      <div className="ng-card" style={{ padding: 14, marginBottom: 18, background: '#E6F1FB', borderColor: '#BFD8F3' }}>
+        <span style={{ fontSize: 12, color: '#0C447C' }}>
+          <strong>{filteredPlayers.length}</strong> atleti disponibili nel data layer
+          {(searchQuery || roleFilter) && ' (filtrati)'}
+        </span>
       </div>
 
-      {/* Stats */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-        <div className="flex items-center space-x-2">
-          <svg
-            className="h-5 w-5 text-blue-600"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-          <span className="text-sm text-blue-800">
-            <strong>{filteredPlayers.length}</strong> giocator{filteredPlayers.length === 1 ? 'e' : 'i'}
-            {(searchQuery || roleFilter) && ' (filtrati)'}
-          </span>
-        </div>
-      </div>
-
-      {/* Players Grid */}
       {filteredPlayers.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-12 text-center">
-          <p className="text-gray-600 mb-4">Nessun giocatore trovato</p>
+        <div className="ng-card" style={{ padding: 28, textAlign: 'center' }}>
+          <div style={{ fontSize: 13, color: 'var(--ng-gray-900)', fontWeight: 600 }}>Nessun giocatore trovato</div>
           <button
+            type="button"
             onClick={() => {
               setSearchQuery('')
               setRoleFilter('')
             }}
-            className="text-blue-600 hover:text-blue-800"
+            style={{ marginTop: 10, border: 0, background: 'transparent', color: '#185FA5', fontSize: 12, cursor: 'pointer' }}
           >
             Rimuovi filtri
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16 }}>
           {filteredPlayers.map((player) => (
-            <div
-              key={player.id}
-              className="bg-white rounded-lg shadow hover:shadow-lg transition-shadow p-6"
-            >
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold text-gray-800 mb-1">
+            <article key={player.id} className="ng-card" style={{ padding: 18 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: '#1A1917' }}>
                     {player.first_name} {player.last_name}
-                  </h3>
-                  <p className="text-sm text-gray-600">
-                    {getRoleName(player.role_primary)}
-                  </p>
-                </div>
-                {player.jersey_number && (
-                  <div className="bg-blue-100 text-blue-800 font-bold text-2xl w-12 h-12 rounded-full flex items-center justify-center">
-                    {player.jersey_number}
                   </div>
-                )}
-              </div>
-
-              <div className="space-y-3">
-                <Link
-                  href={`/data/player/${player.id}`}
-                  className="block w-full bg-blue-600 text-white text-center px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                  <div style={{ marginTop: 4, fontSize: 12, color: '#888780' }}>{getRoleName(player.role_primary)}</div>
+                </div>
+                <div
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: '50%',
+                    background: '#E6F1FB',
+                    color: '#0C447C',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 14,
+                    fontWeight: 700,
+                  }}
                 >
-                  📊 Visualizza Dati
-                </Link>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <Link
-                    href={`/players/${player.id}/profile`}
-                    className="block text-center text-sm text-gray-600 hover:text-gray-800 px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                  >
-                    Dashboard
-                  </Link>
-                  <Link
-                    href={`/wellness`}
-                    className="block text-center text-sm text-gray-600 hover:text-gray-800 px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                  >
-                    Wellness
-                  </Link>
+                  {player.jersey_number || '•'}
                 </div>
               </div>
-            </div>
+              <Link href={`/data/player/${player.id}`} className="ng-btn ng-btn-primary" style={{ width: '100%', justifyContent: 'center', textDecoration: 'none' }}>
+                Visualizza dataset
+              </Link>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
+                <Link href={`/players/${player.id}`} className="ng-btn" style={{ justifyContent: 'center', textDecoration: 'none' }}>
+                  Profilo
+                </Link>
+                <Link href={`/players/${player.id}/wellness`} className="ng-btn" style={{ justifyContent: 'center', textDecoration: 'none' }}>
+                  Wellness
+                </Link>
+              </div>
+            </article>
           ))}
-        </div>
+        </section>
       )}
     </div>
   )

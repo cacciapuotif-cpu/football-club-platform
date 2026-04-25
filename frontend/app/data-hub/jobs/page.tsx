@@ -5,13 +5,28 @@ import Link from 'next/link'
 import { listImportJobs } from '@/lib/api/data-ingestion'
 import type { DataImportJob } from '@/types/import-jobs'
 
+function getStatusBadge(status: string) {
+  const map = {
+    pending: 'ng-badge-caution',
+    running: 'ng-badge-info',
+    done: 'ng-badge-optimal',
+    failed: 'ng-badge-danger',
+  } as const
+  return map[status as keyof typeof map] || 'ng-badge-caution'
+}
+
+function formatDate(dateStr: string | null) {
+  if (!dateStr) return '-'
+  return new Date(dateStr).toLocaleString('it-IT')
+}
+
 export default function ImportJobsPage() {
   const [jobs, setJobs] = useState<DataImportJob[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetchJobs()
+    void fetchJobs()
   }, [])
 
   async function fetchJobs() {
@@ -27,120 +42,75 @@ export default function ImportJobsPage() {
     }
   }
 
-  function getStatusBadge(status: string) {
-    const badges = {
-      pending: 'bg-gray-100 text-gray-800',
-      running: 'bg-blue-100 text-blue-800',
-      done: 'bg-green-100 text-green-800',
-      failed: 'bg-red-100 text-red-800',
-    }
-    return badges[status as keyof typeof badges] || 'bg-gray-100 text-gray-800'
-  }
-
-  function formatDate(dateStr: string | null) {
-    if (!dateStr) return '-'
-    return new Date(dateStr).toLocaleString('it-IT')
-  }
-
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="animate-pulse">
-          <div className="h-8 bg-gray-200 rounded w-1/4 mb-8"></div>
-          <div className="h-64 bg-gray-200 rounded"></div>
+      <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
+        <div className="ng-card" style={{ padding: 24, textAlign: 'center', color: 'var(--ng-gray-400)' }}>
+          Caricamento job di import...
         </div>
       </div>
     )
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex justify-between items-center mb-8">
+    <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
+      <header
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: 16,
+          flexWrap: 'wrap',
+          marginBottom: 24,
+        }}
+      >
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Stato Import</h1>
-          <p className="text-gray-600">Monitora tutti i job di importazione dati</p>
+          <h1 className="page-title">Stato Import</h1>
+          <p style={{ marginTop: 6, fontSize: 13, color: 'var(--ng-gray-400)' }}>Monitora tutti i job di importazione dati.</p>
         </div>
-        <Link
-          href="/data-hub"
-          className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
-        >
+        <Link href="/data-hub" className="ng-btn" style={{ textDecoration: 'none' }}>
           ← Data Hub
         </Link>
-      </div>
+      </header>
 
-      {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+      {error ? (
+        <div className="ng-card" style={{ padding: 14, marginBottom: 18, borderColor: '#F7C1C1', background: '#FCEBEB', color: '#791F1F' }}>
           {error}
         </div>
-      )}
+      ) : null}
 
-      <div className="bg-white rounded-lg shadow overflow-hidden">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+      <section className="ng-card" style={{ overflow: 'hidden' }}>
+        <table className="ng-table">
+          <thead>
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Data Creazione
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Tipo
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Stato
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Righe
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Note
-              </th>
+              {['Data creazione', 'Tipo', 'Stato', 'Righe', 'Note'].map((head) => (
+                <th key={head}>{head}</th>
+              ))}
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody>
             {jobs.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
+                <td colSpan={5} style={{ textAlign: 'center', padding: 28, color: 'var(--ng-gray-400)' }}>
                   Nessun job di import trovato
                 </td>
               </tr>
             ) : (
               jobs.map((job) => (
-                <tr key={job.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {formatDate(job.created_at)}
+                <tr key={job.id}>
+                  <td className="ng-mono">{formatDate(job.created_at)}</td>
+                  <td>{job.job_type}</td>
+                  <td>
+                    <span className={getStatusBadge(job.status)}>{job.status}</span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {job.job_type}
+                  <td className="ng-mono">
+                    {job.rows_processed !== null ? `${job.rows_success || 0} / ${job.rows_failed || 0} / ${job.rows_processed}` : '-'}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span
-                      className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusBadge(
-                        job.status
-                      )}`}
-                    >
-                      {job.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {job.rows_processed !== null ? (
-                      <div>
-                        <span className="text-green-600">{job.rows_success || 0}</span>
-                        {' / '}
-                        <span className="text-red-600">{job.rows_failed || 0}</span>
-                        {' / '}
-                        <span className="text-gray-600">{job.rows_processed}</span>
-                      </div>
+                  <td>
+                    {job.error_message ? (
+                      <span style={{ color: '#A32D2D', fontSize: 12 }}>{job.error_message}</span>
                     ) : (
-                      '-'
-                    )}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-500">
-                    {job.error_message && (
-                      <span className="text-red-600 text-xs">{job.error_message}</span>
-                    )}
-                    {job.metadata_json?.filename && !job.error_message && (
-                      <span className="text-gray-600 text-xs">
-                        {job.metadata_json.filename}
-                      </span>
+                      <span style={{ color: '#888780', fontSize: 12 }}>{job.metadata_json?.filename || '-'}</span>
                     )}
                   </td>
                 </tr>
@@ -148,7 +118,7 @@ export default function ImportJobsPage() {
             )}
           </tbody>
         </table>
-      </div>
+      </section>
     </div>
   )
 }

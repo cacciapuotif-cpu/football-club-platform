@@ -144,7 +144,8 @@ export default function CSVUploadPage() {
             <button
               type="submit"
               disabled={uploading || !file}
-              className="flex-1 bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 px-6 py-3 rounded-lg transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ background: '#185FA5', color: '#fff' }}
             >
               {uploading ? 'Caricamento...' : 'Carica CSV'}
             </button>

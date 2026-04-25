@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { API_URL } from '@/lib/api'
 
 interface SyncMetrics {
   success_rate: number
@@ -34,6 +35,30 @@ interface RecentOperation {
   created_at: string
 }
 
+function formatPercentage(value: number) {
+  return `${(value * 100).toFixed(1)}%`
+}
+
+function formatDateTime(dateStr: string) {
+  return new Date(dateStr).toLocaleString('it-IT')
+}
+
+function getStatusToken(status: string) {
+  if (status === 'success') return { label: 'Attivo', color: '#3B6D11', bg: '#EAF3DE' }
+  if (status === 'failure') return { label: 'Offline', color: '#E24B4A', bg: '#FCEBEB' }
+  return { label: 'Degradato', color: '#EF9F27', bg: '#FAEEDA' }
+}
+
+function getOperationTypeLabel(type: string) {
+  const labels: Record<string, string> = {
+    player_to_athlete: 'Player → Athlete',
+    wellness_to_readings: 'Wellness → Readings',
+    session_to_session: 'Session → Session',
+    bulk_migration: 'Bulk Migration',
+  }
+  return labels[type] || type
+}
+
 export default function SyncMonitoringPage() {
   const router = useRouter()
   const [metrics, setMetrics] = useState<SyncMetrics | null>(null)
@@ -44,19 +69,13 @@ export default function SyncMonitoringPage() {
   const fetchMetrics = async () => {
     try {
       const token = localStorage.getItem('access_token')
-
-      const headers: HeadersInit = {
-        'Content-Type': 'application/json',
-      }
+      const headers: HeadersInit = { 'Content-Type': 'application/json' }
 
       if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch('http://localhost:8000/api/v1/sync/metrics', {
-        headers,
-      })
-
+      const response = await fetch(`${API_URL}/sync/metrics`, { headers })
       if (!response.ok) {
         throw new Error('Failed to fetch sync metrics')
       }
@@ -73,7 +92,6 @@ export default function SyncMonitoringPage() {
   }
 
   useEffect(() => {
-    // Check authentication
     if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true') {
       const token = localStorage.getItem('access_token')
       if (!token) {
@@ -82,60 +100,41 @@ export default function SyncMonitoringPage() {
       }
     }
 
-    // Initial fetch
-    fetchMetrics()
+    void fetchMetrics()
 
-    // Auto-refresh every 5 seconds
     let interval: NodeJS.Timeout | null = null
     if (autoRefresh) {
       interval = setInterval(fetchMetrics, 5000)
     }
-
     return () => {
       if (interval) clearInterval(interval)
     }
   }, [router, autoRefresh])
 
-  const formatPercentage = (value: number) => {
-    return `${(value * 100).toFixed(2)}%`
-  }
-
-  const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr)
-    return date.toLocaleDateString()
-  }
-
-  const formatDateTime = (dateStr: string) => {
-    const date = new Date(dateStr)
-    return date.toLocaleString()
-  }
-
-  const getStatusBadgeClass = (status: string) => {
-    if (status === 'success') {
-      return 'bg-green-100 text-green-800'
-    } else if (status === 'failure') {
-      return 'bg-red-100 text-red-800'
-    }
-    return 'bg-gray-100 text-gray-800'
-  }
-
-  const getOperationTypeLabel = (type: string) => {
-    const labels: Record<string, string> = {
-      'player_to_athlete': 'Player → Athlete',
-      'wellness_to_readings': 'Wellness → Readings',
-      'session_to_session': 'Session → Session',
-      'bulk_migration': 'Bulk Migration',
-    }
-    return labels[type] || type
-  }
+  const serviceCards = useMemo(() => {
+    if (!metrics) return []
+    const recent = metrics.recent_operations.slice(0, 12)
+    return Object.entries(metrics.operation_counts).map(([key, count]) => {
+      const token = key.endsWith('success')
+        ? getStatusToken('success')
+        : key.endsWith('failure')
+          ? getStatusToken('failure')
+          : getStatusToken('running')
+      return {
+        key,
+        label: getOperationTypeLabel(key.replace(/_(success|failure)$/, '')),
+        count,
+        status: token,
+        lastSync: recent.find((item) => item.operation_type === key.replace(/_(success|failure)$/, ''))?.created_at || metrics.timestamp,
+      }
+    })
+  }, [metrics])
 
   if (loading && !metrics) {
     return (
-      <div className="min-h-screen bg-gray-50 p-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex items-center justify-center h-64">
-            <div className="text-gray-500">Loading sync monitoring data...</div>
-          </div>
+      <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
+        <div className="ng-card" style={{ padding: 24, textAlign: 'center', color: 'var(--ng-gray-400)' }}>
+          Loading sync monitoring data...
         </div>
       </div>
     )
@@ -143,230 +142,137 @@ export default function SyncMonitoringPage() {
 
   if (error && !metrics) {
     return (
-      <div className="min-h-screen bg-gray-50 p-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-            <h2 className="text-red-800 font-semibold mb-2">Error</h2>
-            <p className="text-red-600">{error}</p>
-            <button
-              onClick={fetchMetrics}
-              className="mt-4 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
-            >
-              Retry
-            </button>
-          </div>
+      <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
+        <div className="ng-card" style={{ padding: 16, borderColor: '#F7C1C1', background: '#FCEBEB', color: '#791F1F' }}>
+          <div style={{ fontWeight: 600, marginBottom: 6 }}>Errore</div>
+          <div>{error}</div>
+          <button type="button" onClick={fetchMetrics} className="ng-btn" style={{ marginTop: 12 }}>
+            Retry
+          </button>
         </div>
       </div>
     )
   }
 
-  if (!metrics) {
-    return null
-  }
-
-  // Aggregate daily stats by date
-  const dailyAggregates: Record<string, { success: number; failure: number }> = {}
-  metrics.daily_stats.forEach((stat) => {
-    if (!dailyAggregates[stat.date]) {
-      dailyAggregates[stat.date] = { success: 0, failure: 0 }
-    }
-    if (stat.status === 'success') {
-      dailyAggregates[stat.date].success += stat.count
-    } else if (stat.status === 'failure') {
-      dailyAggregates[stat.date].failure += stat.count
-    }
-  })
-
-  const dailyDates = Object.keys(dailyAggregates).sort()
+  if (!metrics) return null
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Sync Monitoring Dashboard</h1>
-          <p className="text-gray-600">
-            Real-time monitoring of sync operations between System A and System B
+    <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
+      <header
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: 16,
+          flexWrap: 'wrap',
+          marginBottom: 24,
+        }}
+      >
+        <div>
+          <h1 className="page-title">Sync Monitoring</h1>
+          <p style={{ marginTop: 6, fontSize: 13, color: 'var(--ng-gray-400)' }}>
+            Stato dei servizi di sincronizzazione e ultime operazioni eseguite.
           </p>
-          <div className="mt-4 flex items-center gap-4">
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={autoRefresh}
-                onChange={(e) => setAutoRefresh(e.target.checked)}
-                className="rounded"
-              />
-              <span className="text-sm text-gray-700">Auto-refresh (5s)</span>
-            </label>
-            <button
-              onClick={fetchMetrics}
-              className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm"
-            >
-              Refresh Now
-            </button>
-            <span className="text-sm text-gray-500">
-              Last updated: {formatDateTime(metrics.timestamp)}
-            </span>
-          </div>
         </div>
-
-        {/* Overview Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-white rounded-lg shadow p-6">
-            <h3 className="text-sm font-medium text-gray-500 mb-2">Success Rate</h3>
-            <div className="text-3xl font-bold text-green-600">
-              {formatPercentage(metrics.success_rate)}
-            </div>
-            <p className="text-sm text-gray-500 mt-1">
-              {metrics.total_operations} total operations
-            </p>
-          </div>
-
-          <div className="bg-white rounded-lg shadow p-6">
-            <h3 className="text-sm font-medium text-gray-500 mb-2">Failure Rate</h3>
-            <div className="text-3xl font-bold text-red-600">
-              {formatPercentage(metrics.failure_rate)}
-            </div>
-            <p className="text-sm text-gray-500 mt-1">
-              Monitor for anomalies
-            </p>
-          </div>
-
-          <div className="bg-white rounded-lg shadow p-6">
-            <h3 className="text-sm font-medium text-gray-500 mb-2">Total Operations</h3>
-            <div className="text-3xl font-bold text-gray-900">
-              {metrics.total_operations.toLocaleString()}
-            </div>
-            <p className="text-sm text-gray-500 mt-1">
-              All time
-            </p>
-          </div>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--ng-gray-600)' }}>
+            <input type="checkbox" checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} />
+            Auto-refresh 5s
+          </label>
+          <button type="button" onClick={fetchMetrics} className="ng-btn">
+            Refresh now
+          </button>
         </div>
+      </header>
 
-        {/* Daily Timeline Chart */}
-        <div className="bg-white rounded-lg shadow p-6 mb-8">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Daily Operations Timeline</h2>
-          <div className="overflow-x-auto">
-            <div className="min-w-[600px]">
-              <div className="flex items-end justify-between h-48 gap-2">
-                {dailyDates.map((date) => {
-                  const data = dailyAggregates[date]
-                  const total = data.success + data.failure
-                  const maxHeight = 160
-                  const successHeight = total > 0 ? (data.success / total) * maxHeight : 0
-                  const failureHeight = total > 0 ? (data.failure / total) * maxHeight : 0
-
-                  return (
-                    <div key={date} className="flex-1 flex flex-col items-center">
-                      <div className="w-full flex flex-col justify-end items-center" style={{ height: `${maxHeight}px` }}>
-                        <div
-                          className="w-full bg-red-400 rounded-t"
-                          style={{ height: `${failureHeight}px` }}
-                          title={`Failures: ${data.failure}`}
-                        />
-                        <div
-                          className="w-full bg-green-400"
-                          style={{ height: `${successHeight}px` }}
-                          title={`Success: ${data.success}`}
-                        />
-                      </div>
-                      <div className="text-xs text-gray-500 mt-2 text-center">
-                        {formatDate(date)}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-              <div className="flex gap-4 mt-4">
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 bg-green-400 rounded"></div>
-                  <span className="text-sm text-gray-600">Success</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 bg-red-400 rounded"></div>
-                  <span className="text-sm text-gray-600">Failure</span>
-                </div>
-              </div>
-            </div>
-          </div>
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginBottom: 20 }}>
+        <div className="ng-card" style={{ padding: 16 }}>
+          <div className="section-label" style={{ marginBottom: 4 }}>Success rate</div>
+          <div className="ng-mono" style={{ fontSize: 26, fontWeight: 700, color: '#3B6D11' }}>{formatPercentage(metrics.success_rate)}</div>
+          <div style={{ marginTop: 6, fontSize: 12, color: '#888780' }}>{metrics.total_operations} operazioni totali</div>
         </div>
+        <div className="ng-card" style={{ padding: 16 }}>
+          <div className="section-label" style={{ marginBottom: 4 }}>Failure rate</div>
+          <div className="ng-mono" style={{ fontSize: 26, fontWeight: 700, color: '#E24B4A' }}>{formatPercentage(metrics.failure_rate)}</div>
+          <div style={{ marginTop: 6, fontSize: 12, color: '#888780' }}>Monitorare anomalie e retry</div>
+        </div>
+        <div className="ng-card" style={{ padding: 16 }}>
+          <div className="section-label" style={{ marginBottom: 4 }}>Ultima sync</div>
+          <div className="ng-mono" style={{ fontSize: 18, fontWeight: 700, color: '#1A1917' }}>{formatDateTime(metrics.timestamp)}</div>
+          <div style={{ marginTop: 6, fontSize: 12, color: '#888780' }}>Timestamp di raccolta metriche</div>
+        </div>
+      </section>
 
-        {/* Operation Counts by Type */}
-        <div className="bg-white rounded-lg shadow p-6 mb-8">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Operations by Type</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {Object.entries(metrics.operation_counts).map(([key, count]) => {
-              const [type, status] = key.split('_').reduce((acc, part, idx, arr) => {
-                if (idx === arr.length - 1) {
-                  return [acc[0], part]
-                }
-                return [acc[0] ? `${acc[0]}_${part}` : part, acc[1]]
-              }, ['', ''] as [string, string])
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginBottom: 20 }}>
+        {serviceCards.map((service) => (
+          <article key={service.key} className="ng-card" style={{ padding: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: '#1A1917' }}>{service.label}</div>
+              <span
+                style={{
+                  background: service.status.bg,
+                  color: service.status.color,
+                  borderRadius: 20,
+                  padding: '3px 8px',
+                  fontSize: 10,
+                  fontWeight: 600,
+                }}
+              >
+                {service.status.label}
+              </span>
+            </div>
+            <div className="ng-mono" style={{ marginTop: 12, fontSize: 24, fontWeight: 700, color: '#1A1917' }}>
+              {service.count}
+            </div>
+            <div style={{ marginTop: 6, fontSize: 11, color: '#888780' }}>Ultima sync</div>
+            <div className="ng-mono" style={{ marginTop: 3, fontSize: 11, color: '#5F5E5A' }}>
+              {formatDateTime(service.lastSync)}
+            </div>
+          </article>
+        ))}
+      </section>
 
+      <section className="ng-card" style={{ overflow: 'hidden' }}>
+        <div style={{ padding: 16, borderBottom: '0.5px solid #D3D1C7', fontSize: 13, fontWeight: 600, color: '#1A1917' }}>
+          Recent operations
+        </div>
+        <table className="ng-table">
+          <thead>
+            <tr>
+              {['Time', 'Operation', 'Status', 'Duration', 'Error'].map((head) => (
+                <th key={head}>{head}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.recent_operations.slice(0, 50).map((op) => {
+              const token = getStatusToken(op.status)
               return (
-                <div key={key} className="border rounded-lg p-4">
-                  <div className="text-sm text-gray-600 mb-1">{getOperationTypeLabel(type)}</div>
-                  <div className={`inline-flex px-2 py-1 text-xs rounded-full ${getStatusBadgeClass(status)} mb-2`}>
-                    {status}
-                  </div>
-                  <div className="text-2xl font-bold text-gray-900">{count}</div>
-                </div>
+                <tr key={op.id}>
+                  <td className="ng-mono">{formatDateTime(op.created_at)}</td>
+                  <td>{getOperationTypeLabel(op.operation_type)}</td>
+                  <td>
+                    <span
+                      style={{
+                        background: token.bg,
+                        color: token.color,
+                        borderRadius: 20,
+                        padding: '3px 8px',
+                        fontSize: 10,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {token.label}
+                    </span>
+                  </td>
+                  <td className="ng-mono">{op.duration_ms ? `${op.duration_ms.toFixed(2)}ms` : '-'}</td>
+                  <td style={{ color: op.error_message ? '#A32D2D' : '#888780' }}>{op.error_message || '-'}</td>
+                </tr>
               )
             })}
-          </div>
-        </div>
-
-        {/* Recent Operations Table */}
-        <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Recent Operations (Last 100)</h2>
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead>
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Time
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Operation
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Duration
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Error
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {metrics.recent_operations.slice(0, 50).map((op) => (
-                  <tr key={op.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                      {formatDateTime(op.created_at)}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                      {getOperationTypeLabel(op.operation_type)}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <span className={`inline-flex px-2 py-1 text-xs rounded-full ${getStatusBadgeClass(op.status)}`}>
-                        {op.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                      {op.duration_ms ? `${op.duration_ms.toFixed(2)}ms` : '-'}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-red-600 max-w-xs truncate">
-                      {op.error_message || '-'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+          </tbody>
+        </table>
+      </section>
     </div>
   )
 }

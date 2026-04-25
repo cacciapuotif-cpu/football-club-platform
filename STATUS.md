@@ -1,6 +1,49 @@
 # Football Club Platform — Status & Development Context
 _Ultimo aggiornamento: 2026-04-25_
 
+## SESSIONE 2026-04-25 — Filone 1-B data* e sync-monitoring (Codex)
+
+### Completato
+- Rifatte le pagine legacy del perimetro data/sync con design system NextGoal:
+  - `frontend/app/data/page.tsx`
+  - `frontend/app/data/player/[id]/page.tsx`
+  - `frontend/app/data-hub/page.tsx`
+  - `frontend/app/data-hub/jobs/page.tsx`
+  - `frontend/app/sync-monitoring/page.tsx`
+- Rifinito anche `frontend/app/data-hub/csv/page.tsx` per rimuovere l'ultimo bottone blu legacy rimasto nel perimetro `data-hub`.
+
+### Risultato UI
+- `Data Hub` ora espone le 4 card azione in stile NextGoal:
+  - Import CSV
+  - Stato Import
+  - Sensori & Webhook
+  - Questionari Giocatori
+- `Data Views` ora ha filtri e card atleta coerenti con il design system.
+- `Data player detail` ora usa card/tabelle NextGoal e mantiene export CSV.
+- `Sync Monitoring` ora usa:
+  - status indicator verde/amber/rosso
+  - timestamp in stile mono
+  - overview card e tabella operazioni coerenti al sistema visivo
+
+### Verifica
+- `docker exec football_club_platform_frontend npm run build` -> `OK`
+
+### Residuo noto nel perimetro frontend
+- Restano ancora altre superfici legacy fuori da questo round:
+  - `forms/[token]`
+  - alcune route `sessions/*`
+  - `teams/*`
+  - `questionnaires/[id]/*`
+  - `wellness/[id]/*`
+  - `athletes/[athleteId]`
+  - altri dettagli/componenti profondi non ancora inclusi
+
+### Nota
+- In parallelo ho anche verificato il runtime dev del frontend:
+  - il problema console `Cannot find module './2329.js'` era dovuto a stato `.next` incoerente del dev server
+  - dopo restart del container frontend e ricompilazione completa, `curl http://127.0.0.1:3000/` risponde `200`
+  - i manifest `not-found.js` e `not-found_client-reference-manifest.js` risultano di nuovo presenti nel container
+
 ## SESSIONE 2026-04-25 — Filone 1-A players/[id] detail views (Codex)
 
 ### Completato
