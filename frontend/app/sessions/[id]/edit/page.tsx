@@ -1,107 +1,302 @@
 'use client'
 
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { API_URL } from '@/lib/api'
+import type { SessionDetail, TeamOption } from '@/types/sessions'
 
-/**
- * PLACEHOLDER PAGE - Session Edit
- *
- * This is a temporary placeholder to prevent 404 errors.
- * The real edit functionality will be implemented later.
- */
-export default function SessionEditPage({ params }: { params: { id: string } }) {
+type Props = {
+  params: { id: string }
+}
+
+type FormState = {
+  team_id: string
+  type: 'training' | 'match' | 'recovery' | 'other'
+  start_date: string
+  start_time: string
+  end_date: string
+  end_time: string
+  rpe_avg: string
+  load: string
+  notes: string
+}
+
+const toLocalDate = (value: string) => new Date(value).toISOString().slice(0, 10)
+const toLocalTime = (value: string) => new Date(value).toISOString().slice(11, 16)
+
+export default function SessionEditPage({ params }: Props) {
   const router = useRouter()
+  const [teams, setTeams] = useState<TeamOption[]>([])
+  const [form, setForm] = useState<FormState | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const token = localStorage.getItem('access_token')
+
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+    }
+
+    if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
+      headers.Authorization = `Bearer ${token}`
+    }
+
+    const load = async () => {
+      try {
+        setLoading(true)
+        setError(null)
+
+        const [sessionRes, teamsRes] = await Promise.all([
+          fetch(`${API_URL}/sessions/${params.id}`, { headers }),
+          fetch(`${API_URL}/teams/`, { headers }),
+        ])
+
+        if (!sessionRes.ok) {
+          throw new Error('Impossibile caricare la sessione')
+        }
+        if (!teamsRes.ok) {
+          throw new Error('Impossibile caricare i team')
+        }
+
+        const sessionData: SessionDetail = await sessionRes.json()
+        const teamsData = await teamsRes.json()
+        const session = sessionData.session
+        const endValue = session.end_ts ?? session.start_ts
+
+        setTeams((teamsData?.teams || teamsData?.items || []).map((team: TeamOption) => ({
+          id: team.id,
+          name: team.name,
+        })))
+        setForm({
+          team_id: session.team_id,
+          type: session.type,
+          start_date: toLocalDate(session.start_ts),
+          start_time: toLocalTime(session.start_ts),
+          end_date: toLocalDate(endValue),
+          end_time: toLocalTime(endValue),
+          rpe_avg: session.rpe_avg?.toString() ?? '',
+          load: session.load?.toString() ?? '',
+          notes: session.notes ?? '',
+        })
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Errore nel caricamento')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    load()
+  }, [params.id])
+
+  const isValid = useMemo(() => {
+    return Boolean(form?.team_id && form.start_date && form.start_time && form.end_date && form.end_time)
+  }, [form])
+
+  const handleChange = (
+    event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+  ) => {
+    const { name, value } = event.target
+    setForm((current) => (current ? { ...current, [name]: value } : current))
+  }
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!form) return
+
+    try {
+      setSaving(true)
+      setError(null)
+
+      const token = localStorage.getItem('access_token')
+      const headers: HeadersInit = {
+        'Content-Type': 'application/json',
+      }
+      if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
+        headers.Authorization = `Bearer ${token}`
+      }
+
+      const response = await fetch(`${API_URL}/sessions/${params.id}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({
+          team_id: form.team_id,
+          type: form.type,
+          start_ts: new Date(`${form.start_date}T${form.start_time}`).toISOString(),
+          end_ts: new Date(`${form.end_date}T${form.end_time}`).toISOString(),
+          rpe_avg: form.rpe_avg ? parseFloat(form.rpe_avg) : null,
+          load: form.load ? parseFloat(form.load) : null,
+          notes: form.notes || null,
+        }),
+      })
+
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}))
+        throw new Error(payload.detail || 'Errore nel salvataggio della sessione')
+      }
+
+      router.push(`/sessions/${params.id}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Errore nel salvataggio')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loading || !form) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="flex h-64 items-center justify-center text-xl text-gray-600">Caricamento...</div>
+      </div>
+    )
+  }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      {/* Warning Banner */}
-      <div className="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 mb-6 rounded">
-        <div className="flex items-center">
-          <svg
-            className="w-6 h-6 mr-3"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+    <div className="container mx-auto max-w-3xl px-4 py-8">
+      <div className="mb-6">
+        <Link href={`/sessions/${params.id}`} className="text-blue-600 hover:text-blue-800">
+          ← Torna al dettaglio sessione
+        </Link>
+      </div>
+
+      <h1 className="mb-6 text-3xl font-bold text-gray-800">Modifica Sessione</h1>
+
+      {error && (
+        <div className="mb-6 rounded border border-red-300 bg-red-50 px-4 py-3 text-red-700">{error}</div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-6 rounded-lg bg-white p-6 shadow-lg">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Team</label>
+            <select
+              name="team_id"
+              value={form.team_id}
+              onChange={handleChange}
+              className="w-full rounded-md border border-gray-300 px-3 py-2"
+            >
+              <option value="">Seleziona team</option>
+              {teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Tipo</label>
+            <select
+              name="type"
+              value={form.type}
+              onChange={handleChange}
+              className="w-full rounded-md border border-gray-300 px-3 py-2"
+            >
+              <option value="training">Allenamento</option>
+              <option value="match">Partita</option>
+              <option value="recovery">Recupero</option>
+              <option value="other">Altro</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Data inizio</label>
+            <input
+              type="date"
+              name="start_date"
+              value={form.start_date}
+              onChange={handleChange}
+              className="w-full rounded-md border border-gray-300 px-3 py-2"
             />
-          </svg>
+          </div>
           <div>
-            <p className="font-semibold">Pagina in Costruzione</p>
-            <p className="text-sm">
-              Questa è una pagina placeholder temporanea per prevenire errori 404.
-            </p>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Ora inizio</label>
+            <input
+              type="time"
+              name="start_time"
+              value={form.start_time}
+              onChange={handleChange}
+              className="w-full rounded-md border border-gray-300 px-3 py-2"
+            />
           </div>
-        </div>
-      </div>
-
-      {/* Content */}
-      <div className="bg-white rounded-lg shadow p-6">
-        <h1 className="text-2xl font-bold text-gray-800 mb-4">
-          Editor Sessione (Placeholder)
-        </h1>
-
-        <div className="space-y-4">
           <div>
-            <span className="text-sm text-gray-500">ID Sessione:</span>
-            <p className="text-lg font-mono bg-gray-100 p-2 rounded">{params.id}</p>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Data fine</label>
+            <input
+              type="date"
+              name="end_date"
+              value={form.end_date}
+              onChange={handleChange}
+              className="w-full rounded-md border border-gray-300 px-3 py-2"
+            />
           </div>
-
-          <div className="border-t pt-4">
-            <p className="text-gray-600 mb-4">
-              La funzionalità di modifica sessione è in fase di sviluppo.
-            </p>
-
-            <div className="flex space-x-3">
-              <button
-                onClick={() => router.back()}
-                className="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600 transition-colors"
-              >
-                ← Indietro
-              </button>
-
-              <Link
-                href="/sessions"
-                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors inline-block"
-              >
-                Vai a Lista Sessioni
-              </Link>
-
-              <Link
-                href={`/sessions/${params.id}`}
-                className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors inline-block"
-              >
-                Visualizza Dettaglio
-              </Link>
-            </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Ora fine</label>
+            <input
+              type="time"
+              name="end_time"
+              value={form.end_time}
+              onChange={handleChange}
+              className="w-full rounded-md border border-gray-300 px-3 py-2"
+            />
           </div>
         </div>
 
-        {/* Dev Info */}
-        <div className="mt-8 pt-4 border-t">
-          <details className="text-sm text-gray-500">
-            <summary className="cursor-pointer hover:text-gray-700 font-medium">
-              Informazioni Sviluppatore
-            </summary>
-            <div className="mt-2 bg-gray-50 p-3 rounded">
-              <p>
-                <strong>File:</strong>{' '}
-                <code className="text-xs">frontend/app/sessions/[id]/edit/page.tsx</code>
-              </p>
-              <p>
-                <strong>Tipo:</strong> Placeholder temporaneo
-              </p>
-              <p>
-                <strong>TODO:</strong> Implementare form di modifica sessione
-              </p>
-            </div>
-          </details>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">RPE medio</label>
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              max="10"
+              name="rpe_avg"
+              value={form.rpe_avg}
+              onChange={handleChange}
+              className="w-full rounded-md border border-gray-300 px-3 py-2"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Load</label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              name="load"
+              value={form.load}
+              onChange={handleChange}
+              className="w-full rounded-md border border-gray-300 px-3 py-2"
+            />
+          </div>
         </div>
-      </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium text-gray-700">Note</label>
+          <textarea
+            name="notes"
+            value={form.notes}
+            onChange={handleChange}
+            rows={4}
+            className="w-full rounded-md border border-gray-300 px-3 py-2"
+          />
+        </div>
+
+        <div className="flex justify-end gap-3">
+          <Link href={`/sessions/${params.id}`} className="rounded-md bg-gray-100 px-4 py-2 text-gray-700">
+            Annulla
+          </Link>
+          <button
+            type="submit"
+            disabled={!isValid || saving}
+            className="rounded-md bg-blue-600 px-4 py-2 text-white disabled:cursor-not-allowed disabled:bg-blue-300"
+          >
+            {saving ? 'Salvataggio...' : 'Salva modifiche'}
+          </button>
+        </div>
+      </form>
     </div>
   )
 }

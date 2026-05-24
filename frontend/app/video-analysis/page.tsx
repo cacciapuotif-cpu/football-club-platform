@@ -176,13 +176,7 @@ export default function VideoAnalysisPage() {
       ) : null}
 
       {activeTab === 'tracking' ? (
-        <section
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '280px minmax(0, 1fr)',
-            gap: 24,
-          }}
-        >
+        <section className="ng-tracking-layout">
           <div style={{ display: 'grid', gap: 16 }}>
             <div className="ng-card" style={{ padding: 16 }}>
               <div className="section-label" style={{ marginBottom: 12 }}>
@@ -320,13 +314,7 @@ export default function VideoAnalysisPage() {
       ) : null}
 
       {activeTab === 'heatmap' ? (
-        <section
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '260px minmax(0, 1fr)',
-            gap: 24,
-          }}
-        >
+        <section className="ng-heatmap-layout">
           <div className="ng-card" style={{ padding: 16 }}>
             <div className="section-label" style={{ marginBottom: 12 }}>
               Controlli
@@ -411,11 +399,7 @@ export default function VideoAnalysisPage() {
 
       {activeTab === 'events' ? (
         <section
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1fr) 320px',
-            gap: 24,
-          }}
+          className="ng-events-layout"
         >
           <div className="ng-card" style={{ padding: 16 }}>
             <div className="section-label" style={{ marginBottom: 12 }}>

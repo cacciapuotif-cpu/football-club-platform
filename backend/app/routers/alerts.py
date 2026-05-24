@@ -13,7 +13,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_session
+from app.dependencies import get_current_user
 from app.jobs.generate_alerts import generate_alerts
+from app.models.user import User, UserRole
 from app.schemas.alerts import PlayerAlert, PlayerAlertsList, TodayAlertsList
 from app.schemas.preferences import (
     AlertPreference,
@@ -29,10 +31,102 @@ from app.notifications import send_notification
 router = APIRouter()
 
 
+async def _ensure_player_access(
+    session: AsyncSession,
+    current_user: User,
+    player_id: UUID,
+) -> None:
+    query = text("""
+        SELECT id
+        FROM players
+        WHERE id = :player_id
+          AND organization_id = :organization_id
+        LIMIT 1
+    """)
+    result = await session.execute(
+        query,
+        {
+            "player_id": str(player_id),
+            "organization_id": str(current_user.organization_id),
+        },
+    )
+    row = result.fetchone()
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Player {player_id} not found",
+        )
+
+    if current_user.role == UserRole.PLAYER and current_user.player_id != player_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Players can only access their own alerts data",
+        )
+
+
+async def _ensure_alert_access(
+    session: AsyncSession,
+    current_user: User,
+    alert_id: UUID,
+) -> None:
+    query = text("""
+        SELECT pa.id
+        FROM player_alerts pa
+        JOIN players p ON p.id = pa.player_id
+        WHERE pa.id = :alert_id
+          AND p.organization_id = :organization_id
+          AND (:current_player_id IS NULL OR p.id = :current_player_id)
+        LIMIT 1
+    """)
+    result = await session.execute(
+        query,
+        {
+            "alert_id": str(alert_id),
+            "organization_id": str(current_user.organization_id),
+            "current_player_id": str(current_user.player_id) if current_user.role == UserRole.PLAYER and current_user.player_id else None,
+        },
+    )
+    if not result.fetchone():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Alert {alert_id} not found",
+        )
+
+
+async def _ensure_channel_access(
+    session: AsyncSession,
+    current_user: User,
+    channel_id: UUID,
+) -> None:
+    query = text("""
+        SELECT ac.id
+        FROM alert_channels ac
+        JOIN players p ON p.id = ac.player_id
+        WHERE ac.id = :channel_id
+          AND p.organization_id = :organization_id
+          AND (:current_player_id IS NULL OR p.id = :current_player_id)
+        LIMIT 1
+    """)
+    result = await session.execute(
+        query,
+        {
+            "channel_id": str(channel_id),
+            "organization_id": str(current_user.organization_id),
+            "current_player_id": str(current_user.player_id) if current_user.role == UserRole.PLAYER and current_user.player_id else None,
+        },
+    )
+    if not result.fetchone():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Channel {channel_id} not found",
+        )
+
+
 @router.get("/player/{player_id}", response_model=PlayerAlertsList)
 async def get_player_alerts(
     player_id: UUID,
     session: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
     days: int = Query(14, ge=1, le=90, description="Number of days to retrieve")
 ):
     """
@@ -40,6 +134,8 @@ async def get_player_alerts(
 
     Returns list of alerts ordered by date descending (most recent first).
     """
+    await _ensure_player_access(session, current_user, player_id)
+
     end_date = date.today()
     start_date = end_date - timedelta(days=days)
 
@@ -93,6 +189,7 @@ async def get_player_alerts(
 @router.get("/today", response_model=TodayAlertsList)
 async def get_today_alerts(
     session: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
     resolved: bool = Query(False, description="Include resolved alerts")
 ):
     """
@@ -121,6 +218,7 @@ async def get_today_alerts(
         FROM player_alerts pa
         JOIN players p ON p.id = pa.player_id
         WHERE pa.date = :today
+          AND p.organization_id = :organization_id
           {resolved_condition}
         ORDER BY
             CASE pa.level
@@ -132,7 +230,10 @@ async def get_today_alerts(
             p.first_name
     """)
 
-    result = await session.execute(query, {"today": today})
+    result = await session.execute(
+        query,
+        {"today": today, "organization_id": str(current_user.organization_id)},
+    )
     rows = result.fetchall()
 
     alerts = []
@@ -161,13 +262,16 @@ async def get_today_alerts(
 @router.patch("/{alert_id}/resolve", status_code=status.HTTP_200_OK)
 async def resolve_alert(
     alert_id: UUID,
-    session: Annotated[AsyncSession, Depends(get_session)]
+    session: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Mark an alert as resolved.
 
     This is typically done by staff after addressing the issue.
     """
+    await _ensure_alert_access(session, current_user, alert_id)
+
     query = text("""
         UPDATE player_alerts
         SET resolved = true
@@ -193,13 +297,21 @@ async def resolve_alert(
 
 
 @router.post("/generate", status_code=status.HTTP_202_ACCEPTED)
-async def trigger_alert_generation():
+async def trigger_alert_generation(
+    current_user: Annotated[User, Depends(get_current_user)],
+):
     """
     Manually trigger alert generation for all players.
 
     This endpoint is typically used by admins or for testing.
     In production, this runs automatically via scheduled job.
     """
+    if current_user.role == UserRole.PLAYER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Players cannot trigger alert generation",
+        )
+
     await generate_alerts()
 
     return {
@@ -213,7 +325,8 @@ async def trigger_alert_generation():
 @router.get("/preferences/{player_id}", response_model=PlayerPreferences)
 async def get_player_preferences(
     player_id: UUID,
-    session: Annotated[AsyncSession, Depends(get_session)]
+    session: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Get alert preferences for a specific player.
@@ -221,6 +334,8 @@ async def get_player_preferences(
     Returns custom thresholds if configured, otherwise returns defaults.
     Default thresholds: ACWR [0.8-1.5], MONOTONY [0-2.0], STRAIN [0-2500], READINESS [40-100]
     """
+    await _ensure_player_access(session, current_user, player_id)
+
     query = text("""
         SELECT
             id,
@@ -263,13 +378,16 @@ async def get_player_preferences(
 async def set_player_preferences(
     player_id: UUID,
     preferences: List[AlertPreferenceCreate],
-    session: Annotated[AsyncSession, Depends(get_session)]
+    session: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Set or update alert preferences for a player.
 
     This will replace all existing preferences for the player.
     """
+    await _ensure_player_access(session, current_user, player_id)
+
     # First, delete existing preferences for this player
     delete_query = text("""
         DELETE FROM alert_preferences
@@ -322,6 +440,7 @@ async def set_player_preferences(
 async def get_alert_history(
     player_id: UUID,
     session: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
     months: int = Query(6, ge=1, le=24, description="Number of months to retrieve")
 ):
     """
@@ -330,6 +449,8 @@ async def get_alert_history(
     Returns count of alerts by type and level for the last N months.
     Uses the vw_alerts_monthly view for efficient aggregation.
     """
+    await _ensure_player_access(session, current_user, player_id)
+
     query = text(f"""
         SELECT
             month_start,
@@ -369,6 +490,7 @@ async def get_alert_history(
 async def send_test_notification(
     player_id: UUID,
     session: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
     type: str = Query("ACWR", description="Alert type to test"),
     level: str = Query("warning", description="Alert level to test")
 ):
@@ -377,13 +499,22 @@ async def send_test_notification(
 
     Used by admins to test notification configuration (SMTP, Telegram, WebPush).
     """
+    await _ensure_player_access(session, current_user, player_id)
+
     # Get player name
     player_query = text("""
         SELECT first_name, last_name
         FROM players
         WHERE id = :player_id
+          AND organization_id = :organization_id
     """)
-    player_result = await session.execute(player_query, {"player_id": str(player_id)})
+    player_result = await session.execute(
+        player_query,
+        {
+            "player_id": str(player_id),
+            "organization_id": str(current_user.organization_id),
+        },
+    )
     player_row = player_result.fetchone()
 
     if not player_row:
@@ -441,13 +572,16 @@ async def send_test_notification(
 @router.get("/channels/{player_id}", response_model=List[AlertChannel])
 async def get_player_channels(
     player_id: UUID,
-    session: Annotated[AsyncSession, Depends(get_session)]
+    session: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Get all notification channels configured for a player.
 
     Returns list of channels (email, webpush, telegram) with their addresses and status.
     """
+    await _ensure_player_access(session, current_user, player_id)
+
     query = text("""
         SELECT
             id,
@@ -485,13 +619,16 @@ async def get_player_channels(
 async def add_notification_channel(
     player_id: UUID,
     channel: AlertChannelCreate,
-    session: Annotated[AsyncSession, Depends(get_session)]
+    session: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Add a new notification channel for a player.
 
     Supports email, webpush, and telegram channels.
     """
+    await _ensure_player_access(session, current_user, player_id)
+
     # Check if channel already exists for this player
     check_query = text("""
         SELECT id FROM alert_channels
@@ -548,13 +685,16 @@ async def add_notification_channel(
 @router.delete("/channels/{channel_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_notification_channel(
     channel_id: UUID,
-    session: Annotated[AsyncSession, Depends(get_session)]
+    session: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Delete a notification channel.
 
     This permanently removes the channel configuration.
     """
+    await _ensure_channel_access(session, current_user, channel_id)
+
     query = text("""
         DELETE FROM alert_channels
         WHERE id = :channel_id
@@ -577,13 +717,16 @@ async def delete_notification_channel(
 @router.patch("/channels/{channel_id}/toggle", response_model=AlertChannel)
 async def toggle_notification_channel(
     channel_id: UUID,
-    session: Annotated[AsyncSession, Depends(get_session)]
+    session: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Toggle a notification channel active/inactive status.
 
     Allows enabling/disabling channels without deleting them.
     """
+    await _ensure_channel_access(session, current_user, channel_id)
+
     query = text("""
         UPDATE alert_channels
         SET active = NOT active
@@ -621,7 +764,8 @@ async def subscribe_to_push(
     p256dh: str,
     auth: str,
     user_id: Optional[UUID] = None,
-    session: Annotated[AsyncSession, Depends(get_session)] = None
+    session: Annotated[AsyncSession, Depends(get_session)] = None,
+    current_user: Annotated[User, Depends(get_current_user)] = None,
 ):
     """
     Register a Web Push subscription.
@@ -662,7 +806,7 @@ async def subscribe_to_push(
                 "endpoint": endpoint,
                 "p256dh": p256dh,
                 "auth": auth,
-                "user_id": str(user_id) if user_id else None
+                "user_id": str(current_user.id),
             }
         )
         row = result.fetchone()
@@ -680,7 +824,7 @@ async def subscribe_to_push(
     result = await session.execute(
         insert_query,
         {
-            "user_id": str(user_id) if user_id else None,
+            "user_id": str(current_user.id),
             "endpoint": endpoint,
             "p256dh": p256dh,
             "auth": auth
@@ -695,7 +839,8 @@ async def subscribe_to_push(
 @router.post("/push/unsubscribe", status_code=status.HTTP_204_NO_CONTENT)
 async def unsubscribe_from_push(
     endpoint: str,
-    session: Annotated[AsyncSession, Depends(get_session)]
+    session: Annotated[AsyncSession, Depends(get_session)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ):
     """
     Unregister a Web Push subscription.
@@ -707,9 +852,10 @@ async def unsubscribe_from_push(
         UPDATE push_subscriptions
         SET active = false
         WHERE endpoint = :endpoint
+          AND user_id = :user_id
     """)
 
-    await session.execute(query, {"endpoint": endpoint})
+    await session.execute(query, {"endpoint": endpoint, "user_id": str(current_user.id)})
     await session.commit()
 
     return None

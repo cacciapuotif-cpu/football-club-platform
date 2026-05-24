@@ -56,7 +56,7 @@ class TrainingSession(SQLModel, table=True):
     actual_intensity_avg: float | None = Field(default=None)  # From RPE
 
     # Video
-    video_id: UUID | None = Field(default=None, foreign_key="videos.id", index=True)
+    video_id: UUID | None = Field(default=None, foreign_key="video_assets.id", index=True)
 
     # GPS/Physical metrics from session
     distance_m: float | None = Field(default=None, ge=0)

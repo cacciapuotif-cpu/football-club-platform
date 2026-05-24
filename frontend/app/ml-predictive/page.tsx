@@ -37,6 +37,14 @@ function getRiskConfig(probability: number) {
   return { label: 'Alto', accent: 'var(--ng-red-600)', bg: 'var(--ng-red-50)', border: '#F7C1C1' }
 }
 
+function getFrameworkLabel(modelVersion?: string | null) {
+  const normalized = modelVersion?.toLowerCase() || ''
+  if (normalized.includes('pytorch')) return 'PyTorch'
+  if (normalized.includes('sklearn')) return 'scikit-learn'
+  if (normalized.includes('lgbm') || normalized.includes('lightgbm')) return 'LightGBM'
+  return 'n/d'
+}
+
 export default function MLPredictivePage() {
   const [players, setPlayers] = useState<Player[]>([])
   const [selectedPlayerId, setSelectedPlayerId] = useState('')
@@ -101,12 +109,16 @@ export default function MLPredictivePage() {
     [players, selectedPlayerId],
   )
 
+  const effectiveModelVersion = prediction?.model_version || modelStatus?.model_version || null
+  const frameworkLabel = getFrameworkLabel(effectiveModelVersion)
+  const runtimeLabel = modelStatus?.model_available ? 'runtime PyTorch attivo' : 'modello non disponibile'
+
   const metrics = [
-    { label: 'Framework', value: 'sklearn' },
-    { label: 'MAE', value: '0.770' },
-    { label: 'R²', value: '0.520' },
+    { label: 'Framework', value: frameworkLabel },
+    { label: 'Model version', value: effectiveModelVersion || 'n/d' },
+    { label: 'Feature count', value: modelStatus ? String(modelStatus.feature_count) : 'n/d' },
     {
-      label: 'Training date',
+      label: 'Prediction date',
       value: prediction?.prediction_date ? new Date(prediction.prediction_date).toLocaleDateString('it-IT') : 'n/d',
     },
   ]
@@ -164,7 +176,7 @@ export default function MLPredictivePage() {
             </span>
           </div>
           <p style={{ marginTop: 6, fontSize: 13, color: 'var(--ng-gray-400)' }}>
-            Modello wellness reale con explainability per rischio overload a 30/60/90 giorni.
+            Endpoint attivo: wellness prediction runtime con feature reali e explainability del rischio overload.
           </p>
         </div>
         <select className="ng-select" value={selectedPlayerId} onChange={(event) => setSelectedPlayerId(event.target.value)} style={{ minWidth: 260 }}>
@@ -184,6 +196,26 @@ export default function MLPredictivePage() {
         </div>
       ) : null}
 
+      <div
+        className="ng-card"
+        style={{
+          marginBottom: 24,
+          padding: 14,
+          borderColor: modelStatus?.model_available ? '#C0DD97' : '#FAC775',
+          background: modelStatus?.model_available ? 'var(--ng-green-50)' : 'var(--ng-amber-50)',
+          color: 'var(--ng-gray-900)',
+        }}
+      >
+        <div style={{ fontSize: 12, fontWeight: 600 }}>
+          Runtime ML
+        </div>
+        <div style={{ marginTop: 6, fontSize: 12, color: 'var(--ng-gray-600)' }}>
+          {runtimeLabel}
+          {effectiveModelVersion ? ` · ${effectiveModelVersion}` : ''}
+          {modelStatus?.message ? ` · ${modelStatus.message}` : ''}
+        </div>
+      </div>
+
       <section className="ng-grid-4" style={{ marginBottom: 24 }}>
         {metrics.map((item) => (
           <article key={item.label} style={{ background: 'var(--ng-green-50)', borderRadius: 8, padding: '14px 16px' }}>
@@ -193,21 +225,14 @@ export default function MLPredictivePage() {
             </div>
             {item.label === 'Framework' && modelStatus ? (
               <div style={{ marginTop: 8, fontSize: 11, color: 'var(--ng-gray-400)' }}>
-                {modelStatus.model_available ? 'Modello disponibile' : 'Fallback attivo'}
+                {modelStatus.model_available ? 'Derivato dalla model version esposta dal backend' : 'Backend senza modello caricato'}
               </div>
             ) : null}
           </article>
         ))}
       </section>
 
-      <section
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr) 340px',
-          gap: 24,
-          alignItems: 'start',
-        }}
-      >
+      <section className="ng-ml-main">
         <div style={{ display: 'grid', gap: 12 }}>
           {players.slice(0, 6).map((player, index) => {
             const probability =

@@ -71,6 +71,7 @@ async def get_or_create_organization(session: AsyncSession) -> Organization:
     org = Organization(
         id=uuid4(),
         name="Demo Football Club",
+        slug="demo-fc",
         website="https://demo.club",
     )
     session.add(org)

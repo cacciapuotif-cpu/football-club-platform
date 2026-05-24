@@ -96,7 +96,7 @@ class VideoEvent(SQLModel, table=True):
     __tablename__ = "video_events"
 
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    video_id: UUID = Field(foreign_key="videos.id", index=True)
+    video_id: UUID = Field(foreign_key="video_assets.id", index=True)
     player_id: UUID | None = Field(default=None, foreign_key="players.id", index=True)
 
     # Event

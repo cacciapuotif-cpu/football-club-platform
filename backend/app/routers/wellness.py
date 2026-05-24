@@ -7,6 +7,7 @@ from typing import Annotated, Iterable
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,6 +27,7 @@ from app.models.sessions_wellness import (
 from app.models.player import Player
 from app.models.team import Team
 from app.models.user import User
+from app.models.wellness import WellnessData
 from app.schemas.sessions_wellness import (
     AthleteContextResponse,
     AthleteHeatmapCell,
@@ -44,6 +46,60 @@ from app.schemas.sessions_wellness import (
 router = APIRouter()
 
 
+class WellnessEntryResponse(BaseModel):
+    id: UUID
+    date: date
+    player_id: UUID
+    sleep_hours: float | None = None
+    sleep_quality: int | None = None
+    sleep_start_hhmm: str | None = None
+    wake_time_hhmm: str | None = None
+    hrv_ms: float | None = None
+    resting_hr_bpm: int | None = None
+    body_weight_kg: float | None = None
+    doms_rating: int | None = None
+    fatigue_rating: int | None = None
+    stress_rating: int | None = None
+    mood_rating: int | None = None
+    motivation_rating: int | None = None
+    hydration_rating: int | None = None
+    hydration_pct: float | None = None
+    srpe: int | None = None
+    session_duration_min: int | None = None
+    training_load: float | None = None
+    notes: str | None = None
+
+    class Config:
+        from_attributes = True
+
+
+class WellnessEntryUpdate(BaseModel):
+    date: date
+    player_id: UUID
+    sleep_hours: float | None = None
+    sleep_quality: int | None = None
+    sleep_start_hhmm: str | None = None
+    wake_time_hhmm: str | None = None
+    hrv_ms: float | None = None
+    resting_hr_bpm: int | None = None
+    body_weight_kg: float | None = None
+    doms_rating: int | None = None
+    fatigue_rating: int | None = None
+    stress_rating: int | None = None
+    mood_rating: int | None = None
+    motivation_rating: int | None = None
+    hydration_rating: int | None = None
+    hydration_pct: float | None = None
+    srpe: int | None = None
+    session_duration_min: int | None = None
+    training_load: float | None = None
+    notes: str | None = None
+
+
+class WellnessEntryCreate(WellnessEntryUpdate):
+    pass
+
+
 def _day_bounds(target: date) -> tuple[datetime, datetime]:
     start = datetime.combine(target, datetime.min.time(), tzinfo=timezone.utc)
     end = start + timedelta(days=1)
@@ -60,6 +116,93 @@ async def _fetch_athletes_for_players(
         Athlete.player_id.in_(list(player_ids)),
     )
     return list((await session.execute(stmt)).scalars().all())
+
+
+@router.get(
+    "/",
+    response_model=list[WellnessEntryResponse],
+    summary="List wellness entries",
+)
+async def list_wellness_entries(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    player_id: UUID | None = Query(None),
+    team_id: UUID | None = Query(None),
+    date_from: date | None = Query(None),
+    date_to: date | None = Query(None),
+    limit: int = Query(100, ge=1, le=500),
+) -> list[WellnessEntryResponse]:
+    stmt = select(WellnessData).where(
+        WellnessData.organization_id == current_user.organization_id,
+    )
+
+    if team_id is not None:
+        stmt = stmt.join(Player, Player.id == WellnessData.player_id).where(
+            Player.team_id == team_id,
+            Player.organization_id == current_user.organization_id,
+        )
+    if player_id is not None:
+        stmt = stmt.where(WellnessData.player_id == player_id)
+    if date_from is not None:
+        stmt = stmt.where(WellnessData.date >= date_from)
+    if date_to is not None:
+        stmt = stmt.where(WellnessData.date <= date_to)
+
+    stmt = stmt.order_by(WellnessData.date.desc()).limit(limit)
+    result = await session.execute(stmt)
+    return [WellnessEntryResponse.model_validate(entry) for entry in result.scalars().all()]
+
+
+@router.post(
+    "/",
+    response_model=WellnessEntryResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create wellness entry",
+)
+async def create_wellness_entry(
+    payload: WellnessEntryCreate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> WellnessEntryResponse:
+    player_stmt = select(Player).where(
+        Player.id == payload.player_id,
+        Player.organization_id == current_user.organization_id,
+    )
+    player = (await session.execute(player_stmt)).scalar_one_or_none()
+    if not player:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found")
+
+    training_load = payload.training_load
+    if training_load is None and payload.srpe is not None and payload.session_duration_min is not None:
+        training_load = float(payload.srpe * payload.session_duration_min)
+
+    entry = WellnessData(
+        date=payload.date,
+        player_id=payload.player_id,
+        sleep_hours=payload.sleep_hours,
+        sleep_quality=payload.sleep_quality,
+        sleep_start_hhmm=payload.sleep_start_hhmm,
+        wake_time_hhmm=payload.wake_time_hhmm,
+        hrv_ms=payload.hrv_ms,
+        resting_hr_bpm=payload.resting_hr_bpm,
+        body_weight_kg=payload.body_weight_kg,
+        doms_rating=payload.doms_rating,
+        fatigue_rating=payload.fatigue_rating,
+        stress_rating=payload.stress_rating,
+        mood_rating=payload.mood_rating,
+        motivation_rating=payload.motivation_rating,
+        hydration_rating=payload.hydration_rating,
+        hydration_pct=payload.hydration_pct,
+        srpe=payload.srpe,
+        session_duration_min=payload.session_duration_min,
+        training_load=training_load,
+        notes=payload.notes,
+        organization_id=current_user.organization_id,
+    )
+    session.add(entry)
+    await session.commit()
+    await session.refresh(entry)
+    return WellnessEntryResponse.model_validate(entry)
 
 
 @router.get(
@@ -101,34 +244,42 @@ async def get_team_heatmap(
     if not athletes:
         return TeamWellnessHeatmap(team_id=team_id, date=target_date, cells=cells)
 
+    lookback_start = day_start - timedelta(days=45)
+
     readiness_stmt = select(Feature).where(
         Feature.tenant_id == current_user.organization_id,
         Feature.athlete_id.in_(athlete_ids),
         Feature.feature_name == "readiness_score",
-        Feature.event_ts >= day_start,
+        Feature.event_ts >= lookback_start,
         Feature.event_ts < day_end,
-    )
+    ).order_by(Feature.event_ts.desc())
     readiness_rows = list((await session.execute(readiness_stmt)).scalars().all())
-    readiness_map = {(row.athlete_id, row.feature_name): row for row in readiness_rows}
+    readiness_map = {}
+    for row in readiness_rows:
+        readiness_map.setdefault((row.athlete_id, row.feature_name), row)
 
     prev_stmt = select(Feature).where(
         Feature.tenant_id == current_user.organization_id,
         Feature.athlete_id.in_(athlete_ids),
         Feature.feature_name == "readiness_score",
-        Feature.event_ts >= prev_start,
+        Feature.event_ts >= lookback_start,
         Feature.event_ts < prev_end,
-    )
+    ).order_by(Feature.event_ts.desc())
     prev_rows = list((await session.execute(prev_stmt)).scalars().all())
-    prev_map = {(row.athlete_id, row.feature_name): row for row in prev_rows}
+    prev_map = {}
+    for row in prev_rows:
+        prev_map.setdefault((row.athlete_id, row.feature_name), row)
 
     predictions_stmt = select(Prediction).where(
         Prediction.tenant_id == current_user.organization_id,
         Prediction.athlete_id.in_(athlete_ids),
-        Prediction.event_ts >= day_start,
+        Prediction.event_ts >= lookback_start,
         Prediction.event_ts < day_end,
-    )
+    ).order_by(Prediction.event_ts.desc())
     prediction_rows = list((await session.execute(predictions_stmt)).scalars().all())
-    prediction_map = {row.athlete_id: row for row in prediction_rows}
+    prediction_map = {}
+    for row in prediction_rows:
+        prediction_map.setdefault(row.athlete_id, row)
 
     alerts_stmt = select(Alert).where(
         Alert.tenant_id == current_user.organization_id,
@@ -180,6 +331,79 @@ async def get_team_heatmap(
         )
 
     return TeamWellnessHeatmap(team_id=team_id, date=target_date, cells=cells)
+
+
+@router.get(
+    "/{entry_id}",
+    response_model=WellnessEntryResponse,
+    summary="Get wellness entry",
+)
+async def get_wellness_entry(
+    entry_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> WellnessEntryResponse:
+    stmt = select(WellnessData).where(
+        WellnessData.id == entry_id,
+        WellnessData.organization_id == current_user.organization_id,
+    )
+    entry = (await session.execute(stmt)).scalar_one_or_none()
+    if not entry:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wellness entry not found")
+    return WellnessEntryResponse.model_validate(entry)
+
+
+@router.patch(
+    "/{entry_id}",
+    response_model=WellnessEntryResponse,
+    summary="Update wellness entry",
+)
+async def update_wellness_entry(
+    entry_id: UUID,
+    payload: WellnessEntryUpdate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> WellnessEntryResponse:
+    player_stmt = select(Player).where(
+        Player.id == payload.player_id,
+        Player.organization_id == current_user.organization_id,
+    )
+    player = (await session.execute(player_stmt)).scalar_one_or_none()
+    if not player:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found")
+
+    stmt = select(WellnessData).where(
+        WellnessData.id == entry_id,
+        WellnessData.organization_id == current_user.organization_id,
+    )
+    entry = (await session.execute(stmt)).scalar_one_or_none()
+    if not entry:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wellness entry not found")
+
+    entry.date = payload.date
+    entry.player_id = payload.player_id
+    entry.sleep_hours = payload.sleep_hours
+    entry.sleep_quality = payload.sleep_quality
+    entry.sleep_start_hhmm = payload.sleep_start_hhmm
+    entry.wake_time_hhmm = payload.wake_time_hhmm
+    entry.hrv_ms = payload.hrv_ms
+    entry.resting_hr_bpm = payload.resting_hr_bpm
+    entry.body_weight_kg = payload.body_weight_kg
+    entry.doms_rating = payload.doms_rating
+    entry.fatigue_rating = payload.fatigue_rating
+    entry.stress_rating = payload.stress_rating
+    entry.mood_rating = payload.mood_rating
+    entry.motivation_rating = payload.motivation_rating
+    entry.hydration_rating = payload.hydration_rating
+    entry.hydration_pct = payload.hydration_pct
+    entry.srpe = payload.srpe
+    entry.session_duration_min = payload.session_duration_min
+    entry.training_load = payload.training_load
+    entry.notes = payload.notes
+
+    await session.commit()
+    await session.refresh(entry)
+    return WellnessEntryResponse.model_validate(entry)
 
 
 @router.get(

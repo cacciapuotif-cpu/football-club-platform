@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { API_URL } from '@/lib/api'
 
 type FormStep = 1 | 2 | 3 | 4 | 5
 
@@ -234,7 +235,7 @@ export default function NewSessionCompletePage() {
         }
       }
 
-      const response = await fetch('http://localhost:8000/api/v1/sessions', {
+      const response = await fetch(`${API_URL}/sessions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

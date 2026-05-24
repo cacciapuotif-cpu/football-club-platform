@@ -6,12 +6,9 @@
 import axios from 'axios';
 import { API_URL as versionedBaseUrl } from './api';
 
-// Determine base URL:
-// - If NEXT_PUBLIC_API_URL is set, use it (development mode with direct backend access)
-// - Otherwise, use relative URLs (production mode with nginx reverse proxy)
-const envApiUrl = process.env.NEXT_PUBLIC_API_URL;
-const useRelativeUrls = !envApiUrl || envApiUrl === '';
-const base = useRelativeUrls ? '/api/v1' : versionedBaseUrl.replace(/\/+$/, '');
+// Always resolve the base through lib/api so browser-side hostname overrides apply
+// consistently across fetch() and axios consumers.
+const base = versionedBaseUrl.replace(/\/+$/, '');
 
 // Create axios instance with normalized baseURL
 export const http = axios.create({

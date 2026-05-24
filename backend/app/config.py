@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     # Frontend should use port 3000 (FCP_WEB_PORT=3000)
     SKIP_AUTH: bool = False
 
-    ALLOWED_ORIGINS: list[str] = Field(default=["http://localhost:3000", "http://localhost:8000"])
+    ALLOWED_ORIGINS: list[str] = Field(default=["http://localhost:3000", "http://localhost:8000", "http://100.100.49.54:3000", "http://100.100.49.54:8000"])
     CORS_ALLOW_CREDENTIALS: bool = True
     CORS_MAX_AGE: int = 3600
 
@@ -109,6 +109,7 @@ class Settings(BaseSettings):
 
     # Machine Learning
     USE_NEW_MODEL: bool = False
+    ENABLE_LEGACY_ML_DEMO_ROUTES: bool = False
     ML_MODEL_VERSION: str = "1.0.0"
     ML_RETRAIN_MIN_SAMPLES: int = 100
     ML_DRIFT_PSI_WARN: float = 0.1

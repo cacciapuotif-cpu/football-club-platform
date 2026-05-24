@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import { Season } from '@/types/team'
+import { API_URL } from '@/lib/api'
 
 export default function EditTeamPage() {
   const router = useRouter()
@@ -38,7 +39,7 @@ export default function EditTeamPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch(`http://localhost:8000/api/v1/teams/${teamId}`, {
+      const response = await fetch(`${API_URL}/teams/${teamId}`, {
         headers,
       })
 
@@ -71,7 +72,7 @@ export default function EditTeamPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch('http://localhost:8000/api/v1/teams/seasons/', {
+      const response = await fetch(`${API_URL}/teams/seasons/`, {
         headers,
       })
 
@@ -123,7 +124,7 @@ export default function EditTeamPage() {
         payload.season_id = formData.season_id
       }
 
-      const response = await fetch(`http://localhost:8000/api/v1/teams/${teamId}`, {
+      const response = await fetch(`${API_URL}/teams/${teamId}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify(payload),

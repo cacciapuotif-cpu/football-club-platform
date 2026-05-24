@@ -1,5 +1,9 @@
 "use client";
 
+// Legacy analytics component:
+// this file still relies on the old analytics summary contract and is not part
+// of the modern PyTorch-backed route path.
+
 import React, { useEffect, useState } from "react";
 import {
   Radar,

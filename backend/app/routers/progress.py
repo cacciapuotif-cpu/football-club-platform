@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import select
 
 from app.database import get_session
 from app.analytics.training_load import (
@@ -23,6 +24,11 @@ from app.analytics.readiness import (
     calculate_baseline_28d,
 )
 from app.analytics.alerts import generate_alerts
+from app.dependencies import get_current_user
+from app.models.player import Player
+from app.models.sessions_wellness import Athlete, Session, SessionParticipation
+from app.models.user import User, UserRole
+from app.models.wellness import WellnessData
 
 router = APIRouter()
 
@@ -43,6 +49,50 @@ DEFAULT_MATCH_METRICS = [
     "pass_accuracy", "pass_completed", "duels_won", "touches", 
     "dribbles_success", "interceptions", "tackles", "shots_on_target"
 ]
+
+WELLNESS_DATA_FIELD_MAP = {
+    "sleep_quality": "sleep_quality",
+    "sleep_hours": "sleep_hours",
+    "stress": "stress_rating",
+    "fatigue": "fatigue_rating",
+    "soreness": "doms_rating",
+    "doms": "doms_rating",
+    "mood": "mood_rating",
+    "motivation": "motivation_rating",
+    "hydration": "hydration_rating",
+    "body_weight_kg": "body_weight_kg",
+    "resting_hr_bpm": "resting_hr_bpm",
+    "hrv_ms": "hrv_ms",
+    "srpe": "srpe",
+    "training_load": "training_load",
+}
+
+
+async def _ensure_player_access(
+    session: AsyncSession,
+    current_user: User,
+    player_id: UUID,
+) -> Player:
+    result = await session.execute(
+        select(Player).where(
+            Player.id == player_id,
+            Player.organization_id == current_user.organization_id,
+        )
+    )
+    player = result.scalar_one_or_none()
+    if not player:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Player {player_id} not found",
+        )
+
+    if current_user.role == UserRole.PLAYER and current_user.player_id != player_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Players can only access their own progress data",
+        )
+
+    return player
 
 
 class ProgressSeriesPoint(BaseModel):
@@ -109,6 +159,56 @@ class PlayerOverviewResponse(BaseModel):
     data_quality_issues: int = 0
 
 
+async def _get_player_athlete_id(session: AsyncSession, player_id: UUID) -> UUID | None:
+    athlete_query = text("""
+        SELECT athlete_id
+        FROM athletes
+        WHERE player_id = :player_id
+        LIMIT 1
+    """)
+    athlete_result = await session.execute(athlete_query, {"player_id": player_id})
+    return athlete_result.scalar_one_or_none()
+
+
+async def _fetch_progress_rows_from_wellness_data(
+    session: AsyncSession,
+    player_id: UUID,
+    metric_list: list[str],
+    bucket_sql: str,
+    date_from: date,
+    date_to: date,
+):
+    fallback_metrics = [metric for metric in metric_list if metric in WELLNESS_DATA_FIELD_MAP]
+    if not fallback_metrics:
+        return []
+
+    metric_cases = []
+    for metric in fallback_metrics:
+        field_name = WELLNESS_DATA_FIELD_MAP[metric]
+        metric_cases.append(f"AVG({field_name}) AS {metric}")
+
+    fallback_query = text(f"""
+        SELECT
+            DATE_TRUNC('{bucket_sql}', date::timestamp)::date AS bucket_start,
+            {", ".join(metric_cases)}
+        FROM wellness_data
+        WHERE player_id = :player_id
+          AND date BETWEEN :date_from AND :date_to
+        GROUP BY bucket_start
+        ORDER BY bucket_start ASC
+    """)
+
+    result = await session.execute(
+        fallback_query,
+        {
+            "player_id": player_id,
+            "date_from": date_from,
+            "date_to": date_to,
+        },
+    )
+    return result.fetchall()
+
+
 @router.get("/players/{player_id}/progress", response_model=WellnessProgressResponse)
 async def get_player_progress(
     player_id: UUID,
@@ -118,12 +218,15 @@ async def get_player_progress(
     families: Optional[str] = Query(None, description="Comma-separated family names (wellness, training, match, tactical)"),
     metrics: Optional[str] = Query(None, description="Comma-separated metric keys"),
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get player progress metrics aggregated by time bucket.
     
     Returns EAV metrics grouped by time period with flexible family filtering.
     """
+    await _ensure_player_access(session, current_user, player_id)
+
     # Default date range: last 90 days
     if date_to is None:
         date_to = date.today()
@@ -274,6 +377,15 @@ async def get_player_progress(
         }
     )
     rows = result.fetchall()
+    if not rows:
+        rows = await _fetch_progress_rows_from_wellness_data(
+            session=session,
+            player_id=player_id,
+            metric_list=metric_list,
+            bucket_sql=bucket_sql,
+            date_from=date_from,
+            date_to=date_to,
+        )
     
     # Query sRPE by bucket
     srpe_query = text(f"""
@@ -344,8 +456,8 @@ async def get_player_progress(
         series.append(ProgressSeriesPoint(**bucket_data))
         prev_bucket_data = bucket_data
     
-    return ProgressResponse(
-        bucket=bucket,
+    return WellnessProgressResponse(
+        bucket=bucket_name,
         date_from=date_from,
         date_to=date_to,
         series=series,
@@ -358,6 +470,7 @@ async def get_training_load(
     window_short: int = Query(7, ge=1, le=14, description="Short window for acute load (days)"),
     window_long: int = Query(28, ge=7, le=56, description="Long window for chronic load (days)"),
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get training load with ACWR (Acute:Chronic Workload Ratio).
@@ -368,125 +481,86 @@ async def get_training_load(
     - ACWR = acute / chronic
     - Flags: high if ACWR > 1.5, low if ACWR < 0.8
     """
-    # Get daily sRPE for last window_long + buffer
+    await _ensure_player_access(session, current_user, player_id)
+
     date_from = date.today() - timedelta(days=window_long + 7)
     date_to = date.today()
-    
-    query = text("""
-        WITH daily_srpe AS (
-            SELECT
-                ts.session_date::date AS date,
-                COALESCE(SUM(ta.rpe_post * ta.minutes), 0) AS srpe
-            FROM training_attendance ta
-            JOIN training_sessions ts ON ts.id = ta.training_session_id
-            WHERE ta.player_id = :player_id
-              AND ts.session_date::date BETWEEN :date_from AND :date_to
-              AND ta.status = 'present'
-              AND ta.rpe_post IS NOT NULL
-              AND ta.minutes IS NOT NULL
-            GROUP BY ts.session_date::date
-        ),
-        all_days AS (
-            SELECT generate_series(:date_from::date, :date_to::date, '1 day'::interval)::date AS date
-        ),
-        filled_srpe AS (
-            SELECT
-                ad.date,
-                COALESCE(ds.srpe, 0) AS srpe
-            FROM all_days ad
-            LEFT JOIN daily_srpe ds ON ds.date = ad.date
-        ),
-        with_rolling AS (
-            SELECT
-                date,
-                srpe,
-                AVG(srpe) OVER (
-                    ORDER BY date
-                    ROWS BETWEEN :acute_rows PRECEDING AND CURRENT ROW
-                ) AS acute,
-                AVG(srpe) OVER (
-                    ORDER BY date
-                    ROWS BETWEEN :chronic_rows PRECEDING AND CURRENT ROW
-                ) AS chronic
-            FROM filled_srpe
-        )
+
+    session_loads_query = text("""
+        SELECT
+            s.start_ts::date AS date,
+            COALESCE(SUM(sp.load), 0) AS srpe
+        FROM session_participation sp
+        JOIN sessions s ON s.session_id = sp.session_id
+        JOIN athletes a ON a.athlete_id = sp.athlete_id
+        WHERE a.player_id = :player_id
+          AND s.start_ts::date BETWEEN :date_from AND :date_to
+        GROUP BY s.start_ts::date
+    """)
+    wellness_loads_query = text("""
         SELECT
             date,
-            srpe,
-            CASE WHEN acute >= :min_acute_rows THEN acute ELSE NULL END AS acute,
-            CASE WHEN chronic >= :min_chronic_rows THEN chronic ELSE NULL END AS chronic,
-            CASE
-                WHEN chronic >= :min_chronic_rows AND chronic > 0
-                THEN acute / chronic
-                ELSE NULL
-            END AS acwr
-        FROM with_rolling
-        WHERE date >= :date_from + :chronic_days
-        ORDER BY date ASC
+            COALESCE(SUM(training_load), 0) AS srpe
+        FROM wellness_data
+        WHERE player_id = :player_id
+          AND date BETWEEN :date_from AND :date_to
+          AND training_load IS NOT NULL
+        GROUP BY date
     """)
-    
-    acute_rows = window_short - 1  # ROWS BETWEEN is inclusive
-    chronic_rows = window_long - 1
-    min_acute_rows = max(window_short - 2, 1)  # Allow some missing days
-    min_chronic_rows = max(window_long - 5, 1)
-    
-    result = await session.execute(
-        query,
-        {
-            "player_id": player_id,
-            "date_from": date_from,
-            "date_to": date_to,
-            "acute_rows": acute_rows,
-            "chronic_rows": chronic_rows,
-            "min_acute_rows": min_acute_rows,
-            "min_chronic_rows": min_chronic_rows,
-            "chronic_days": window_long,
-        }
+
+    session_result = await session.execute(
+        session_loads_query,
+        {"player_id": player_id, "date_from": date_from, "date_to": date_to},
     )
-    
-    rows = result.fetchall()
+    wellness_result = await session.execute(
+        wellness_loads_query,
+        {"player_id": player_id, "date_from": date_from, "date_to": date_to},
+    )
+
+    load_map: dict[date, float] = {}
+    for point_date, srpe in session_result.fetchall():
+        load_map[point_date] = float(srpe or 0)
+
+    for point_date, srpe in wellness_result.fetchall():
+        if point_date not in load_map or load_map[point_date] == 0:
+            load_map[point_date] = float(srpe or 0)
+
+    daily_srpe_list: list[tuple[date, float]] = []
+    cursor = date_from
+    while cursor <= date_to:
+        daily_srpe_list.append((cursor, round(load_map.get(cursor, 0.0), 2)))
+        cursor += timedelta(days=1)
+
+    acwr_map = dict(calculate_acwr_rolling(daily_srpe_list, window_short, window_long))
+    monotony_weekly = calculate_monotony_weekly(daily_srpe_list)
+    strain_weekly = calculate_strain_weekly(daily_srpe_list, monotony_weekly)
+
     series = []
     flags = []
-    
-    # Build daily_srpe list for analytics calculations
-    daily_srpe_list = []
-    for row in rows:
-        point_date = row[0]
-        srpe_val = float(row[1])
-        daily_srpe_list.append((point_date, srpe_val))
-        
-        acute_val = float(row[2]) if row[2] is not None else None
-        chronic_val = float(row[3]) if row[3] is not None else None
-        acwr_val = float(row[4]) if row[4] is not None else None
-        
+    for index, (point_date, srpe_val) in enumerate(daily_srpe_list):
+        if index < window_long - 1:
+            continue
+
+        short_values = [value for _, value in daily_srpe_list[max(0, index - window_short + 1):index + 1]]
+        long_values = [value for _, value in daily_srpe_list[max(0, index - window_long + 1):index + 1]]
+        acute_val = round(sum(short_values) / len(short_values), 2) if len(short_values) >= max(window_short - 2, 1) else None
+        chronic_val = round(sum(long_values) / len(long_values), 2) if len(long_values) >= max(window_long - 5, 1) else None
+        acwr_val = acwr_map.get(point_date)
+
         series.append(TrainingLoadPoint(
             date=point_date,
             srpe=srpe_val,
             acute=acute_val,
             chronic=chronic_val,
-            acwr=acwr_val,
+            acwr=round(acwr_val, 3) if acwr_val is not None else None,
         ))
-        
-        # Generate flags
+
         if acwr_val is not None:
             if acwr_val > 1.5:
-                flags.append({
-                    "date": point_date.isoformat(),
-                    "risk": "high",
-                    "reason": f"acwr>{acwr_val:.2f}"
-                })
+                flags.append({"date": point_date.isoformat(), "risk": "high", "reason": f"acwr>{acwr_val:.2f}"})
             elif acwr_val < 0.8:
-                flags.append({
-                    "date": point_date.isoformat(),
-                    "risk": "low",
-                    "reason": f"acwr<{acwr_val:.2f}"
-                })
+                flags.append({"date": point_date.isoformat(), "risk": "low", "reason": f"acwr<{acwr_val:.2f}"})
     
-    # Calculate Monotony and Strain
-    monotony_weekly = calculate_monotony_weekly(daily_srpe_list)
-    strain_weekly = calculate_strain_weekly(daily_srpe_list, monotony_weekly)
-    
-    # Get latest ACWR
     acwr_latest = None
     if series:
         latest_point = series[-1]
@@ -526,6 +600,7 @@ async def get_player_overview(
     player_id: UUID,
     period: Literal["7d", "28d", "30d", "90d"] = Query("28d", alias="period"),
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get player overview with KPIs and data completeness.
@@ -536,12 +611,15 @@ async def get_player_overview(
     - Training session counts
     - Average sRPE for 7d and 28d
     """
+    await _ensure_player_access(session, current_user, player_id)
+
     # Map period to days
     period_map = {"7d": 7, "28d": 28, "30d": 30, "90d": 90}
     window_days = period_map.get(period, 28)
     date_from = date.today() - timedelta(days=window_days)
     
-    # Wellness days with data
+    athlete_id = await _get_player_athlete_id(session, player_id)
+
     wellness_query = text("""
         SELECT COUNT(DISTINCT date)::int
         FROM wellness_sessions
@@ -553,6 +631,18 @@ async def get_player_overview(
         {"player_id": player_id, "date_from": date_from}
     )
     wellness_days_with_data = wellness_result.scalar() or 0
+    if wellness_days_with_data == 0:
+        fallback_wellness_query = text("""
+            SELECT COUNT(DISTINCT date)::int
+            FROM wellness_data
+            WHERE player_id = :player_id
+              AND date >= :date_from
+        """)
+        fallback_wellness_result = await session.execute(
+            fallback_wellness_query,
+            {"player_id": player_id, "date_from": date_from},
+        )
+        wellness_days_with_data = fallback_wellness_result.scalar() or 0
     wellness_completeness_pct = round((wellness_days_with_data / window_days) * 100, 1) if window_days > 0 else 0
     
     # Last wellness values
@@ -578,6 +668,25 @@ async def get_player_overview(
     last_values = {
         row[0]: float(row[1]) for row in last_values_result.fetchall()
     }
+    if not last_values:
+        fallback_last_values_query = text("""
+            SELECT *
+            FROM wellness_data
+            WHERE player_id = :player_id
+              AND date >= :date_from
+            ORDER BY date DESC
+            LIMIT 1
+        """)
+        fallback_last_values_result = await session.execute(
+            fallback_last_values_query,
+            {"player_id": player_id, "date_from": date_from},
+        )
+        fallback_row = fallback_last_values_result.mappings().first()
+        if fallback_row:
+            for metric_key, field_name in WELLNESS_DATA_FIELD_MAP.items():
+                metric_value = fallback_row.get(field_name)
+                if metric_value is not None:
+                    last_values[metric_key] = float(metric_value)
     
     # Ensure all default metrics are in last_values (with None if missing)
     for metric in DEFAULT_WELLNESS_METRICS:
@@ -601,6 +710,34 @@ async def get_player_overview(
     training_row = training_result.fetchone()
     training_sessions = training_row[0] if training_row else 0
     present_count = training_row[1] if training_row else 0
+    if training_sessions == 0 and athlete_id is not None:
+        fallback_training_query = text("""
+            SELECT COUNT(DISTINCT sp.session_id)::int
+            FROM session_participation sp
+            JOIN sessions s ON s.session_id = sp.session_id
+            WHERE sp.athlete_id = :athlete_id
+              AND s.start_ts::date >= :date_from
+        """)
+        fallback_training_result = await session.execute(
+            fallback_training_query,
+            {"athlete_id": athlete_id, "date_from": date_from},
+        )
+        training_sessions = fallback_training_result.scalar() or 0
+        present_count = training_sessions
+    if training_sessions == 0:
+        fallback_training_from_wellness_query = text("""
+            SELECT COUNT(DISTINCT date)::int
+            FROM wellness_data
+            WHERE player_id = :player_id
+              AND date >= :date_from
+              AND training_load IS NOT NULL
+        """)
+        fallback_training_from_wellness_result = await session.execute(
+            fallback_training_from_wellness_query,
+            {"player_id": player_id, "date_from": date_from},
+        )
+        training_sessions = fallback_training_from_wellness_result.scalar() or 0
+        present_count = training_sessions
     
     # Average sRPE last 7d
     srpe_7d_query = text("""
@@ -682,6 +819,20 @@ async def get_player_overview(
         {"player_id": player_id, "date_from": date_from}
     )
     matches = match_result.scalar() or 0
+    if matches == 0 and athlete_id is not None:
+        fallback_match_query = text("""
+            SELECT COUNT(DISTINCT sp.session_id)::int
+            FROM session_participation sp
+            JOIN sessions s ON s.session_id = sp.session_id
+            WHERE sp.athlete_id = :athlete_id
+              AND s.type = 'match'
+              AND s.start_ts::date >= :date_from
+        """)
+        fallback_match_result = await session.execute(
+            fallback_match_query,
+            {"athlete_id": athlete_id, "date_from": date_from},
+        )
+        matches = fallback_match_result.scalar() or 0
     match_completeness_pct = round((matches / max(window_days // 7, 1)) * 100, 1) if window_days > 0 else 0  # Approx 1 match per week
     family_completeness.append(FamilyCompleteness(
         family="match",
@@ -694,26 +845,47 @@ async def get_player_overview(
     metric_summaries = []
     for metric_key, metric_value in last_values.items():
         if metric_value is not None:
-            # Get avg, min, max for this metric in the period
-            stats_query = text("""
-                SELECT
-                    AVG(metric_value) AS avg_val,
-                    MIN(metric_value) AS min_val,
-                    MAX(metric_value) AS max_val,
-                    COUNT(*) AS count
-                FROM wellness_metrics wm
-                JOIN wellness_sessions ws ON ws.id = wm.wellness_session_id
-                WHERE ws.player_id = :player_id
-                  AND ws.date >= :date_from
-                  AND wm.metric_key = :metric_key
-                  AND wm.validity = 'valid'
-            """)
-            stats_result = await session.execute(
-                stats_query,
-                {"player_id": player_id, "date_from": date_from, "metric_key": metric_key}
-            )
-            stats_row = stats_result.fetchone()
-            if stats_row and stats_row[3] > 0:  # count > 0
+            stats_row = None
+            if metric_key in DEFAULT_WELLNESS_METRICS:
+                stats_query = text("""
+                    SELECT
+                        AVG(metric_value) AS avg_val,
+                        MIN(metric_value) AS min_val,
+                        MAX(metric_value) AS max_val,
+                        COUNT(*) AS count
+                    FROM wellness_metrics wm
+                    JOIN wellness_sessions ws ON ws.id = wm.wellness_session_id
+                    WHERE ws.player_id = :player_id
+                      AND ws.date >= :date_from
+                      AND wm.metric_key = :metric_key
+                      AND wm.validity = 'valid'
+                """)
+                stats_result = await session.execute(
+                    stats_query,
+                    {"player_id": player_id, "date_from": date_from, "metric_key": metric_key}
+                )
+                stats_row = stats_result.fetchone()
+
+            if (not stats_row or not stats_row[3]) and metric_key in WELLNESS_DATA_FIELD_MAP:
+                field_name = WELLNESS_DATA_FIELD_MAP[metric_key]
+                fallback_stats_query = text(f"""
+                    SELECT
+                        AVG({field_name}) AS avg_val,
+                        MIN({field_name}) AS min_val,
+                        MAX({field_name}) AS max_val,
+                        COUNT({field_name}) AS count
+                    FROM wellness_data
+                    WHERE player_id = :player_id
+                      AND date >= :date_from
+                      AND {field_name} IS NOT NULL
+                """)
+                fallback_stats_result = await session.execute(
+                    fallback_stats_query,
+                    {"player_id": player_id, "date_from": date_from},
+                )
+                stats_row = fallback_stats_result.fetchone()
+
+            if stats_row and stats_row[3] > 0:
                 metric_summaries.append({
                     "metric_key": metric_key,
                     "current_value": metric_value,
@@ -751,6 +923,7 @@ async def get_training_metrics(
     date_to: Optional[date] = Query(None, alias="date_to"),
     metrics: Optional[str] = Query(None, description="Comma-separated training metric keys"),
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get training metrics aggregated by time bucket.
@@ -767,6 +940,7 @@ async def get_training_metrics(
         families="training",
         metrics=metrics,
         session=session,
+        current_user=current_user,
     )
 
 
@@ -778,6 +952,7 @@ async def get_match_metrics(
     date_to: Optional[date] = Query(None, alias="date_to"),
     metrics: Optional[str] = Query(None, description="Comma-separated match metric keys"),
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get match performance metrics aggregated by time bucket.
@@ -794,6 +969,7 @@ async def get_match_metrics(
         families="match,tactical",
         metrics=metrics,
         session=session,
+        current_user=current_user,
     )
 
 
@@ -836,12 +1012,15 @@ async def get_match_summary(
     date_from: Optional[date] = Query(None, alias="date_from"),
     date_to: Optional[date] = Query(None, alias="date_to"),
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get match summary with aggregated match and tactical metrics.
     
     Returns per-match statistics and period aggregates.
     """
+    await _ensure_player_access(session, current_user, player_id)
+
     # Default date range: last 90 days
     if date_to is None:
         date_to = date.today()
@@ -954,12 +1133,15 @@ async def get_player_readiness(
     date_from: Optional[date] = Query(None, alias="date_from"),
     date_to: Optional[date] = Query(None, alias="date_to"),
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get player readiness index (0-100) based on z-scores of wellness metrics.
     
     Uses 28-day rolling baseline for normalization.
     """
+    await _ensure_player_access(session, current_user, player_id)
+
     # Default date range: last 90 days
     if date_to is None:
         date_to = date.today()
@@ -1083,6 +1265,7 @@ async def get_player_alerts(
     date_from: Optional[date] = Query(None, alias="date_from"),
     date_to: Optional[date] = Query(None, alias="date_to"),
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get alerts for a player based on ACWR, Readiness, and outlier detection.
@@ -1092,6 +1275,8 @@ async def get_player_alerts(
     - risk_fatigue: Readiness < 40 for 3+ consecutive days
     - risk_outlier: |z-score| >= 2 for resting_hr_bpm, hrv_ms, soreness, mood
     """
+    await _ensure_player_access(session, current_user, player_id)
+
     # Default date range: last 90 days
     if date_to is None:
         date_to = date.today()
@@ -1130,6 +1315,7 @@ async def get_player_alerts(
         date_from=date_from,
         date_to=date_to,
         session=session,
+        current_user=current_user,
     )
     readiness_series = [(r.date, r.readiness) for r in readiness_endpoint.series]
     

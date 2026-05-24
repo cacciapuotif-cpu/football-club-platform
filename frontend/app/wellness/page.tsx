@@ -1,48 +1,200 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Grid2X2, LayoutList, Moon, Shield } from 'lucide-react'
+import { API_URL } from '@/lib/api'
+
+type PlayerRecord = {
+  id: string
+  first_name: string
+  last_name: string
+  role_primary?: string | null
+}
+
+type TeamRecord = {
+  id: string
+  name: string
+  category?: string | null
+}
+
+type WellnessEntry = {
+  id: string
+  date: string
+  player_id: string
+  sleep_hours: number | null
+  sleep_quality: number | null
+  fatigue_rating: number | null
+  stress_rating: number | null
+  mood_rating: number | null
+  hydration_rating: number | null
+  training_load: number | null
+}
 
 type WellnessRow = {
   id: string
   athlete: string
   role: string
+  date: string
   readiness: number
   wellness: number
   sleep: number
-  acwr: number
+  load: number
   status: 'optimal' | 'caution' | 'danger'
 }
-
-const players: WellnessRow[] = [
-  { id: '1', athlete: 'Luca Bianchi', role: 'DC', readiness: 88, wellness: 8.6, sleep: 8.1, acwr: 1.02, status: 'optimal' },
-  { id: '2', athlete: 'Marco Serra', role: 'CC', readiness: 73, wellness: 7.2, sleep: 7.0, acwr: 0.78, status: 'caution' },
-  { id: '3', athlete: 'Andrea Neri', role: 'ATT', readiness: 61, wellness: 6.4, sleep: 6.2, acwr: 1.49, status: 'danger' },
-  { id: '4', athlete: 'Davide Riva', role: 'TS', readiness: 91, wellness: 9.0, sleep: 8.4, acwr: 1.10, status: 'optimal' },
-  { id: '5', athlete: 'Simone Pini', role: 'POR', readiness: 76, wellness: 7.5, sleep: 7.4, acwr: 0.84, status: 'caution' },
-  { id: '6', athlete: 'Giacomo Ferri', role: 'TD', readiness: 58, wellness: 5.9, sleep: 5.8, acwr: 1.55, status: 'danger' },
-]
-
-const teamOptions = ['Prima Squadra', 'U19', 'U17']
 
 const statusConfig = {
   optimal: { label: 'Ottimale', accent: '#3B6D11', border: '#C0DD97', bg: '#EAF3DE' },
   caution: { label: 'Attenzione', accent: '#854F0B', border: '#FAC775', bg: '#FAEEDA' },
   danger: { label: 'Rischio', accent: '#A32D2D', border: '#F7C1C1', bg: '#FCEBEB' },
+} as const
+
+const roleLabels: Record<string, string> = {
+  GK: 'POR',
+  DF: 'DIF',
+  MF: 'CEN',
+  FW: 'ATT',
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat('it-IT', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(value))
+}
+
+function toRow(entry: WellnessEntry, player?: PlayerRecord): WellnessRow {
+  const sleepQuality = entry.sleep_quality ?? 3
+  const fatigue = entry.fatigue_rating ?? 3
+  const stress = entry.stress_rating ?? 3
+  const mood = entry.mood_rating ?? 3
+  const hydration = entry.hydration_rating ?? 3
+  const sleepHours = entry.sleep_hours ?? 0
+  const trainingLoad = entry.training_load ?? 0
+
+  const readiness = clamp(
+    Math.round(
+      55 +
+        sleepQuality * 8 +
+        mood * 4 +
+        hydration * 3 -
+        fatigue * 7 -
+        stress * 5 +
+        Math.min(sleepHours, 8.5) * 2
+    ),
+    35,
+    98
+  )
+  const wellness = clamp(
+    Number((((sleepQuality + mood + hydration) / 3) * 2).toFixed(1)),
+    1,
+    10
+  )
+  const status: WellnessRow['status'] =
+    readiness >= 80 ? 'optimal' : readiness >= 65 ? 'caution' : 'danger'
+
+  return {
+    id: entry.id,
+    athlete: player ? `${player.first_name} ${player.last_name}` : 'Atleta',
+    role: roleLabels[player?.role_primary || ''] || (player?.role_primary || '-'),
+    date: entry.date,
+    readiness,
+    wellness,
+    sleep: Number((sleepHours || 0).toFixed(1)),
+    load: Math.round(trainingLoad),
+    status,
+  }
 }
 
 export default function WellnessPage() {
-  const [selectedTeam, setSelectedTeam] = useState(teamOptions[0])
+  const [rows, setRows] = useState<WellnessRow[]>([])
+  const [players, setPlayers] = useState<Record<string, PlayerRecord>>({})
+  const [teams, setTeams] = useState<TeamRecord[]>([])
+  const [selectedTeam, setSelectedTeam] = useState('')
   const [view, setView] = useState<'grid' | 'table'>('grid')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    void loadReferenceData()
+  }, [])
+
+  useEffect(() => {
+    if (Object.keys(players).length === 0) return
+    void loadEntries(selectedTeam)
+  }, [players, selectedTeam])
+
+  async function loadReferenceData() {
+    try {
+      setLoading(true)
+      setError(null)
+
+      const [playersRes, teamsRes] = await Promise.all([
+        fetch(`${API_URL}/players?limit=300`),
+        fetch(`${API_URL}/teams?page=1&page_size=100`),
+      ])
+
+      const playersData = playersRes.ok ? await playersRes.json() : []
+      const teamsData = teamsRes.ok ? await teamsRes.json() : { teams: [] }
+
+      const playerMap = Object.fromEntries(
+        (Array.isArray(playersData) ? playersData : []).map((player: PlayerRecord) => [player.id, player])
+      )
+
+      setPlayers(playerMap)
+      setTeams(Array.isArray(teamsData?.teams) ? teamsData.teams : [])
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Errore nel caricamento')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function loadEntries(teamId: string) {
+    try {
+      setLoading(true)
+      setError(null)
+
+      const url = new URL(`${API_URL}/wellness`)
+      url.searchParams.set('limit', '120')
+      if (teamId) {
+        url.searchParams.set('team_id', teamId)
+      }
+
+      const response = await fetch(url.toString())
+      if (!response.ok) {
+        throw new Error('Impossibile caricare le entry wellness')
+      }
+
+      const entries: WellnessEntry[] = await response.json()
+      const nextRows = entries
+        .map((entry) => toRow(entry, players[entry.player_id]))
+        .sort((left, right) => {
+          if (left.date === right.date) return left.athlete.localeCompare(right.athlete)
+          return right.date.localeCompare(left.date)
+        })
+
+      setRows(nextRows)
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Errore nel caricamento')
+      setRows([])
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const summary = useMemo(() => {
     return {
-      optimal: players.filter((player) => player.status === 'optimal').length,
-      caution: players.filter((player) => player.status === 'caution').length,
-      danger: players.filter((player) => player.status === 'danger').length,
+      optimal: rows.filter((row) => row.status === 'optimal').length,
+      caution: rows.filter((row) => row.status === 'caution').length,
+      danger: rows.filter((row) => row.status === 'danger').length,
     }
-  }, [])
+  }, [rows])
 
   return (
     <div className="ng-page">
@@ -58,20 +210,24 @@ export default function WellnessPage() {
       >
         <div>
           <h1 className="page-title" style={{ color: 'var(--ng-red-600)' }}>
-            Wellness Heatmap
+            Wellness Snapshot
           </h1>
           <p style={{ marginTop: 6, fontSize: 13, color: 'var(--ng-gray-400)' }}>
-            Vista sintetica dello stato atleta con readiness, sonno, wellness e ACWR.
+            Ultime entry reali di sonno, recupero e carico registrate nel sistema.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <select value={selectedTeam} onChange={(event) => setSelectedTeam(event.target.value)} className="ng-select" style={{ minWidth: 180 }}>
-            {teamOptions.map((team) => (
-              <option key={team} value={team}>
-                {team}
+          <select value={selectedTeam} onChange={(event) => setSelectedTeam(event.target.value)} className="ng-select" style={{ minWidth: 220 }}>
+            <option value="">Tutte le squadre</option>
+            {teams.map((team) => (
+              <option key={team.id} value={team.id}>
+                {[team.name, team.category].filter(Boolean).join(' • ')}
               </option>
             ))}
           </select>
+          <Link href="/wellness/new" className="ng-btn ng-btn-primary" style={{ textDecoration: 'none' }}>
+            Nuova Entry
+          </Link>
           <div
             style={{
               background: '#fff',
@@ -114,14 +270,13 @@ export default function WellnessPage() {
         </div>
       </header>
 
-      <section
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-          gap: 12,
-          marginBottom: 24,
-        }}
-      >
+      {error ? (
+        <div className="ng-card" style={{ marginBottom: 16, padding: 14, borderColor: '#F7C1C1', background: '#FCEBEB', color: '#791F1F' }}>
+          {error}
+        </div>
+      ) : null}
+
+      <section className="ng-wellness-grid" style={{ marginBottom: 24 }}>
         {[
           { key: 'optimal', label: 'Ottimali', icon: <Shield size={18} />, value: summary.optimal },
           { key: 'caution', label: 'Attenzione', icon: <Moon size={18} />, value: summary.caution },
@@ -166,19 +321,25 @@ export default function WellnessPage() {
         })}
       </section>
 
-      {view === 'grid' ? (
-        <section
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-            gap: 12,
-          }}
-        >
-          {players.map((player) => {
-            const conf = statusConfig[player.status]
+      {loading ? (
+        <div className="ng-card" style={{ padding: 24, textAlign: 'center', color: 'var(--ng-gray-400)' }}>
+          Caricamento entry wellness...
+        </div>
+      ) : null}
+
+      {!loading && rows.length === 0 ? (
+        <div className="ng-card" style={{ padding: 24, textAlign: 'center', color: 'var(--ng-gray-400)' }}>
+          Nessuna entry wellness disponibile per i filtri attuali.
+        </div>
+      ) : null}
+
+      {!loading && rows.length > 0 && view === 'grid' ? (
+        <section className="ng-wellness-grid">
+          {rows.map((row) => {
+            const conf = statusConfig[row.status]
             return (
               <article
-                key={player.id}
+                key={row.id}
                 style={{
                   background: '#fff',
                   border: '0.5px solid var(--ng-gray-200)',
@@ -191,11 +352,13 @@ export default function WellnessPage() {
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
                   <div>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: conf.accent }}>{player.athlete}</div>
-                    <div style={{ fontSize: 11, color: 'var(--ng-gray-400)', marginTop: 2 }}>{player.role}</div>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: conf.accent }}>{row.athlete}</div>
+                    <div style={{ fontSize: 11, color: 'var(--ng-gray-400)', marginTop: 2 }}>
+                      {row.role} · {formatDate(row.date)}
+                    </div>
                   </div>
                   <div className="ng-mono" style={{ fontSize: 22, fontWeight: 600, color: conf.accent }}>
-                    {player.readiness}
+                    {row.readiness}
                   </div>
                 </div>
                 <div
@@ -209,7 +372,7 @@ export default function WellnessPage() {
                 >
                   <div
                     style={{
-                      width: `${player.readiness}%`,
+                      width: `${row.readiness}%`,
                       height: '100%',
                       background: conf.accent,
                       transition: 'width 0.5s ease',
@@ -217,6 +380,7 @@ export default function WellnessPage() {
                   />
                 </div>
                 <div
+                  className="ng-player-metrics-row"
                   style={{
                     marginTop: 16,
                     display: 'grid',
@@ -226,9 +390,9 @@ export default function WellnessPage() {
                   }}
                 >
                   {[
-                    ['Wellness', `${player.wellness.toFixed(1)}/10`],
-                    ['Sonno', `${player.sleep.toFixed(1)}h`],
-                    ['ACWR', player.acwr.toFixed(2)],
+                    ['Wellness', `${row.wellness.toFixed(1)}/10`],
+                    ['Sonno', `${row.sleep.toFixed(1)}h`],
+                    ['Load', row.load > 0 ? row.load.toString() : '-'],
                   ].map(([label, value]) => (
                     <div key={label}>
                       <div style={{ fontSize: 10, color: 'var(--ng-gray-400)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>{label}</div>
@@ -237,7 +401,7 @@ export default function WellnessPage() {
                   ))}
                 </div>
                 <Link
-                  href={`/players/${player.id}`}
+                  href={`/wellness/${row.id}`}
                   style={{
                     marginTop: 16,
                     width: '100%',
@@ -254,13 +418,15 @@ export default function WellnessPage() {
                     fontWeight: 500,
                   }}
                 >
-                  Apri Athlete 360 →
+                  Apri Entry →
                 </Link>
               </article>
             )
           })}
         </section>
-      ) : (
+      ) : null}
+
+      {!loading && rows.length > 0 && view === 'table' ? (
         <section
           style={{
             background: '#fff',
@@ -271,59 +437,45 @@ export default function WellnessPage() {
         >
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ background: 'var(--ng-gray-100)' }}>
-                {['Atleta', 'Ruolo', 'Readiness', 'Wellness', 'Sonno', 'ACWR', 'Status', 'Azioni'].map((head) => (
-                  <th key={head} style={{ textAlign: 'left', padding: '12px 14px', fontSize: 10, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--ng-gray-400)' }}>
-                    {head}
+              <tr style={{ background: '#F8F7F4', textAlign: 'left' }}>
+                {['Data', 'Atleta', 'Readiness', 'Wellness', 'Sonno', 'Load', ''].map((label) => (
+                  <th key={label} style={{ padding: '14px 16px', fontSize: 11, color: 'var(--ng-gray-400)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                    {label}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {players.map((player) => {
-                const conf = statusConfig[player.status]
-                const acwrColor = player.acwr > 1.4 ? 'var(--ng-red-600)' : player.acwr < 0.8 ? 'var(--ng-amber-600)' : 'var(--ng-green-600)'
-                return (
-                  <tr key={player.id} style={{ borderTop: '0.5px solid var(--ng-gray-100)' }}>
-                    <td style={{ padding: '12px 14px', fontSize: 13, fontWeight: 600 }}>{player.athlete}</td>
-                    <td style={{ padding: '12px 14px', fontSize: 13, color: 'var(--ng-gray-600)' }}>{player.role}</td>
-                    <td style={{ padding: '12px 14px' }}>
-                      <div className="ng-mono" style={{ fontSize: 14, fontWeight: 500 }}>{player.readiness}</div>
-                      <div style={{ height: 4, marginTop: 6, background: 'var(--ng-gray-100)', borderRadius: 99, overflow: 'hidden' }}>
-                        <div style={{ width: `${player.readiness}%`, height: '100%', background: conf.accent }} />
-                      </div>
-                    </td>
-                    <td className="ng-mono" style={{ padding: '12px 14px', fontSize: 13 }}>{player.wellness.toFixed(1)}</td>
-                    <td className="ng-mono" style={{ padding: '12px 14px', fontSize: 13 }}>{player.sleep.toFixed(1)}h</td>
-                    <td className="ng-mono" style={{ padding: '12px 14px', fontSize: 13, color: acwrColor }}>{player.acwr.toFixed(2)}</td>
-                    <td style={{ padding: '12px 14px' }}>
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          borderRadius: 20,
-                          padding: '3px 8px',
-                          fontSize: 10,
-                          border: `0.5px solid ${conf.border}`,
-                          background: conf.bg,
-                          color: conf.accent,
-                        }}
-                      >
-                        {conf.label}
-                      </span>
-                    </td>
-                    <td style={{ padding: '12px 14px' }}>
-                      <Link href={`/players/${player.id}`} style={{ color: 'var(--ng-green-600)', textDecoration: 'none', fontSize: 12, fontWeight: 500 }}>
-                        Apri →
-                      </Link>
-                    </td>
-                  </tr>
-                )
-              })}
+              {rows.map((row) => (
+                <tr key={row.id} style={{ borderTop: '0.5px solid var(--ng-gray-200)' }}>
+                  <td style={{ padding: '16px' }}>{formatDate(row.date)}</td>
+                  <td style={{ padding: '16px' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--ng-gray-900)' }}>{row.athlete}</div>
+                    <div style={{ fontSize: 11, color: 'var(--ng-gray-400)' }}>{row.role}</div>
+                  </td>
+                  <td style={{ padding: '16px' }} className="ng-mono">
+                    {row.readiness}
+                  </td>
+                  <td style={{ padding: '16px' }} className="ng-mono">
+                    {row.wellness.toFixed(1)}
+                  </td>
+                  <td style={{ padding: '16px' }} className="ng-mono">
+                    {row.sleep.toFixed(1)}h
+                  </td>
+                  <td style={{ padding: '16px' }} className="ng-mono">
+                    {row.load > 0 ? row.load : '-'}
+                  </td>
+                  <td style={{ padding: '16px' }}>
+                    <Link href={`/wellness/${row.id}`} className="ng-table-action" style={{ textDecoration: 'none' }}>
+                      Dettagli →
+                    </Link>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </section>
-      )}
+      ) : null}
     </div>
   )
 }

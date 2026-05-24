@@ -34,6 +34,7 @@ import {
   type AlertsResponse,
 } from '@/lib/api/player-progress'
 import { PlayerBasic as Player } from '@/types/player'
+import { API_URL } from '@/lib/api'
 
 const WELLNESS_METRICS = [
   { key: 'sleep_hours', label: 'Ore Sonno', color: '#8b5cf6' },
@@ -133,7 +134,7 @@ export default function PlayerDashboard() {
         headers['Authorization'] = `Bearer ${token}`
       }
       
-      const playerRes = await fetch(`http://localhost:8000/api/v1/players/${playerId}`, { headers })
+      const playerRes = await fetch(`${API_URL}/players/${playerId}`, { headers })
       if (playerRes.ok) {
         const playerData = await playerRes.json()
         setPlayer(playerData)

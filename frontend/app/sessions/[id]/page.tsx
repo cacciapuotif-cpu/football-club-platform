@@ -209,6 +209,12 @@ export default function SessionDetailPage({ params }: Props) {
               <p className="mt-1 text-sm text-gray-500">{formatDateTime(session.start_ts)}</p>
             </div>
             <div className="flex gap-3">
+              <Link
+                href={`/sessions/${params.id}/edit`}
+                className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700"
+              >
+                Modifica
+              </Link>
               {session.load && (
                 <span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700">
                   Load {Math.round(session.load)}

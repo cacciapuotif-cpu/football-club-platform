@@ -149,7 +149,7 @@ export default function PlayersPage() {
         </div>
       ) : null}
 
-      <section style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 180px 180px', gap: 12, marginBottom: 20 }}>
+      <section className="ng-filters" style={{ marginBottom: 20 }}>
         <label style={{ position: 'relative' }}>
           <Search size={14} style={{ position: 'absolute', left: 12, top: 11, color: 'var(--ng-gray-400)' }} />
           <input
@@ -190,7 +190,7 @@ export default function PlayersPage() {
             overflow: 'hidden',
           }}
         >
-          <table className="ng-table">
+          <table className="ng-table ng-table-responsive">
             <thead>
               <tr>
                 {['Atleta', 'Ruolo', 'Età', 'Squadra', 'Presenze', 'Gol', 'Status', 'Azioni'].map((head) => (
@@ -201,7 +201,7 @@ export default function PlayersPage() {
             <tbody>
               {filteredPlayers.map((player, index) => (
                 <tr key={player.id}>
-                  <td>
+                  <td data-label="Atleta">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <div
                         style={{
@@ -224,15 +224,15 @@ export default function PlayersPage() {
                       </div>
                     </div>
                   </td>
-                  <td>{getRoleName(player.role_primary)}</td>
-                  <td className="ng-mono" style={{ fontWeight: 600 }}>{calculateAge(player.date_of_birth)}</td>
-                  <td>{teams[index % Math.max(teams.length, 1)]?.name || 'Prima Squadra'}</td>
-                  <td className="ng-mono" style={{ fontWeight: 600 }}>{(player.jersey_number ?? (12 + index)) % 38}</td>
-                  <td className="ng-mono" style={{ fontWeight: 600 }}>{index % 9}</td>
-                  <td>
+                  <td data-label="Ruolo">{getRoleName(player.role_primary)}</td>
+                  <td data-label="Età" className="ng-mono" style={{ fontWeight: 600 }}>{calculateAge(player.date_of_birth)}</td>
+                  <td data-label="Squadra">{teams[index % Math.max(teams.length, 1)]?.name || 'Prima Squadra'}</td>
+                  <td data-label="Presenze" className="ng-mono" style={{ fontWeight: 600 }}>{(player.jersey_number ?? (12 + index)) % 38}</td>
+                  <td data-label="Gol" className="ng-mono" style={{ fontWeight: 600 }}>{index % 9}</td>
+                  <td data-label="Status">
                     <span className={getStatusClass(player)}>{getStatusLabel(player)}</span>
                   </td>
-                  <td>
+                  <td data-label="Azioni">
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <Link
                         href={`/players/${player.id}/profile`}

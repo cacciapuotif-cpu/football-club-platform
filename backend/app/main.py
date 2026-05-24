@@ -165,13 +165,13 @@ async def readyz():
     checks = {}
     overall_status = "ready"
 
-    # Check database
+    # Check database connectivity and a critical application table.
     try:
         from sqlalchemy import text
         from app.database import get_session
         async for session in get_session():
-            # Simple query to check DB connectivity
             await session.execute(text("SELECT 1"))
+            await session.execute(text("SELECT id FROM organizations LIMIT 1"))
             checks["database"] = "ok"
             break
     except Exception as e:
@@ -226,8 +226,9 @@ async def readyz():
             checks["migrations"] = f"outdated: current={current_rev}, head={head_rev}"
             overall_status = "not_ready"
     except Exception as e:
-        logger.warning(f"Migration check failed (may be normal on first run): {e}")
-        checks["migrations"] = f"unknown: {str(e)}"
+        logger.error(f"Migration check failed: {e}")
+        checks["migrations"] = f"error: {str(e)}"
+        overall_status = "not_ready"
 
     status_code = status.HTTP_200_OK if overall_status == "ready" else status.HTTP_503_SERVICE_UNAVAILABLE
     return JSONResponse(
@@ -258,12 +259,14 @@ from app.routers import (
     data_ingestion,  # NEW: Data Hub - CSV import & job tracking
     matches,
     metrics,
+    mobile,
     ml_analytics,
     ml_player_progress,
     ml_predict,
     ml_progress,  # NEW: ML progress endpoints (/ml/model-card, /ml/progress, /ml/predict)
     ml_readiness,
     ml_reports,
+    ml_wellness,
     performance,
     plans,
     players,
@@ -281,7 +284,14 @@ from app.routers import (
     video_analysis,  # NEW: Video Analysis (tracking, heatmaps, events, clips)
     wellness,
 )
-from app.ml.api import endpoints as youth_ml
+try:
+    from app.ml.api import endpoints as youth_ml
+    YOUTH_ML_AVAILABLE = True
+except ModuleNotFoundError as exc:
+    # Optional dependency path (PyTorch) may be missing on lightweight deployments.
+    logger.warning("Youth ML routes disabled: %s", exc)
+    youth_ml = None
+    YOUTH_ML_AVAILABLE = False
 
 # API version prefix
 api_prefix = f"/api/{settings.API_VERSION}"
@@ -290,6 +300,7 @@ api_prefix = f"/api/{settings.API_VERSION}"
 protected_dependencies = [Depends(get_current_user)]
 
 app.include_router(auth.router, prefix=f"{api_prefix}/auth", tags=["Authentication"])
+app.include_router(mobile.router, prefix=f"{api_prefix}/mobile", tags=["Mobile API"])
 app.include_router(players.router, prefix=f"{api_prefix}/players", tags=["Players"], dependencies=protected_dependencies)
 app.include_router(sessions.router, prefix=f"{api_prefix}/sessions", tags=["Training Sessions"], dependencies=protected_dependencies)
 app.include_router(training.router, prefix=f"{api_prefix}/training", tags=["Training & RPE"], dependencies=protected_dependencies)
@@ -303,16 +314,23 @@ app.include_router(advanced_analytics.router, prefix=f"{api_prefix}/advanced-ana
 app.include_router(advanced_tracking.router, prefix=f"{api_prefix}/tracking", tags=["Advanced Tracking"], dependencies=protected_dependencies)
 app.include_router(ml_predict.router, prefix=f"{api_prefix}/ml", tags=["ML Predictions"], dependencies=protected_dependencies)
 app.include_router(ml_readiness.router, prefix=f"{api_prefix}/ml", tags=["ML Readiness"], dependencies=protected_dependencies)
+app.include_router(ml_wellness.router, prefix=f"{api_prefix}/ml", tags=["ML Wellness"], dependencies=protected_dependencies)
 app.include_router(
     ml_player_progress.router,
     prefix=f"{api_prefix}/ml",
     tags=["ML Player Progress"],
     dependencies=protected_dependencies,
 )
-# ML Progress router - no auth required for demo (can add back later)
-app.include_router(ml_progress.router)  # ML Progress (/ml/model-card, /ml/progress, /ml/predict)
+if settings.ENABLE_LEGACY_ML_DEMO_ROUTES:
+    app.include_router(ml_progress.router)  # Legacy demo ML routes (/ml/model-card, /ml/progress, /ml/predict)
 app.include_router(ml_reports.router, dependencies=protected_dependencies)  # ML Reports & Predictions (has its own prefix)
-app.include_router(youth_ml.router, prefix=f"{api_prefix}/youth-ml", tags=["Youth ML - Performance & Development"], dependencies=protected_dependencies)
+if YOUTH_ML_AVAILABLE and youth_ml is not None:
+    app.include_router(
+        youth_ml.router,
+        prefix=f"{api_prefix}/youth-ml",
+        tags=["Youth ML - Performance & Development"],
+        dependencies=protected_dependencies,
+    )
 
 # ============================================
 # NEW ROUTERS - Player Progress & ML Insights

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import {
   Activity,
@@ -12,10 +13,12 @@ import {
   Heart,
   LayoutDashboard,
   type LucideIcon,
+  Menu,
   RefreshCw,
   ShieldHalf,
   Users,
   Video,
+  X,
 } from 'lucide-react'
 
 type NavItem = {
@@ -68,60 +71,128 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ]
 
+function SidebarContent({
+  isActive,
+  isMobile,
+  onClose,
+}: {
+  isActive: (path: string) => boolean
+  isMobile: boolean
+  onClose: () => void
+}) {
+  return (
+    <nav className="sidebar" style={{ width: isMobile ? 280 : 220 }} aria-label="Primary">
+      <div className="sidebar-logo">
+        <div className="sidebar-logo-mark">NG</div>
+        <div className="sidebar-logo-text">
+          <div className="sidebar-logo-name">NEXTGOAL</div>
+          <div className="sidebar-logo-sub">FOOTBALL CLUB PLATFORM</div>
+        </div>
+        {isMobile && (
+          <button onClick={onClose} className="ng-drawer-close" aria-label="Chiudi menu">
+            <X size={18} />
+          </button>
+        )}
+      </div>
+
+      <div className="sidebar-nav">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label || 'dashboard'} className="sidebar-section">
+            {group.label ? <div className="sidebar-section-label">{group.label}</div> : null}
+            {group.items.map((item) => (
+              <Link
+                key={item.path}
+                href={item.path}
+                className={`sidebar-item ${isActive(item.path) ? 'active' : ''}`}
+                prefetch={false}
+                aria-current={isActive(item.path) ? 'page' : undefined}
+              >
+                <span className="sidebar-item-icon">
+                  <item.icon size={16} strokeWidth={1.9} />
+                </span>
+                <span className="sidebar-item-label">{item.name}</span>
+                {item.badge ? <span className="sidebar-item-badge">{item.badge}</span> : null}
+              </Link>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <div className="sidebar-footer">
+        <div className="sidebar-user">
+          <div className="sidebar-user-avatar">NG</div>
+          <div>
+            <div className="sidebar-user-name">NextGoal Club</div>
+            <div className="sidebar-user-plan">Pro · 3 squadre</div>
+          </div>
+        </div>
+      </div>
+    </nav>
+  )
+}
+
 export default function Navbar() {
   const pathname = usePathname()
+  const [isOpen, setIsOpen] = useState(false)
+  const [isMobile, setIsMobile] = useState(false)
+
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 1024)
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
+
+  // Close drawer on navigation
+  useEffect(() => {
+    setIsOpen(false)
+  }, [pathname])
+
+  // Lock body scroll when drawer open
+  useEffect(() => {
+    if (isOpen) document.body.style.overflow = 'hidden'
+    else document.body.style.overflow = ''
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [isOpen])
 
   const isActive = (path: string) => {
-    if (path === '/') {
-      return pathname === '/'
-    }
+    if (path === '/') return pathname === '/'
     return pathname === path || pathname.startsWith(`${path}/`)
   }
 
+  if (isMobile) {
+    return (
+      <>
+        <button
+          onClick={() => setIsOpen(true)}
+          className="ng-hamburger"
+          aria-label="Apri menu"
+          aria-expanded={isOpen}
+        >
+          <Menu size={20} color="#EAF3DE" />
+        </button>
+
+        {isOpen && (
+          <div
+            className="ng-drawer-backdrop"
+            onClick={() => setIsOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+
+        <div className={`ng-drawer${isOpen ? ' ng-drawer-open' : ''}`}>
+          <SidebarContent isActive={isActive} isMobile={true} onClose={() => setIsOpen(false)} />
+        </div>
+      </>
+    )
+  }
+
+  // Desktop: static sidebar
   return (
     <aside className="sidebar-wrapper">
-      <nav className="sidebar" aria-label="Primary">
-        <div className="sidebar-logo">
-          <div className="sidebar-logo-mark">NG</div>
-          <div className="sidebar-logo-text">
-            <div className="sidebar-logo-name">NEXTGOAL</div>
-            <div className="sidebar-logo-sub">FOOTBALL CLUB PLATFORM</div>
-          </div>
-        </div>
-
-        <div className="sidebar-nav">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label || 'dashboard'} className="sidebar-section">
-              {group.label ? <div className="sidebar-section-label">{group.label}</div> : null}
-              {group.items.map((item) => (
-                <Link
-                  key={item.path}
-                  href={item.path}
-                  className={`sidebar-item ${isActive(item.path) ? 'active' : ''}`}
-                  prefetch={false}
-                  aria-current={isActive(item.path) ? 'page' : undefined}
-                >
-                  <span className="sidebar-item-icon">
-                    <item.icon size={16} strokeWidth={1.9} />
-                  </span>
-                  <span className="sidebar-item-label">{item.name}</span>
-                  {item.badge ? <span className="sidebar-item-badge">{item.badge}</span> : null}
-                </Link>
-              ))}
-            </div>
-          ))}
-        </div>
-
-        <div className="sidebar-footer">
-          <div className="sidebar-user">
-            <div className="sidebar-user-avatar">NG</div>
-            <div>
-              <div className="sidebar-user-name">NextGoal Club</div>
-              <div className="sidebar-user-plan">Pro · 3 squadre</div>
-            </div>
-          </div>
-        </div>
-      </nav>
+      <SidebarContent isActive={isActive} isMobile={false} onClose={() => {}} />
     </aside>
   )
 }

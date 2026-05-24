@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
+import { API_URL } from '@/lib/api'
 import {
   LineChart,
   Line,
@@ -85,7 +86,7 @@ export default function PlayerReportPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const url = new URL(`http://localhost:8000/api/v1/players/${playerId}/report`)
+      const url = new URL(`${API_URL}/players/${playerId}/report`)
       url.searchParams.set('metric', selectedMetric)
       url.searchParams.set('date_from', dateFrom)
       url.searchParams.set('date_to', dateTo)

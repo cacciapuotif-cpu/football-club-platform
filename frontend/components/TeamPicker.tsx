@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
+import { API_URL } from '@/lib/api'
 
 type Team = {
   id: string
@@ -74,7 +75,7 @@ export default function TeamPicker({
           headers['Authorization'] = `Bearer ${token}`
         }
 
-        const response = await fetch('http://localhost:8000/api/v1/teams/', {
+        const response = await fetch(`${API_URL}/teams/`, {
           headers,
           credentials: 'include',
         })
@@ -87,24 +88,17 @@ export default function TeamPicker({
           const teamsList = data?.teams || data?.items || []
           setTeams(teamsList)
         } else {
-          // Fallback per sviluppo: mock di 2 team per sbloccare UI
-          console.warn('[TeamPicker] API /teams non disponibile, uso fallback mock')
-          setTeams([
-            { id: 't1', name: 'Primavera U17', category: 'U17' },
-            { id: 't2', name: 'Allievi U16', category: 'U16' },
-          ])
+          const message = `Unable to load teams (${response.status})`
+          console.error(`[TeamPicker] ${message}`)
+          setError(message)
+          setTeams([])
         }
       } catch (err) {
         if (!active) return
 
         console.error('[TeamPicker] Error loading teams:', err)
         setError('Unable to load teams')
-
-        // Fallback mock anche in caso di errore
-        setTeams([
-          { id: 't1', name: 'Primavera U17', category: 'U17' },
-          { id: 't2', name: 'Allievi U16', category: 'U16' },
-        ])
+        setTeams([])
       } finally {
         if (active) {
           setLoading(false)

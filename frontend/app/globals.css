@@ -545,41 +545,39 @@ a:focus-visible {
   border-color: #f7c1c1;
 }
 
-@media (max-width: 1024px) {
-  .sidebar-wrapper {
-    width: 220px;
-    flex-basis: 220px;
-  }
+/* ============================================================
+   RESPONSIVE — mobile-first
+   sm: ≥640px  md: ≥768px  lg: ≥1024px
+   ============================================================ */
+
+/* ── Desktop layout (≥1024px) ── */
+@media (min-width: 1024px) {
+  .ng-hamburger { display: none !important; }
+  .ng-drawer-backdrop { display: none !important; }
+  .ng-mobile-topbar { display: none !important; }
 
   .page-container,
   .ng-main {
-    padding: 20px;
+    padding: 28px 32px;
   }
 
   .ng-grid-4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 768px) {
-  .app-shell {
-    display: block;
-  }
+/* ── Mobile layout (<1024px) ── */
+@media (max-width: 1023px) {
+  /* Hide static sidebar — JS renders drawer instead */
+  .sidebar-wrapper { display: none !important; }
 
-  .sidebar-wrapper {
-    width: 100%;
-    flex-basis: auto;
-  }
+  /* Keep app-shell as flex row (content fills full width) */
+  .app-shell { display: flex; }
 
-  .sidebar {
-    position: static;
-    width: 100%;
-    height: auto;
-  }
+  .content-wrapper { width: 100%; }
 
-  .content-wrapper {
-    width: 100%;
-  }
+  /* Push content below top bar */
+  main { padding-top: 56px !important; }
 
   .page-container,
   .ng-main {
@@ -587,10 +585,360 @@ a:focus-visible {
   }
 
   .ng-grid-4 {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* Sidebar inside drawer: static, full height */
+  .ng-drawer .sidebar {
+    position: static;
+    width: 280px;
+    height: 100vh;
+  }
+}
+
+@media (max-width: 639px) {
+  .ng-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ── Drawer components ── */
+.ng-hamburger {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 50;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--ng-green-600);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ng-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(2px);
+}
+
+.ng-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 45;
+  transform: translateX(-100%);
+  transition: transform 0.25s ease;
+}
+
+.ng-drawer.ng-drawer-open {
+  transform: translateX(0);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.15);
+}
+
+.ng-drawer-close {
+  margin-left: auto;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--ng-gray-400);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 6px;
+  min-height: 36px;
+  min-width: 36px;
+}
+
+/* ── Mobile top bar ── */
+.ng-mobile-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 52px;
+  background: #fff;
+  border-bottom: 0.5px solid #D3D1C7;
+  display: flex;
+  align-items: center;
+  padding: 0 16px 0 60px;
+  z-index: 30;
+}
+
+.ng-mobile-topbar-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ng-gray-900);
+}
+
+/* ── Responsive grid utilities ── */
+.ng-grid-kpi {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 1024px) {
+  .ng-grid-kpi {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+.ng-grid-modules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .ng-grid-modules {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+.ng-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 639px) {
+  .ng-quick-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ng-quick-actions .ng-btn {
+    justify-content: center;
+    min-height: 44px;
+  }
+}
+
+.ng-dashboard-main {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .ng-dashboard-main {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 24px;
+  }
+}
+
+/* ── Wellness grid ── */
+.ng-wellness-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .ng-wellness-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ng-wellness-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+/* ── ML Predittivo main layout ── */
+.ng-ml-main {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .ng-ml-main {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 20px;
+  }
+}
+
+/* ── Video Analysis tracking layout ── */
+.ng-tracking-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 1024px) {
+  .ng-tracking-layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+
+.ng-heatmap-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 1024px) {
+  .ng-heatmap-layout {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+}
+
+.ng-events-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 1024px) {
+  .ng-events-layout {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+
+/* ── Responsive table (card view on mobile) ── */
+@media (max-width: 767px) {
+  .ng-table-responsive thead {
+    display: none;
+  }
+
+  .ng-table-responsive tbody tr {
+    display: block;
+    background: #fff;
+    border: 0.5px solid var(--ng-gray-200);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 8px;
+  }
+
+  .ng-table-responsive td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border: none;
+    font-size: 13px;
+  }
+
+  .ng-table-responsive td::before {
+    content: attr(data-label);
+    font-size: 10px;
+    color: var(--ng-gray-400);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+    flex-shrink: 0;
+    margin-right: 8px;
+  }
+}
+
+/* ── Players/Sessions filter grid ── */
+.ng-filters {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .ng-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ng-filters {
+    grid-template-columns: minmax(0, 1fr) 180px 180px;
+  }
+}
+
+/* ── Sessions filter (5 cols on desktop) ── */
+.ng-sessions-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 1024px) {
+  .ng-sessions-filters {
+    grid-template-columns: 200px 1fr 1fr 180px auto;
+    align-items: center;
+  }
+}
+
+/* ── Session row: hide secondary stats on mobile ── */
+@media (max-width: 639px) {
+  .session-secondary {
+    display: none;
+  }
+}
+
+/* ── Wellness player metrics row: hide on mobile ── */
+@media (max-width: 639px) {
+  .ng-player-metrics-row {
+    display: none;
+  }
+}
+
+/* ── Touch improvements ── */
+.sidebar-item {
+  min-height: 44px;
+}
+
+@media (max-width: 767px) {
   .ng-tab-bar {
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    white-space: nowrap;
+    padding-bottom: 0;
+  }
+
+  .ng-tab-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ng-tab-bar .ng-tab {
+    display: inline-flex;
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 10px 14px 8px;
+    align-items: center;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px !important; /* prevents iOS auto-zoom */
+  }
+
+  .ng-module-card-desc {
+    display: none;
+  }
+}
+
+/* ── Remove hover effects on touch devices ── */
+@media (hover: none) {
+  .ng-dashboard-module:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .ng-report-type-card:hover,
+  .ng-questionnaire-card:hover {
+    transform: none;
+    box-shadow: none;
   }
 }

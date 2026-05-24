@@ -1,10 +1,10 @@
-"""Data Ingestion API router - CSV upload and job tracking."""
+"""Data Ingestion API router - CSV upload, XLSX PlayerMaker e job tracking."""
 
 import logging
-from typing import Annotated
+from typing import Annotated, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -184,4 +184,82 @@ async def get_import_job(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to retrieve import job: {str(e)}",
+        )
+
+
+@router.post(
+    "/playermaker",
+    response_model=DataImportJobResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Import PlayerMaker XLSX",
+    description=(
+        "Carica un file XLSX esportato da dashboard.playermaker.co.uk. "
+        "Il file viene uploadato in storage e processato in background dal worker. "
+        "Supporta tutti i team (Primo Team, U19, U17, U16, U15, U14, Academy). "
+        "I dati vengono inseriti in modo idempotente: upload ripetuti non duplicano i dati."
+    ),
+)
+async def upload_playermaker_xlsx(
+    file: UploadFile = File(..., description="File XLSX esportato da PlayerMaker"),
+    team_id: Optional[UUID] = Form(None, description="UUID del team (opzionale, default: primo team dell'org)"),
+    session: Annotated[AsyncSession, Depends(get_session)] = None,
+):
+    """
+    Import PlayerMaker XLSX.
+
+    Endpoint dedicato per i file XLSX esportati dalla piattaforma PlayerMaker.
+    Accetta file .xlsx con il formato standard PlayerMaker (175 colonne, header a riga 7).
+
+    Il job viene creato con status=PENDING e processato in background.
+    Le 175 metriche PlayerMaker vengono mappate nelle tabelle:
+    - training_sessions (dati sessione aggregati)
+    - players (anagrafica da sensore)
+    - wellness_readings (metriche EAV: tecnico, fisico avanzato, biomeccanica)
+    - session_participation (partecipazione per atleta)
+
+    Returns:
+        DataImportJobResponse con job_id per monitoraggio
+    """
+    if not file.filename or not file.filename.lower().endswith(".xlsx"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Solo file .xlsx sono supportati per l'import PlayerMaker",
+        )
+
+    org_id = await get_demo_org_id(session)
+
+    # Aggiunge team_id alla metadata se fornito
+    extra_metadata: dict = {}
+    if team_id:
+        extra_metadata["team_id"] = str(team_id)
+
+    try:
+        job = await IngestionService.create_csv_import_job(
+            db=session,
+            file=file.file,
+            filename=file.filename,
+            import_type=ImportJobType.PLAYERMAKER_XLSX,
+            organization_id=org_id,
+            user_id=None,
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+
+        # Aggiorna metadata con team_id se presente
+        if extra_metadata and job.metadata_json is not None:
+            job.metadata_json = {**job.metadata_json, **extra_metadata}
+
+        await session.commit()
+        await session.refresh(job)
+
+        logger.info(
+            f"PlayerMaker XLSX upload: job_id={job.id}, file={file.filename}"
+        )
+        return job
+
+    except Exception as e:
+        logger.error(f"Errore upload PlayerMaker XLSX: {e}")
+        await session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Errore upload file: {str(e)}",
         )

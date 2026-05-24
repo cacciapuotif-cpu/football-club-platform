@@ -55,7 +55,7 @@ class Match(SQLModel, table=True):
     temperature_c: float | None = Field(default=None)
 
     # Video link
-    video_id: UUID | None = Field(default=None, foreign_key="videos.id", index=True)
+    video_id: UUID | None = Field(default=None, foreign_key="video_assets.id", index=True)
 
     # Notes
     notes: str | None = Field(default=None, sa_column=Column(Text))

@@ -13,9 +13,11 @@ from sqlmodel import select
 try:
     from lightgbm import LGBMRegressor
     LIGHTGBM_AVAILABLE = True
-except ImportError:
+except (ImportError, OSError) as exc:
     LIGHTGBM_AVAILABLE = False
     LGBMRegressor = None  # Placeholder
+    logger = logging.getLogger(__name__)
+    logger.warning("LightGBM unavailable, fallback mode enabled: %s", exc)
 
 from app.models.player import Player
 from app.models.session import TrainingSession
@@ -178,8 +180,11 @@ class MLPredictor:
         # Extract features
         features = self._extract_features(readiness_data, player)
 
-        # Predict
-        prediction = float(self.performance_model.predict(features)[0])
+        # Predict (fallback heuristic if ML model is unavailable)
+        if self.performance_model is None:
+            prediction = float(readiness_data.get("readiness_score", 50.0))
+        else:
+            prediction = float(self.performance_model.predict(features)[0])
         prediction = np.clip(prediction, 0, 100)
 
         # Confidence band (±10% of prediction as simple approach)
@@ -202,7 +207,7 @@ class MLPredictor:
             "confidence_band": [round(confidence_lower, 1), round(confidence_upper, 1)],
             "threshold": threshold,
             "threshold_color": color,
-            "model_version": "lgbm_v1_baseline",
+            "model_version": "heuristic_v1_fallback" if self.performance_model is None else "lgbm_v1_baseline",
             "feature_count": 9
         }
 
@@ -236,9 +241,14 @@ class MLPredictor:
         # Extract features
         features = self._extract_features(readiness_data, player, days_since_injury)
 
-        # Predict
-        risk_probability = float(self.injury_risk_model.predict(features)[0])
-        risk_probability = np.clip(risk_probability, 0, 1)
+        # Predict (fallback heuristic if ML model is unavailable)
+        if self.injury_risk_model is None:
+            readiness = float(readiness_data.get("readiness_score", 50.0))
+            recovery = float(readiness_data.get("recovery_score", 50.0))
+            risk_probability = np.clip(((100.0 - readiness) * 0.006) + ((100.0 - recovery) * 0.004), 0, 1)
+        else:
+            risk_probability = float(self.injury_risk_model.predict(features)[0])
+            risk_probability = np.clip(risk_probability, 0, 1)
 
         # Risk level categorization
         if risk_probability < 0.15:
@@ -269,7 +279,7 @@ class MLPredictor:
             "percentage": round(risk_probability * 100, 1),
             "color": color,
             "factors": factors if factors else ["Nessun fattore di rischio significativo"],
-            "model_version": "lgbm_v1_baseline"
+            "model_version": "heuristic_v1_fallback" if self.injury_risk_model is None else "lgbm_v1_baseline"
         }
 
     async def get_feature_importance(self) -> Dict:
@@ -290,6 +300,13 @@ class MLPredictor:
             "Age",
             "Days Since Injury"
         ]
+
+        if self.performance_model is None:
+            return {
+                "features": [],
+                "model_type": "heuristic_fallback",
+                "total_features": len(feature_names)
+            }
 
         # Get importances from performance model
         importances = self.performance_model.feature_importances_

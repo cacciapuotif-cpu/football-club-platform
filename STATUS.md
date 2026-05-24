@@ -1,5 +1,976 @@
 # Football Club Platform — Status & Development Context
-_Ultimo aggiornamento: 2026-04-25_
+_Ultimo aggiornamento: 2026-05-14_
+
+## SESSIONE 2026-05-14 — Porting nativo mobile: Squadre (Claude Code)
+
+### Implementato
+- Aggiunto endpoint backend `GET /api/v1/mobile/teams`:
+  - lista squadre dell'organizzazione con player_count per team
+  - `backend/app/schemas/mobile.py`: aggiunti `MobileTeamItem`, `MobileTeamsResponse`, `MobileTeamDetailResponse`
+  - `backend/app/routers/mobile.py`: endpoint `/teams` e `/teams/{team_id}` con tenant scoping corretto
+- Aggiornato contratto mobile:
+  - `mobile/src/lib/contracts.ts`: route `teams`, `teamDetail`, tipo `MobileTeamItem`, `MobileTeamsResponse`, mock `teamsMock`
+  - `mobile/src/lib/api.ts`: `getMobileTeams()`, `getMobileTeamDetail()` con fallback mock
+- Aggiornato catalogo moduli:
+  - `mobile/src/lib/platform.ts`: `squadre` promosso da `slot` a `native`, `mobileRoute: '/teams'`
+- Aggiunte schermate native:
+  - `mobile/app/teams/index.tsx`: lista squadre (nome, categoria, stagione, player count) con tap → dettaglio
+  - `mobile/app/teams/[id].tsx`: dettaglio squadra con header hero e rosa giocatori (readiness + alert badge), tap → player detail
+- Griglia moduli in home ora naviga direttamente `/teams` invece dello slot generico
+
+### Verifica
+- Compile Python in-memory: OK su `schemas/mobile.py` e `routers/mobile.py`
+- TypeScript: 0 nuovi errori introdotti (28 preesistenti invariati)
+- Token colore corretti (usati solo chiavi presenti in `tokens.ts`)
+
+### Prossimi passi consigliati
+1. rilancia Expo Go + backend e testa Squadre su device
+2. portare `Sessioni` a schermata nativa mobile
+3. portare `Questionari` con inbox assegnazioni reali
+4. rifinire completamente i testi italiani rimasti nel mobile (player detail ancora in inglese)
+5. sanare il typecheck complessivo del progetto mobile (28 errori preesistenti)
+
+
+
+## SESSIONE 2026-05-14 — Tenant scoping P0 su router legacy `quick_input`, `teams`, `progress`, `alerts` (Codex)
+
+### Implementato
+- Rifinito `backend/app/routers/quick_input.py`
+  - introdotto `get_current_user`
+  - `organization_id` lato write ora deriva dal contesto auth
+  - accesso al player ristretto al tenant corrente
+  - utente `PLAYER` limitato al proprio `player_id`
+  - rimossi dai request schema locali i campi `organization_id` non piu validi client-side
+- Rifinito `backend/app/routers/teams.py`
+  - query teams/seasons/team players/team stats scoped su `current_user.organization_id`
+  - create/update non si fidano piu di `organization_id` client-side
+  - helper comuni per team e season tenant-safe
+  - ripuliti `backend/app/schemas/team.py`:
+    - `TeamCreate` non richiede piu `organization_id`
+    - `SeasonCreate` non richiede piu `organization_id`
+- Rifinito esperienza di run mobile locale:
+  - aggiunto `mobile/.env.example` con `EXPO_PUBLIC_API_URL`
+  - aggiornato `mobile/README.md` con istruzioni Expo Go + backend su LAN
+- Rifinito `backend/app/routers/progress.py`
+  - tutti gli endpoint `players/{player_id}/*` ora verificano accesso tenant-safe prima di eseguire query analytics
+  - gli alias interni (`training-metrics`, `match-metrics`, `alerts`) propagano `current_user`
+- Rifinito `backend/app/routers/alerts.py`
+  - `player/{player_id}`, preferences, history, channels e test notification ora verificano player access nel tenant
+  - `today` filtrato per organizzazione
+  - `resolve`, `delete/toggle channel` protetti con check su alert/channel ownership nel tenant
+  - push subscribe/unsubscribe ora usa `current_user.id` come fonte di verita per `user_id`
+  - `POST /generate` richiede auth e blocca utenti `PLAYER`
+
+### Verifica eseguita
+- Compile in-memory `OK` su:
+  - `backend/app/routers/quick_input.py`
+  - `backend/app/routers/teams.py`
+  - `backend/app/routers/progress.py`
+  - `backend/app/routers/alerts.py`
+  - `backend/app/schemas/team.py`
+- Controllo mirato sui pattern principali:
+  - rimosso l'uso operativo di `organization_id` client-side nei router toccati
+  - accesso a player/team/season/alert/channel agganciato al contesto auth
+
+### Limiti residui
+- Gli schema request legacy espongono ancora in alcuni casi campi come `organization_id`, anche se i router ora li ignorano/sovrascrivono
+- Non sono stati ancora eseguiti test HTTP o pytest end-to-end su questi router in questa sessione
+- `alerts.py` resta eterogeneo e meriterebbe una normalizzazione successiva tra endpoint staff-only e player-self-service
+
+### Prossimi passi consigliati
+1. ripulire gli schema API legacy rimuovendo i campi tenant/client non piu validi
+2. aggiungere test dedicati per accesso cross-tenant e player-self restrictions
+3. rivedere eventuali altri router storici che leggono `organization_id` dal payload o filtrano solo per id tecnico
+
+## SESSIONE 2026-05-14 — Audit funzionale mobile + riallineamento home ai moduli web (Codex)
+
+### Audit eseguito
+- Mappati i moduli reali del frontend web:
+  - dashboard
+  - giocatori
+  - sessioni
+  - wellness
+  - squadre
+  - alert
+  - questionari
+  - report
+  - video analysis
+  - ml predittivo
+  - data hub
+  - sync monitoring
+- Salvato audit dedicato:
+  - `docs/mobile/MOBILE_FUNCTIONAL_AUDIT_2026-05-14.md`
+
+### Decisioni prodotto/mobile
+- Il mobile non viene piu trattato come demo isolata ma come hub operativo della piattaforma
+- Lingua primaria mobile: italiano
+- I moduli web non ancora portati non devono sparire:
+  - diventano `slot` navigabili dentro l'app
+- I moduli gia coperti da mobile sono marcati `native`
+
+### Implementato mobile
+- Aggiunto catalogo moduli:
+  - `mobile/src/lib/platform.ts`
+- Rifatta la home mobile:
+  - `mobile/app/(tabs)/dashboard.tsx`
+  - nuova impostazione come centro operativo con:
+    - KPI
+    - azioni rapide
+    - griglia moduli piattaforma
+    - punti di attenzione
+    - giocatori focus
+- Aggiornata navigazione tab in italiano:
+  - `mobile/app/(tabs)/_layout.tsx`
+  - titoli:
+    - Home
+    - Giocatori
+    - Wellness
+    - Alert
+    - Piattaforma
+- Aggiornate schermate esistenti per coerenza lessicale:
+  - `mobile/app/(tabs)/players.tsx`
+  - `mobile/app/(tabs)/alerts.tsx`
+  - `mobile/app/(tabs)/check-in.tsx`
+  - `mobile/app/(tabs)/profile.tsx`
+- Aggiunta route generica per slot moduli mancanti:
+  - `mobile/app/modules/[slug].tsx`
+- Allineate credenziali demo precompilate login:
+  - `mobile/app/login.tsx`
+  - default:
+    - `admin@demo-fc.it`
+    - `admin123`
+
+### Stato reale dopo questa sessione
+- Dentro l'app sono ora visibili gli slot coerenti con la piattaforma web
+- `Giocatori`, `Wellness`, `Alert` restano superfici native mobili
+- `Sessioni`, `Squadre`, `Questionari`, `Report`, `Video Analysis`, `ML Predittivo`, `Data Hub`, `Sync Monitoring` sono presenti come slot navigabili
+- Il porting funzionale completo dei moduli mancanti non e ancora stato eseguito
+
+### Verifica
+- Verifica pratica su device:
+  - login riuscito
+  - warning React key in dashboard rimosso
+- Verifica TypeScript:
+  - il progetto mobile ha ancora vari errori tipizzati preesistenti legati ai token colore e ad altri file non introdotti da questo passaggio
+  - non blocca il test runtime gia confermato su device in questa sessione
+
+### Prossimi passi consigliati
+1. portare `Squadre` a schermata nativa mobile
+2. portare `Sessioni` a schermata nativa mobile
+3. portare `Questionari` con inbox reale
+4. rifinire completamente i testi italiani rimasti nel mobile
+5. sanare il typecheck complessivo del progetto mobile
+
+## SESSIONE 2026-05-14 — Audit esecutivo mobile + scaffold Expo MVP (Codex)
+
+### Obiettivo
+- Avviare il track mobile in modo corretto:
+  - audit esecutivo della piattaforma attuale
+  - backlog piattaforma necessario per mobile
+  - contratto mobile dedicato
+  - base app Expo allineata al contratto, non al vecchio prototipo isolato
+
+### Audit prodotto
+- Creato `docs/mobile/MOBILE_EXECUTIVE_AUDIT_2026-05-14.md`
+- Verdetto:
+  - il progetto puo sostenere un MVP mobile
+  - non e ancora sicuro usare direttamente la superficie API corrente come contratto app definitivo
+- Problemi P0 rilevati:
+  - `players.py` usa ancora `get_demo_org_id()` pur essendo montato dietro auth
+  - `teams.py` non usa `current_user` e lascia spazio a scope tenant debole
+  - `quick_input.py` accetta `organization_id` dal client
+  - `progress.py` legge per `player_id` senza scoping tenant esplicito
+  - `alerts.py` non filtra per organizzazione
+  - `auth.py` refresh token non e coerente con `frontend/lib/http.ts`
+
+### Contratto mobile proposto
+- Creato `docs/mobile/MOBILE_API_CONTRACT_V1.md`
+- Prefisso consigliato:
+  - `/api/v1/mobile`
+- Surface MVP proposta:
+  - `mobile/auth/login`
+  - `mobile/auth/refresh`
+  - `mobile/me`
+  - `mobile/dashboard`
+  - `mobile/players`
+  - `mobile/players/{player_id}`
+  - `mobile/players/{player_id}/trend`
+  - `mobile/checkins/wellness`
+  - `mobile/questionnaires/assigned`
+  - `mobile/alerts`
+- Decisione consolidata:
+  - l'app mobile non deve consumare route legacy `analytics/*`
+  - il client mobile non deve mai inviare `organization_id`
+
+### Mobile app scaffold
+- Rifatta la cartella `mobile/` come base `Expo Router`
+- Aggiunti:
+  - `mobile/app/*` con tab MVP:
+    - dashboard
+    - players
+    - check-in
+    - alerts
+    - profile
+  - `mobile/app/players/[id].tsx` per player detail
+  - `mobile/src/data/mock.ts`
+  - `mobile/src/lib/contracts.ts`
+  - `mobile/README.md`
+  - `mobile/babel.config.js`
+- Aggiornati:
+  - `mobile/package.json`
+  - `mobile/app.json`
+  - `mobile/tsconfig.json`
+- Stato reale:
+  - scaffold UI impostato con mock data aderenti al contratto proposto
+  - non ancora collegato a backend reale
+
+### Cosa NON e stato fatto
+- Non sono stati ancora implementati gli endpoint `/api/v1/mobile/*`
+- Non e stato eseguito bootstrap dipendenze mobile
+- Non e stato eseguito run/build Expo in questa sessione
+
+### Prossimi passi consigliati
+1. Chiudere il backlog P0 backend:
+   - tenant scoping
+   - refresh token typed body
+   - rimozione `organization_id` dai payload mobile-oriented
+2. Implementare i primi adapter `/api/v1/mobile/*`:
+   - `auth/refresh`
+   - `me`
+   - `dashboard`
+   - `players`
+   - `players/{id}`
+   - `checkins/wellness`
+3. Collegare lo scaffold Expo agli endpoint reali con client typed
+4. Solo dopo: push notifications, questionnaire inbox, offline light cache
+
+## SESSIONE 2026-05-14 — Prime route backend `/api/v1/mobile/*` (Codex)
+
+### Implementato
+- Aggiunto router dedicato:
+  - `backend/app/routers/mobile.py`
+- Aggiunti schemi mobile:
+  - `backend/app/schemas/mobile.py`
+- Aggiunto helper auth condiviso:
+  - `backend/app/services/auth_tokens.py`
+- Registrato in `backend/app/main.py`:
+  - prefisso ` /api/v1/mobile`
+
+### Route introdotte
+- `POST /api/v1/mobile/auth/refresh`
+- `GET /api/v1/mobile/me`
+- `GET /api/v1/mobile/dashboard`
+- `GET /api/v1/mobile/players`
+- `GET /api/v1/mobile/players/{player_id}`
+- `POST /api/v1/mobile/checkins/wellness`
+
+### Correzioni auth collegate
+- Aggiornato `backend/app/routers/auth.py`
+  - refresh ora accetta body JSON strutturato
+  - i token emessi includono finalmente claim coerenti con `get_current_user()`:
+    - `sub`
+    - `org_id`
+    - `email`
+    - `role`
+    - `roles`
+- Questo riduce il mismatch storico tra:
+  - token emessi da login/signup/refresh
+  - claim richiesti da `backend/app/dependencies.py`
+
+### Decisioni implementative
+- Gli adapter mobile non usano route legacy `analytics/*`
+- `mobile/checkins/wellness` non accetta `organization_id` dal client
+- `mobile/players` e `mobile/players/{id}` applicano scoping per `organization_id`
+- Se l'utente autenticato ha ruolo `PLAYER`, il perimetro e ristretto al proprio `player_id`
+
+### Stato reale delle metriche nel mobile adapter
+- `readiness_score` negli adapter attuali e' un primo server-side heuristic snapshot derivato da `wellness_data`
+- `ml_overload_probability` e `ml_model_version` vengono letti dalle ultime entry di `ml_predictions` se presenti
+- `dashboard` aggrega:
+  - numero giocatori monitorati
+  - completion check-in oggi
+  - high risk players
+  - questionnaire links aperti
+
+### Verifica eseguita
+- Controllo sintattico read-only via `compile()` sui file:
+  - `backend/app/schemas/mobile.py`
+  - `backend/app/services/auth_tokens.py`
+  - `backend/app/routers/mobile.py`
+  - `backend/app/routers/auth.py`
+  - `backend/app/main.py`
+  - esito: `OK`
+
+### Limiti residui
+- `dashboard` usa ancora una metrica `questionnaires_pending` semplificata basata su link aperti, non su vere assegnazioni personali
+- `readiness_score` mobile non e ancora allineato a un unico motore prodotto-wide
+- non sono ancora stati corretti i router legacy/transitional segnalati nell'audit:
+  - `players.py`
+  - `teams.py`
+  - `progress.py`
+  - `alerts.py`
+  - `quick_input.py`
+
+### Prossimi passi consigliati
+1. estrarre helper condivisi tenant-safe per player snapshot e alert count
+2. implementare `GET /api/v1/mobile/players/{player_id}/trend`
+3. introdurre `GET /api/v1/mobile/alerts`
+4. correggere P0 backend nei router storici per evitare doppio comportamento tra app mobile e web
+5. collegare lo scaffold Expo agli endpoint reali con client typed
+
+## SESSIONE 2026-05-14 — `mobile/alerts`, `mobile/players/{id}/trend` + smoke HTTP reali (Codex)
+
+### Backend completato
+- Aggiunte route:
+  - `GET /api/v1/mobile/alerts`
+  - `GET /api/v1/mobile/players/{player_id}/trend`
+- Rifinito `backend/app/routers/mobile.py`
+  - helper comune accesso player tenant-safe
+  - normalizzazione `role` da enum a valore pulito (`MF`, `DF`, ecc.)
+
+### Mobile app collegata ai backend endpoint
+- Aggiunto client minimale:
+  - `mobile/src/lib/api.ts`
+- Le schermate Expo ora tentano fetch reale verso backend e fanno fallback ai mock solo in caso di errore:
+  - `mobile/app/(tabs)/dashboard.tsx`
+  - `mobile/app/(tabs)/players.tsx`
+  - `mobile/app/(tabs)/check-in.tsx`
+  - `mobile/app/(tabs)/alerts.tsx`
+  - `mobile/app/(tabs)/profile.tsx`
+  - `mobile/app/players/[id].tsx`
+
+### Test aggiunti
+- Creato:
+  - `backend/tests/test_mobile_router.py`
+- Nota ambiente:
+  - in questa shell `pytest` non e installato come comando
+  - `python3 -m pytest` fallisce perche il modulo `pytest` non e disponibile
+  - quindi i test file sono stati validati sintatticamente ma non eseguiti tramite pytest in questa sessione
+
+### Verifiche reali eseguite via HTTP
+- `GET /healthz` -> `200`
+- `GET /api/v1/mobile/me` -> `200`
+- `GET /api/v1/mobile/dashboard` -> `200`
+- `GET /api/v1/mobile/players` -> `200`
+- `GET /api/v1/mobile/players/{player_id}` -> `200`
+- `GET /api/v1/mobile/players/{player_id}/trend?range=7d`
+  - prima del check-in: `200` con `series=[]` per assenza dati recenti
+  - dopo il check-in: `200` con la riga del giorno presente
+- `POST /api/v1/mobile/checkins/wellness` -> `201`
+- `GET /api/v1/mobile/alerts` -> `200`
+
+### Evidenza pratica importante
+- Eseguito check-in reale su player:
+  - `a7da68fe-dc12-40d1-a7a9-a4924f561ea4`
+- Risposta ricevuta:
+  - `201`
+  - `readiness_score=56`
+  - `status=attention`
+- Il trend 7 giorni ha poi restituito la nuova riga del `2026-05-14`
+- Questo conferma:
+  - route mobile attiva
+  - persistenza DB attiva
+  - lettura successiva da adapter mobile funzionante
+
+### Limiti residui
+- `alerts` attualmente restituisce oggetti minimali:
+  - `id`
+  - `severity`
+  - `message`
+  - `created_at`
+
+## SESSIONE 2026-05-14 — Auth mobile reale con token persistence (Codex)
+
+### Implementato backend
+- Aggiunta route:
+  - `POST /api/v1/mobile/auth/login`
+- Aggiornati schemi mobile:
+  - `backend/app/schemas/mobile.py`
+  - introdotto `MobileLoginRequest`
+- Rifinito `backend/app/routers/mobile.py`
+  - login mobile ora vive nello stesso namespace del contratto app
+  - usa verifica password standard e risposta `MobileAuthResponse`
+
+### Implementato mobile app
+- Aggiunto storage sessione persistente:
+  - `mobile/src/lib/token-store.ts`
+- Aggiunto provider sessione:
+  - `mobile/src/lib/session.tsx`
+- Aggiornato client HTTP:
+  - `mobile/src/lib/api.ts`
+  - attach automatico `Authorization: Bearer`
+  - refresh automatico su `401`
+  - logout locale se il refresh fallisce
+- Aggiornata navigazione Expo:
+  - `mobile/app/_layout.tsx`
+  - `mobile/app/index.tsx`
+  - gating auth-aware tra `login` e tab protette
+- Aggiunto schermo login:
+  - `mobile/app/login.tsx`
+- Aggiornato profilo:
+  - `mobile/app/(tabs)/profile.tsx`
+  - mostra sessione corrente e logout esplicito
+
+### Decisioni prese
+- Il client mobile usa solo route mobile namespace:
+  - `mobile/auth/login`
+  - `mobile/auth/refresh`
+- La sessione persistita contiene payload auth mobile completo:
+  - token
+  - user summary
+  - organization summary
+- Bootstrap app:
+  - se esiste refresh token, l'app prova subito `mobile/auth/refresh`
+  - se il refresh fallisce, la sessione viene invalidata localmente
+
+### Verifica eseguita
+- Verifica sintattica backend eseguita con `PYTHONPYCACHEPREFIX=/tmp python3 -m py_compile` su:
+  - router mobile
+  - schema mobile
+  - test mobile router
+- esito: `OK`
+- Nota mobile:
+  - aggiunta dipendenza `expo-secure-store` in `mobile/package.json`
+  - `mobile/node_modules` non e presente in questo ambiente
+  - serve installare/sincronizzare le dipendenze del progetto mobile prima del run Expo successivo
+
+### Prossimi passi consigliati
+1. installare dipendenze mobile aggiornate e fare smoke run Expo
+2. validare login reale da app contro backend
+3. introdurre `GET /api/v1/mobile/players/{player_id}/ml-insight`
+4. estendere `alerts` con campi piu utili per staff:
+   - `player_id`
+   - `player_name`
+   - `resolved`
+
+## SESSIONE 2026-05-14 — Mobile `players/{id}/ml-insight` (Codex)
+
+### Implementato backend
+- Aggiunta route:
+  - `GET /api/v1/mobile/players/{player_id}/ml-insight`
+- Aggiornati schemi mobile:
+  - `MobilePlayerMlInsightResponse`
+  - `MobilePlayerInsightConfidence`
+  - `MobilePlayerInsightFactor`
+- Rifinito `backend/app/routers/mobile.py`
+  - usa scoping tenant-safe gia esistente
+  - prende l'ultima `MLPrediction` per giocatore e organizzazione
+  - espone:
+    - `risk_level`
+    - `overload_probability`
+    - `confidence`
+    - `factors`
+    - `recommended_actions`
+    - `summary`
+    - `model_version`
+    - `generated_at`
+
+### Implementato mobile app
+- Aggiornato contratto:
+  - `mobile/src/lib/contracts.ts`
+- Aggiunto fallback mock:
+  - `mobile/src/data/mock.ts`
+- Aggiunto client:
+  - `mobile/src/lib/api.ts`
+  - `getMobilePlayerMlInsight()`
+- Aggiornata schermata:
+  - `mobile/app/players/[id].tsx`
+  - mostra insight ML, confidence, top factors e recommended actions
+
+### Decisioni prese
+- `ml-insight` resta un adapter mobile dedicato, non una proxy diretta delle route `ml/*`
+- I fattori sono ordinati per impatto assoluto e limitati ai piu rilevanti
+- Le recommended actions sono derivate dal livello rischio e dai principali fattori negativi
+
+### Verifica eseguita
+- verifica sintattica backend eseguita con `PYTHONPYCACHEPREFIX=/tmp python3 -m py_compile` su:
+  - schema mobile
+  - router mobile
+  - test mobile router
+- esito: `OK`
+
+### Smoke HTTP reale
+- `GET /healthz` -> `200`
+- `POST /api/v1/mobile/auth/login` con seed `coach@demo-fc.it / coach123` -> `200`
+- `GET /api/v1/mobile/players` con bearer reale -> `200`
+- `GET /api/v1/mobile/players/{player_id}/ml-insight` su player reale testato -> `404` con:
+  - `No ML insight available for this player`
+- `GET /api/v1/ml/wellness/{player_id}` sullo stesso player -> `200`
+- nuovo retry su `mobile/players/{player_id}/ml-insight` dopo inferenza e attesa breve -> ancora `404`
+
+### Evidenza pratica importante
+- L'endpoint mobile `ml-insight` e' raggiungibile e il contratto errore e' corretto
+- Il flusso ML live oggi non materializza una `MLPrediction` leggibile dal mobile adapter nel timing dello smoke eseguito
+- Questo punta a un gap residuo tra inferenza live e persistenza/visibilita della prediction salvata
+
+## SESSIONE 2026-05-14 — Rifinitura `mobile/alerts` (Codex)
+
+### Implementato
+- Esteso payload mobile alerts con:
+  - `player_id`
+  - `player_name`
+  - `resolved`
+- Aggiornati:
+  - `backend/app/schemas/mobile.py`
+  - `backend/app/routers/mobile.py`
+  - `backend/tests/test_mobile_router.py`
+  - `mobile/app/(tabs)/alerts.tsx`
+
+### Decisioni prese
+- Il dettaglio player e la inbox alerts usano ora lo stesso shape base per gli alert mobile
+- `resolved` resta esposto anche se la inbox mobile corrente filtra ancora i non risolti, cosi il contratto non va rifatto quando si allarghera lo scope
+
+### Verifica eseguita
+- verifica sintattica backend eseguita con `PYTHONPYCACHEPREFIX=/tmp python3 -m py_compile` su:
+  - schema mobile
+  - router mobile
+  - test mobile router
+- esito: `OK`
+- smoke HTTP reale:
+  - `GET /api/v1/mobile/alerts` con bearer seed reale -> payload `{"items":[]}`
+  - quindi endpoint online e shape valida, ma nessun alert aperto disponibile nello stato dati corrente per il token usato
+
+### Prossimi passi consigliati
+1. verificare perche `ml/wellness/{player_id}` non rende subito disponibile una `MLPrediction` consumabile da `ml-insight`
+2. verificare con dati che generano alert aperti il payload arricchito `mobile/alerts`
+3. installare dipendenze mobile e validare le schermate Expo aggiornate
+
+## SESSIONE 2026-05-14 — Indagine persistenza `ml/wellness` -> `ml-insight` (Codex)
+
+### Causa individuata
+- `backend/app/routers/ml_wellness.py` passava alla background task:
+  - la `AsyncSession` della request
+  - un oggetto ORM `Player`
+- Questo e' fragile e incoerente con il lifecycle FastAPI:
+  - la sessione della request viene gestita dal dependency `get_session`
+  - la background task puo eseguire fuori dal punto corretto di ownership della sessione
+- Sintomo osservato:
+  - inferenza live `GET /api/v1/ml/wellness/{player_id}` -> `200`
+  - `GET /api/v1/mobile/players/{player_id}/ml-insight` resta `404`
+  - dai log runtime e' emerso anche un secondo blocco concreto:
+    - insert fallita per `prediction_date` timezone-aware verso colonna `TIMESTAMP WITHOUT TIME ZONE`
+
+### Correzione applicata
+- `_save_prediction()` ora apre una sessione DB dedicata tramite `get_session_context()`
+- La background task riceve solo valori primitivi:
+  - `player_id`
+  - `organization_id`
+  - `result`
+  - `features`
+  - `now`
+- Non usa piu la sessione della request ne' l'istanza ORM `Player`
+- `prediction_date` viene normalizzato a naive UTC prima dell'insert su `ml_predictions`
+
+### Test aggiunto
+- Creato:
+  - `backend/tests/test_ml_wellness_router.py`
+- Copertura:
+  - verifica che `_save_prediction()` usi una sessione dedicata e costruisca una `MLPrediction`
+
+### Verifica eseguita
+- verifica sintattica backend eseguita con `PYTHONPYCACHEPREFIX=/tmp python3 -m py_compile` su:
+  - `backend/app/routers/ml_wellness.py`
+  - `backend/tests/test_ml_wellness_router.py`
+- esito: `OK`
+
+### Verifica HTTP reale post-fix
+- rieseguita sequenza live su player:
+  - `a7da68fe-dc12-40d1-a7a9-a4924f561ea4`
+- esiti:
+  - `POST /api/v1/mobile/auth/login` -> token valido
+  - `GET /api/v1/ml/wellness/{player_id}` -> `200`
+  - attesa breve
+  - `GET /api/v1/mobile/players/{player_id}/ml-insight` -> `200`
+- risposta `ml-insight` confermata con:
+  - `risk_level=medium`
+  - `overload_probability=0.0`
+  - `model_version=wellness-pytorch-1.0.0`
+  - `summary` valorizzato
+
+### Stato aggiornato
+- gap `ml/wellness` -> `ml-insight` risolto
+- la persistenza live in `ml_predictions` e la successiva lettura mobile ora funzionano end-to-end
+- L'app Expo usa fetch plain senza TanStack Query / cache / retry policy
+- Manca ancora un typed client completo con auth token storage mobile
+- `EXPO_PUBLIC_API_URL` va configurato per device fisici o emulatori non-localhost
+
+### Prossimi passi consigliati
+1. introdurre auth/token persistence mobile reale
+2. aggiungere `mobile/players/{id}/ml-insight`
+3. aggiungere `mobile/dashboard` role-aware piu ricco per staff vs player
+4. installare tooling test backend nel runtime locale o container per eseguire `pytest` davvero
+
+## SESSIONE 2026-04-30 — Migrazione minima consumer legacy sklearn lato frontend (Codex)
+
+### Audit a tre esperti
+- I tre audit convergono su questo punto:
+  - `ml-predictive` e i flussi moderni wellness sono gia sostituibili con backend moderni
+  - i residui legacy `analytics/*` non hanno ancora equivalenti 1:1 moderni per metriche match-based tipo:
+    - `xG`
+    - `key passes`
+    - `duels won`
+- Quindi la strategia corretta non e' “migrare tutto subito”, ma:
+  - togliere `analytics/*` dalle superfici attive
+  - isolare i componenti legacy non montati
+  - non dichiarare la migrazione completa finche non esiste un replacement backend moderno per quelle metriche
+
+### Modifiche applicate
+- Aggiornato `frontend/app/players/[id]/dashboard/page-enhanced.tsx`
+  - rimosse le chiamate legacy:
+    - `/analytics/player/{id}/summary`
+    - `/analytics/player/{id}/trend`
+  - sostituite con fonti moderne gia presenti:
+    - `getPlayerOverview`
+    - `getPlayerProgress`
+    - `getPlayerReadiness`
+    - `getPlayerMatchSummary`
+    - `ml/wellness/{id}`
+  - la pagina ora non dipende piu dal layer frontend `analytics/*`
+- Marcati esplicitamente come legacy/non moderni:
+  - `frontend/components/analytics/PlayerRadar.tsx`
+  - `frontend/components/analytics/PlayerTrend.tsx`
+  - `frontend/components/analytics/SquadTable.tsx`
+
+### Stato reale dopo il patch
+- Nelle pagine app attive non risultano piu riferimenti a `/analytics/player/*` o `/analytics/players`.
+- Restano solo i tre componenti isolati in `frontend/components/analytics/*`.
+- Questi componenti non sono stati migrati perche i backend moderni non espongono ancora un contratto equivalente 1:1.
+
+### Verifica
+- `docker exec football_club_platform_frontend npm run build` -> `OK`
+
+### Residuo onesto
+- La rimozione completa del layer legacy `sklearn` dal frontend non e' ancora possibile senza:
+  - un endpoint moderno per summary/trend match-performance
+  - oppure una ridefinizione UX che abbandoni del tutto le vecchie metriche calcio-evento
+
+## SESSIONE 2026-04-30 — Allineamento UI ML + matrice route ML (Codex)
+
+### Completato
+- Corretta la pagina `ML Predittivo` per rimuovere informazioni hardcoded fuorvianti.
+- Aggiornato `frontend/app/ml-predictive/page.tsx`:
+  - rimosso `Framework: sklearn` hardcoded
+  - framework ora derivato dinamicamente da `model_version`
+  - aggiunta card `Runtime ML` con stato backend reale
+  - rimossi KPI fake `MAE` / `R²` hardcoded dalla UI principale
+  - `Model version`, `Feature count` e `Prediction date` ora riflettono il payload reale
+- Aggiunto documento operativo:
+  - `backend/ML_ROUTE_MATRIX.md`
+  - classifica le route ML in:
+    - `Keep`
+    - `Transitional`
+    - `Legacy`
+    - `Stub Or Disabled`
+
+### Decisione operativa consolidata
+- Stack da comunicare nel prodotto: `PyTorch`
+- `sklearn` resta solo come layer legacy
+- scoring `readiness/progress` non-ML vanno trattati come analytics operativi, non come inferenza ML
+
+### Verifica
+- `docker exec football_club_platform_frontend npm run build` -> `OK`
+
+## SESSIONE 2026-04-30 — Audit ML a tre esperti: PyTorch vs sklearn vs fallback (Codex)
+
+### Domanda verificata
+- L'utente ha rilevato correttamente un'incoerenza: alcune parti del progetto mostrano o dichiarano `sklearn`, mentre la direzione architetturale prevista sembrava `PyTorch`.
+
+### Verdetto finale
+- I tre audit convergono sullo stesso risultato:
+  - target architetturale dichiarato: `PyTorch`
+  - implementazione runtime reale: `ibrida`
+  - nel prodotto convivono:
+    - flussi `PyTorch` reali
+    - flussi legacy `sklearn`
+    - flussi `LightGBM` sintetici / demo
+    - flussi euristici o non-ML presentati in UI accanto a concetti ML
+
+### Flussi runtime realmente PyTorch
+- `GET /api/v1/ml/readiness/predict`
+  - router: `backend/app/routers/ml_readiness.py`
+  - service: `backend/app/ml/inference_service.py`
+  - model: `backend/app/ml/models/readiness_pytorch.py`
+- `GET /api/v1/ml/wellness/{player_id}` + `/status` + `/history/{player_id}` + `/batch`
+  - router: `backend/app/routers/ml_wellness.py`
+  - feature engine: `backend/app/ml/core/wellness_feature_engine.py`
+  - model: `backend/app/ml/models/wellness_pytorch_model.py`
+- `GET /api/v1/ml/player-progress/{player_id}`
+  - router: `backend/app/routers/ml_player_progress.py`
+  - inference: `backend/app/ml/player_progress/inference.py`
+  - model: `backend/app/ml/player_progress/model.py`
+  - nota: se mancano `torch` o pesi, scende a fallback euristico
+- `GET /api/v1/youth-ml/predict-performance/{player_id}` e route correlate
+  - predictor wrapper PyTorch: `backend/app/ml/models/performance_predictor.py`
+  - model: `backend/app/ml/models/performance_pytorch.py`
+  - nota: feature extraction ancora piena di `TODO` / demo fallback
+
+### Flussi runtime legacy sklearn
+- `/api/v1/analytics/player/{player_id}/predictions`
+- `/api/v1/analytics/retrain`
+  - router legacy analytics
+  - service: `backend/app/services/ml_analytics_service.py`
+  - modelli: `LogisticRegression` + `LinearRegression`
+  - artifact `.joblib`
+
+### Flussi runtime non-PyTorch e non-sklearn
+- `/api/v1/ml/predict/performance/{player_id}` e `/injury-risk/{player_id}`
+  - service: `backend/app/services/ml_predictor.py`
+  - usa `LightGBM` sintetico se disponibile
+  - altrimenti resta di fatto un percorso fragile/demo
+- `/api/v1/players/{player_id}/progress`, `/overview`, `/training-load`, `/readiness`
+  - aggregazione backend e scoring rule-based
+  - nessun modello ML reale
+- `/api/v1/progress-ml/...`
+  - heuristics / placeholder
+  - commenti espliciti verso `XGBoost` futuro
+- `/api/v1/ml/predict_frame`
+  - stub/mock
+
+### Frontend: cosa vede davvero l'utente
+- `frontend/app/ml-predictive/page.tsx`
+  - chiama `ml/wellness/*`
+  - quindi vede `PyTorch` reale
+  - ma mostra ancora `Framework: sklearn` hardcoded
+- `frontend/app/players/[id]/page.tsx`
+  - tab ML usa `ml/wellness/{id}` -> `PyTorch`
+  - tab wellness usa `progress/overview/training-load` -> aggregazioni backend, non ML
+- `frontend/app/players/[id]/progress/page.tsx`
+  - usa `ml/player-progress/*`
+  - `PyTorch` con fallback possibile
+- `frontend/app/wellness/page.tsx`
+  - readiness calcolata localmente nel browser
+  - quindi UX diversa dal resto dell'app
+- componenti analytics legacy (`components/analytics/*`, `players/[id]/dashboard/page-enhanced.tsx`)
+  - consumano il layer legacy analytics / sklearn
+
+### Artifact e training
+- Artifact PyTorch principali:
+  - `backend/app/ml/models/performance_pytorch.pt`
+  - `backend/app/ml/models/readiness_pytorch.pt`
+  - `backend/app/ml/models/wellness_pytorch.pt`
+  - `backend/models/player_multi_task_net.pt`
+- Artifact legacy:
+  - `backend/app/ml/models/readiness_model.joblib`
+- Script principali:
+  - `backend/scripts/train_pytorch_models.py`
+  - `backend/scripts/train_from_db.py`
+  - `backend/app/ml/player_progress/train.py`
+  - legacy: `backend/app/ml/pipelines/train_readiness.py`
+
+### Incoerenze chiave trovate
+- `backend/models/model_card.json` dichiara `framework: pytorch`
+- `backend/README_ML_PROGRESS.md` mostra ancora esempio `framework: sklearn`
+- il frontend `ml-predictive` etichetta `sklearn` anche quando usa endpoint PyTorch
+- il concetto di `readiness` appare nel prodotto con tre motori diversi:
+  - PyTorch
+  - rule-based backend
+  - calcolo client-side
+
+### Conclusione operativa
+- Non esiste oggi un unico stack ML coerente.
+- La direzione corretta del progetto e il target da unificare e': `PyTorch`.
+- `sklearn` resta solo come layer legacy/compatibilita e non dovrebbe essere mostrato come stack corrente nelle UI moderne.
+
+## SESSIONE 2026-04-30 — Fix definitivo API LAN frontend/backend (Codex)
+
+### Problema reale trovato
+- Dopo il fix dei chunk `_next`, il frontend continuava a non caricare dati reali da LAN.
+- Root cause confermata:
+  - `frontend/next.config.js` hardcodava `NEXT_PUBLIC_API_URL=http://100.100.49.54:8000`
+  - `.env` propagava lo stesso valore
+  - il bundle client veniva quindi compilato con l'host Tailscale
+  - aprendo il sito da `http://192.168.2.161:3000`, il browser chiamava comunque `http://100.100.49.54:8000`
+  - risultato: `ERR_CONNECTION_TIMED_OUT` su `players`, `teams`, `questionnaires`
+
+### Correzioni applicate
+- Aggiornato `frontend/next.config.js`:
+  - rimosso l'hardcode di `NEXT_PUBLIC_API_URL`
+- Aggiornato `frontend/lib/api.ts`:
+  - la logica browser-side ora sostituisce l'host build-time quando non coincide con `window.location.hostname`
+  - questo copre:
+    - `localhost`
+    - `127.0.0.1`
+    - host Docker interni come `backend`
+    - host Tailscale diversi dall'host LAN da cui viene aperta la UI
+- Aggiornato `frontend/lib/http.ts`:
+  - axios usa sempre il resolver centralizzato di `lib/api`
+  - eliminata la biforcazione che dipendeva direttamente da `process.env.NEXT_PUBLIC_API_URL`
+- Aggiornato `docker-compose.yml`:
+  - il frontend ora riceve come default `NEXT_PUBLIC_API_URL=http://backend:8000`
+  - lato server/container Next può quindi parlare con il backend via rete Docker
+- Aggiornato `.env`:
+  - `NEXT_PUBLIC_API_URL=http://backend:8000`
+
+### Effetto architetturale voluto
+- Lato server/container:
+  - Next usa `http://backend:8000`
+- Lato browser:
+  - il bundle riconosce che `backend` non coincide con l'host della pagina
+  - ricalcola automaticamente `http://<hostname-browser>:8000`
+  - esempio da LAN:
+    - pagina `http://192.168.2.161:3000`
+    - API risolte a `http://192.168.2.161:8000`
+
+### Verifiche eseguite
+- Rebuild/restart frontend:
+  - `docker compose ... up -d frontend` -> `OK`
+  - `next build` -> `Compiled successfully`
+  - `next start -p 3000` -> `Ready`
+- Frontend HTTP:
+  - `GET http://127.0.0.1:3000/questionnaires` -> `200`
+- Backend LAN reale:
+  - `GET http://192.168.2.161:8000/api/v1/players/?limit=5` -> `200`
+  - `GET http://192.168.2.161:8000/api/v1/teams/` -> `200`
+  - `GET http://192.168.2.161:8000/api/v1/questionnaires/` -> `200`
+- Presenza dati confermata:
+  - `players` payload non vuoto
+  - `teams` payload non vuoto
+  - `questionnaires` payload non vuoto
+- Bundle compilato verificato:
+  - nessuna occorrenza di `100.100.49.54` nei path static/server della `.next`
+  - presente la nuova logica con host build-time `backend` + override browser `window.location.hostname`
+
+### Stato dopo il fix
+- Problema `ERR_CONNECTION_TIMED_OUT` verso `100.100.49.54:8000` corretto strutturalmente.
+- La piattaforma ora serve:
+  - asset frontend corretti su `:3000`
+  - dati API reali su `:8000`
+  - risoluzione host coerente anche da accesso LAN
+
+### Residuo onesto
+- Non ho eseguito in questa sessione un browser visuale remoto completo da un secondo device con DevTools aperto.
+- Le verifiche HTTP e bundle sono però coerenti con la correzione del problema segnalato.
+
+## SESSIONE 2026-04-30 — Audit profondo + completamento demo operativa (Codex)
+
+### Audit reale eseguito
+- Verificati runtime e API core del progetto già attivi su:
+  - frontend `:3000`
+  - backend `:8000`
+  - database `:5432`
+- Confermato che i dati demo principali esistono già nel DB (`players`, `wellness_data`, `athletes`, `sessions`, `predictions`, `alerts`), ma con mismatch tra:
+  - frontend/pages
+  - endpoint esposti
+  - modelli legacy EAV (`wellness_sessions`, `training_attendance`)
+  - modelli nuovi (`wellness_data`, `sessions`, `session_participation`)
+
+### Problemi trovati
+- `GET /api/v1/players/{id}/progress` andava in `500`.
+- `GET /api/v1/players/{id}/training-load` andava in `500`.
+- `overview` per molti giocatori risultava quasi vuoto perché leggeva solo il layer legacy.
+- Mancavano endpoint reali per i form frontend:
+  - `POST /api/v1/sessions`
+  - `GET /api/v1/wellness`
+  - `POST /api/v1/wellness`
+- La pagina `frontend/app/wellness/page.tsx` era ancora una demo statica con ID finti e link non coerenti.
+- `data-hub/jobs` non aveva record visibili.
+- `sync-monitoring` aveva metriche storiche ma nessun dato recente giornaliero.
+
+### Fix backend completati
+- Aggiornato `backend/app/routers/progress.py`:
+  - corretto il bug di response che causava `500` su `progress`
+  - aggiunto fallback da `wellness_data` quando il layer EAV legacy è vuoto
+  - riscritto il calcolo `training-load` per usare i dati realmente presenti (`session_participation` e fallback `wellness_data.training_load`)
+  - migliorato `overview` con fallback reali su `wellness_data`, conteggio training days e metric summaries
+- Aggiornato `backend/app/routers/sessions.py`:
+  - aggiunto `POST /api/v1/sessions/` compatibile con il form frontend
+  - mapping supportato per tipi `TRAINING`, `FRIENDLY`, `RECOVERY`, `GYM`, `TACTICAL`
+- Aggiornato `backend/app/routers/wellness.py`:
+  - aggiunti `GET /api/v1/wellness/` e `POST /api/v1/wellness/`
+  - supportati filtri `team_id`, `player_id`, `date_from`, `date_to`
+  - creazione `training_load` automatica da `srpe * session_duration_min`
+  - migliorato il lookup della heatmap per cercare anche i valori più recenti in una finestra retrospettiva
+
+### Fix frontend completati
+- Rifatta `frontend/app/wellness/page.tsx`:
+  - rimossa la demo statica hardcoded
+  - ora carica team, player e wellness entries reali dal backend
+  - grid/list funzionanti con link coerenti a `wellness/[id]`
+  - aggiunto accesso a `Nuova Entry`
+
+### Dati demo inseriti in questa sessione
+- Creata via API una nuova sessione demo su `Primavera`:
+  - `2026-04-30 16:30 UTC`
+  - focus `Possesso + transizioni`
+  - load `570`
+- Creata via API una nuova wellness entry demo per il player:
+  - `25d310ca-6f09-4628-a89b-56b43793ed9b`
+  - data `2026-04-30`
+  - `sleep_quality=4`, `sleep_hours=7.8`, `training_load=570`
+- Inseriti nel DB 3 record demo per `data_import_jobs`:
+  - `csv_players` -> `done`
+  - `csv_wellness` -> `done`
+  - `playermaker_xlsx` -> `running`
+- Inseriti nel DB 3 record demo recenti per `sync_operations`:
+  - `wellness_to_readings success`
+  - `session_to_session success`
+  - `wellness_to_readings failure`
+
+### Verifiche eseguite
+- API:
+  - `GET /healthz` -> `OK`
+  - `GET /readyz` -> `OK`
+  - `GET /api/v1/players/{id}/progress?...` -> `OK`
+  - `GET /api/v1/players/{id}/training-load` -> `OK`
+  - `GET /api/v1/players/{id}/overview?period=7d` -> `OK`
+  - `GET /api/v1/wellness/?limit=...` -> `OK`
+  - `POST /api/v1/sessions/` -> `OK`
+  - `POST /api/v1/wellness/` -> `OK`
+  - `GET /api/v1/data-ingestion/jobs?limit=10` -> `OK` con job demo visibili
+  - `GET /api/v1/sync/metrics` -> `OK` con `daily_stats` popolati sul `2026-04-30`
+- Frontend:
+  - `docker exec football_club_platform_frontend npm run build` -> `OK`
+  - runtime frontend su `:3000` inizialmente KO per asset `_next/static` con `404`
+  - dopo fix compose + recreate frontend:
+    - `GET /` -> `200`
+    - `GET /questionnaires` -> `200`
+    - `GET /_next/static/chunks/app/layout-*.js` -> `200`
+
+### Fix runtime frontend 3000
+- Individuato problema reale sul servizio `football_club_platform_frontend`:
+  - `docker-compose.yml` avviava il frontend con `npm run dev`
+  - mountava anche uno stato `.next` separato
+  - risultato: cache/build incoerente e chunk runtime mancanti (`layout.js`, `main-app.js`, `app-pages-internals.js`)
+- Evidenze dai log:
+  - `NormalizeError: Requested and resolved page mismatch`
+  - `Cannot find module './1638.js'`
+- Correzioni applicate:
+  - in `docker-compose.yml` rimosso il mount `/app/.next`
+  - cambiato comando frontend da `npm run dev` a:
+    - `sh -lc "rm -rf .next && npm run build && npm run start"`
+  - ricreato il container frontend con `docker compose ... up -d frontend`
+- Migliorato anche `frontend/lib/api.ts`:
+  - se `NEXT_PUBLIC_API_URL` punta a `localhost` ma il browser apre il sito da IP LAN, il frontend usa automaticamente `http://<hostname>:8000`
+  - evita il prossimo blocco lato API quando il sito viene aperto da un altro dispositivo in rete
+
+### Residuo reale
+- La heatmap wellness per alcuni team può ancora risultare parzialmente vuota se quel team non ha feature/prediction recenti abbastanza vicine alla data target.
+- Il player overview migliora molto col fallback, ma la profondità dei KPI dipende ancora dal mix di dati legacy vs nuovi modelli presenti per ciascun atleta.
+- Non ho eseguito un browser E2E visuale completo pagina per pagina; la verifica è stata fatta via build frontend e chiamate HTTP reali.
+
+## SESSIONE 2026-04-30 — Alias progetto `nextgoal` + chiusura immediata (Codex)
+
+### Completato
+- Letto `STATUS.md` in apertura sessione come richiesto dalle istruzioni workspace.
+- Confermato che `nextgoal` punta al progetto `Football Club Platform`.
+- Nessuna modifica operativa al codice o all'infrastruttura: sessione chiusa subito dopo l'apertura su richiesta utente (`exit`).
+
+### Pendente
+- Resta invariato tutto il pendente tecnico gia documentato nelle sessioni precedenti.
+
+### Decisione
+- Nessun cambiamento di scope o priorita in questa sessione.
+
+## SESSIONE 2026-04-29 — Alias progetto `nextgoal` (Codex)
+
+### Completato
+- Aggiornato `/DATA/AGENTS.md` per trattare `vai in nextgoal` e `apri nextgoal` come alias di Football Club Platform.
+- Alias aggiunto sia per il path workspace storico sia per il path reale attivo:
+  - `/DATA/AppData/big-bear-openclaw/workspace/football-club-platform`
+  - `/DATA/progetti/football-club-platform`
+
+### Decisione
+- Da ora `nextgoal` e `football club platform` sono equivalenti come nome progetto nelle istruzioni operative del workspace.
 
 ## SESSIONE 2026-04-25 — Filone 1-B data* e sync-monitoring (Codex)
 
@@ -894,3 +1865,32 @@ _Ultimo aggiornamento: 2026-04-25_
 
 ### Prossimo passo consigliato
 1. Proseguire con i filoni backend reali (`WhatsApp`, `Zepp`, `SHAP`) oppure chiudere il frontend con un audit completo round finale.
+
+## SESSIONE 2026-05-18 — Stabilizzazione backend per mobile (Codex)
+
+### Problema rilevato
+- `nextgoal-backend.service` in restart loop durante bootstrap app.
+- errore confermato da `systemctl/journalctl`:
+  - `OSError: libgomp.so.1: cannot open shared object file`
+  - origine: import `lightgbm` in `backend/app/services/ml_predictor.py`.
+
+### Fix applicato
+- Patch in `backend/app/services/ml_predictor.py`:
+  - import LightGBM ora gestisce `ImportError` **e** `OSError`.
+  - aggiunto fallback runtime euristico per:
+    - `predict_performance`
+    - `predict_injury_risk`
+  - `get_feature_importance` ora non crasha se modello assente.
+  - `model_version` esplicita fallback (`heuristic_v1_fallback`) quando LightGBM non disponibile.
+
+### Verifica
+- `PYTHONPYCACHEPREFIX=/tmp python3 -m py_compile backend/app/services/ml_predictor.py` -> OK
+- stato servizio osservato: unit presente e avviabile, ma il riavvio finale dipende da esecuzione `sudo systemctl` con password utente.
+
+### Prossimi passi
+1. eseguire localmente con password:
+   - `sudo systemctl daemon-reload`
+   - `sudo systemctl restart nextgoal-backend.service`
+   - `sudo systemctl status nextgoal-backend.service --no-pager -l`
+2. validare endpoint mobile principali (`/api/v1/mobile/*`) dopo restart.
+3. opzionale hardening host: installare `libgomp1` per riabilitare LightGBM nativo.

@@ -9,8 +9,32 @@
 const DEFAULT_HOST = 'http://localhost:8000'
 const API_VERSION_PATH = '/api/v1'
 
+const browserDerivedHost = (() => {
+  if (typeof window === 'undefined') return null
+  const hostname = window.location.hostname
+  if (!hostname || hostname === 'localhost' || hostname === '127.0.0.1') return null
+  return `${window.location.protocol}//${hostname}:8000`
+})()
+
 const rawEnv = process.env.NEXT_PUBLIC_API_URL?.trim()
-const sanitizedEnv = rawEnv && rawEnv.length > 0 ? rawEnv.replace(/\/+$/, '') : DEFAULT_HOST
+const normalizedEnv = rawEnv && rawEnv.length > 0 ? rawEnv.replace(/\/+$/, '') : ''
+const browserShouldOverrideEnv = (() => {
+  if (!browserDerivedHost || !normalizedEnv || typeof window === 'undefined') return false
+
+  try {
+    const parsed = new URL(normalizedEnv)
+    const envHostname = parsed.hostname
+
+    if (envHostname === 'localhost' || envHostname === '127.0.0.1') return true
+    return envHostname !== window.location.hostname
+  } catch {
+    return false
+  }
+})()
+
+const sanitizedEnv = normalizedEnv
+  ? (browserDerivedHost && browserShouldOverrideEnv ? browserDerivedHost : normalizedEnv)
+  : (browserDerivedHost || DEFAULT_HOST)
 
 const envLower = sanitizedEnv.toLowerCase()
 const endsWithVersion = envLower.endsWith(API_VERSION_PATH)

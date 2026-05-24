@@ -4,6 +4,16 @@ import { use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { API_URL } from '@/lib/api'
+import {
+  getPlayerMatchSummary,
+  getPlayerOverview,
+  getPlayerProgress,
+  getPlayerReadiness,
+  type MatchSummaryResponse,
+  type PlayerOverview,
+  type ProgressResponse,
+  type ReadinessResponse,
+} from '@/lib/api/player-progress'
 
 interface TrendData {
   session_date: string
@@ -41,6 +51,12 @@ interface SummaryData {
   match_stats: any
 }
 
+function average(values: Array<number | null | undefined>) {
+  const clean = values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+  if (!clean.length) return 0
+  return clean.reduce((sum, value) => sum + value, 0) / clean.length
+}
+
 export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
   const router = useRouter()
@@ -58,20 +74,92 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
   const loadDashboardData = async () => {
     try {
       setLoading(true)
+      setError(null)
 
-      // Load summary
-      const summaryRes = await fetch(`${API_URL}/analytics/player/${resolvedParams.id}/summary`)
-      if (summaryRes.ok) {
-        const summaryData = await summaryRes.json()
-        setSummary(summaryData)
+      const [playerRes, overviewData, trainingProgress, readinessData, matchData] = await Promise.all([
+        fetch(`${API_URL}/players/${resolvedParams.id}`),
+        getPlayerOverview(resolvedParams.id, '28d'),
+        getPlayerProgress(resolvedParams.id, {
+          date_from: new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10),
+          date_to: new Date().toISOString().slice(0, 10),
+          families: 'training',
+          metrics: 'total_distance,sprint_count,rpe_post',
+          grouping: 'day',
+        }),
+        getPlayerReadiness(resolvedParams.id, {
+          date_from: new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10),
+          date_to: new Date().toISOString().slice(0, 10),
+        }),
+        getPlayerMatchSummary(resolvedParams.id, {
+          date_from: new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10),
+          date_to: new Date().toISOString().slice(0, 10),
+        }).catch(() => null),
+      ])
+
+      let playerName = resolvedParams.id
+      if (playerRes.ok) {
+        const playerData = await playerRes.json()
+        playerName = `${playerData.first_name || ''} ${playerData.last_name || ''}`.trim() || resolvedParams.id
       }
 
-      // Load trend
-      const trendRes = await fetch(`${API_URL}/analytics/player/${resolvedParams.id}/trend?limit=20`)
-      if (trendRes.ok) {
-        const trend = await trendRes.json()
-        setTrendData(trend)
+      const readinessByDate = new Map(
+        (readinessData?.series || []).map((item) => [item.date, item.readiness ?? null])
+      )
+      const passAccuracyByDate = new Map(
+        (matchData?.matches || []).map((item) => [item.match_date, item.pass_accuracy ?? null])
+      )
+
+      const trendRows: TrendData[] = (trainingProgress.series || [])
+        .map((row, index, list) => {
+          const sessionDate = String(row.bucket_start)
+          const performanceIndex = Number(readinessByDate.get(sessionDate) ?? 0)
+          const rollingWindow = list
+            .slice(Math.max(0, index - 6), index + 1)
+            .map((candidate) => Number(readinessByDate.get(String(candidate.bucket_start)) ?? 0))
+          const progressRolling = average(rollingWindow)
+
+          return {
+            session_date: sessionDate,
+            performance_index: performanceIndex,
+            progress_index_rolling: progressRolling || null,
+            distance_km: typeof row.total_distance === 'number' ? row.total_distance / 1000 : null,
+            pass_accuracy_pct: typeof passAccuracyByDate.get(sessionDate) === 'number'
+              ? Number(passAccuracyByDate.get(sessionDate))
+              : null,
+            sprints_over_25kmh: typeof row.sprint_count === 'number' ? row.sprint_count : null,
+            rpe: typeof row.rpe_post === 'number' ? row.rpe_post : null,
+            coach_rating: null,
+          }
+        })
+        .slice(-20)
+        .reverse()
+
+      setTrendData(trendRows)
+
+      const performanceValues = trendRows.map((row) => row.performance_index).filter((value) => Number.isFinite(value))
+      const avgTrainingLoad = average(trendRows.map((row) => row.rpe))
+      const avgMatchOutput =
+        average((matchData?.matches || []).map((match) => match.pass_accuracy ?? null)) ||
+        average((matchData?.matches || []).map((match) => match.duels_won ?? null))
+
+      const normalizedSummary: SummaryData = {
+        player_id: resolvedParams.id,
+        player_name: playerName,
+        total_sessions: overviewData.training_sessions + overviewData.matches,
+        avg_performance_index: Number((readinessData.avg_7d ?? average(performanceValues)).toFixed(1)),
+        max_performance_index: Number((Math.max(...performanceValues, 0)).toFixed(1)),
+        min_performance_index: Number((Math.min(...performanceValues, 0)).toFixed(1)),
+        training_stats: {
+          count: overviewData.training_sessions,
+          avg_performance: Number(avgTrainingLoad.toFixed(1)),
+        },
+        match_stats: {
+          count: overviewData.matches,
+          avg_performance: Number(avgMatchOutput.toFixed(1)),
+        },
       }
+
+      setSummary(normalizedSummary)
 
       // Load ML wellness prediction (real versioned endpoint)
       const mlRes = await fetch(`${API_URL}/ml/wellness/${resolvedParams.id}`)

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Team } from '@/types/team'
+import { API_URL } from '@/lib/api'
 
 export default function NewPlayerPage() {
   const router = useRouter()
@@ -35,7 +36,7 @@ export default function NewPlayerPage() {
       if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
         headers['Authorization'] = `Bearer ${token}`
       }
-      const response = await fetch('http://localhost:8000/api/v1/teams/')
+      const response = await fetch(`${API_URL}/teams/`)
       if (response.ok) {
         const data = await response.json()
         setTeams(data.teams || data)
@@ -111,7 +112,7 @@ export default function NewPlayerPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch('http://localhost:8000/api/v1/players', {
+      const response = await fetch(`${API_URL}/players`, {
         method: 'POST',
         headers,
         body: JSON.stringify(apiData),

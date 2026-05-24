@@ -22,8 +22,7 @@ class TeamBase(BaseModel):
 
 class TeamCreate(TeamBase):
     """Schema for creating a team."""
-
-    organization_id: UUID = Field(..., description="Organization ID")
+    pass
 
 
 class TeamUpdate(BaseModel):
@@ -79,8 +78,7 @@ class SeasonBase(BaseModel):
 
 class SeasonCreate(SeasonBase):
     """Schema for creating a season."""
-
-    organization_id: UUID = Field(..., description="Organization ID")
+    pass
 
 
 class SeasonUpdate(BaseModel):

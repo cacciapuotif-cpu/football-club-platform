@@ -131,3 +131,90 @@ def ensure_model_ready() -> ReadinessInferenceService:
     """Helper to retrieve the singleton service, training the model if needed."""
     return ReadinessInferenceService.instance()
 
+
+# ────────────────────────────────────────────────────────────
+# WellnessInferenceService  (modello a 10 features reali)
+# ────────────────────────────────────────────────────────────
+
+def _wellness_model_path() -> Path:
+    """Path al modello WellnessNet addestrato su dati reali."""
+    return _model_dir() / "wellness_pytorch.pt"
+
+
+class WellnessInferenceService:
+    """
+    Singleton service per predizioni basate su dati wellness reali.
+
+    Carica wellness_pytorch.pt (addestrato da train_from_db.py).
+    Se il file non esiste ritorna None – il router gestisce il fallback.
+    """
+
+    _instance: "WellnessInferenceService | None" = None
+
+    def __init__(self):
+        from app.ml.models.wellness_pytorch_model import WellnessPyTorchService
+
+        model_path = _wellness_model_path()
+        self._available = model_path.exists()
+
+        if self._available:
+            self.pytorch_service = WellnessPyTorchService(model_path=model_path)
+            logger.info("WellnessInferenceService: modello caricato da disco")
+        else:
+            self.pytorch_service = None
+            logger.warning(
+                "WellnessInferenceService: wellness_pytorch.pt non trovato. "
+                "Eseguire 'python scripts/train_from_db.py' per addestrare il modello."
+            )
+
+    @classmethod
+    def instance(cls) -> "WellnessInferenceService":
+        if cls._instance is None:
+            cls._instance = cls()
+        return cls._instance
+
+    @classmethod
+    def reset(cls) -> None:
+        """Ricarica il modello (utile dopo retraining)."""
+        cls._instance = None
+
+    @property
+    def is_available(self) -> bool:
+        return self._available and self.pytorch_service is not None
+
+    def predict(self, feature_map: Dict[str, float]) -> PredictionResult:
+        """Predice usando WellnessNet. Solleva RuntimeError se non disponibile."""
+        if not self.is_available:
+            raise RuntimeError(
+                "Modello wellness non disponibile. "
+                "Eseguire prima: python scripts/train_from_db.py"
+            )
+        result = self.pytorch_service.predict(feature_map)
+
+        risk_map = {
+            "LOW":    OverloadRiskLevel.LOW,
+            "MEDIUM": OverloadRiskLevel.MEDIUM,
+            "HIGH":   OverloadRiskLevel.HIGH,
+        }
+        thr_map = {
+            "GROWING":   ThresholdLevel.GROWING,
+            "NEUTRAL":   ThresholdLevel.NEUTRAL,
+            "ATTENTION": ThresholdLevel.ATTENTION,
+        }
+
+        return PredictionResult(
+            expected_performance=result["expected_performance"],
+            confidence_lower=result["confidence_lower"],
+            confidence_upper=result["confidence_upper"],
+            overload_probability=result["overload_probability"],
+            overload_risk_level=risk_map[result["overload_risk_level"]],
+            threshold=thr_map[result["threshold"]],
+            feature_importances=result["feature_importances"],
+            model_version=result["model_version"],
+        )
+
+
+def get_wellness_service() -> WellnessInferenceService:
+    """Restituisce il singleton WellnessInferenceService."""
+    return WellnessInferenceService.instance()
+

@@ -122,15 +122,7 @@ export default function SessionsPage() {
         </Link>
       </header>
 
-      <section
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '200px 1fr 1fr 180px auto',
-          gap: 12,
-          marginBottom: 24,
-          alignItems: 'center',
-        }}
-      >
+      <section className="ng-sessions-filters" style={{ marginBottom: 24 }}>
         <select className="ng-select" value={filters.teamId || ''} onChange={(event) => setFilters((prev) => ({ ...prev, teamId: event.target.value || undefined }))}>
           <option value="">Tutte le squadre</option>
           {teams.map((team) => (
@@ -238,13 +230,13 @@ export default function SessionsPage() {
                     {session.load ?? 520}
                   </div>
                 </div>
-                <div>
+                <div className="session-secondary">
                   <div className="section-label">RPE</div>
                   <div className="ng-mono" style={{ fontSize: 16, fontWeight: 700, color: '#185FA5' }}>
                     {session.rpe_avg ?? 6.4}
                   </div>
                 </div>
-                <div>
+                <div className="session-secondary">
                   <div className="section-label">Atleti</div>
                   <div className="ng-mono" style={{ fontSize: 16, color: 'var(--ng-gray-600)' }}>
                     {18 + (index % 8)}

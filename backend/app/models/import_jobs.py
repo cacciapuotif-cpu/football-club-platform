@@ -20,6 +20,7 @@ class ImportJobType(str, Enum):
     SENSOR_SYNC = "sensor_sync"
     FORM_RESPONSES = "form_responses"
     API_INTEGRATION = "api_integration"
+    PLAYERMAKER_XLSX = "playermaker_xlsx"
 
 
 class ImportJobStatus(str, Enum):

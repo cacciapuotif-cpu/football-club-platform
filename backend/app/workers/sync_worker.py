@@ -9,6 +9,7 @@ Provides:
 """
 
 import asyncio
+import io
 import logging
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
@@ -466,6 +467,14 @@ class SyncWorker:
                 logger.warning(f"CSV sessions import not yet implemented")
                 rows_failed = rows_processed
 
+            elif import_job.job_type == "playermaker_xlsx":
+                rows_processed, rows_success, rows_failed = await self._process_playermaker_xlsx(
+                    db=db,
+                    import_job=import_job,
+                    organization_id=organization_id,
+                    file_content=file_content,
+                )
+
             else:
                 raise ValueError(f"Unsupported job type: {import_job.job_type}")
 
@@ -503,6 +512,63 @@ class SyncWorker:
 
             logger.error(f"Failed to process import job {job_id}: {str(e)}")
             raise
+
+    async def _process_playermaker_xlsx(
+        self,
+        db: AsyncSession,
+        import_job,
+        organization_id: UUID,
+        file_content: io.BytesIO,
+    ) -> tuple[int, int, int]:
+        """
+        Processa un import job di tipo playermaker_xlsx.
+
+        Returns:
+            (rows_processed, rows_success, rows_failed)
+        """
+        from sqlalchemy import select
+        from app.models.team import Team
+        from app.services.playermaker_parser import parse_playermaker_xlsx
+        from app.services.playermaker_processor import PlayerMakerProcessor
+
+        file_bytes = file_content.read()
+
+        # Parse XLSX
+        sessions = parse_playermaker_xlsx(file_bytes)
+        if not sessions:
+            logger.warning(f"PlayerMaker XLSX job {import_job.id}: nessuna sessione trovata")
+            return 0, 0, 0
+
+        # Determina team_id dalla metadata del job o dalla prima sessione
+        team_id_str = (import_job.metadata_json or {}).get("team_id")
+        if team_id_str:
+            team_id = UUID(team_id_str)
+        else:
+            # Fallback: usa il primo team dell'organizzazione
+            stmt = select(Team.id).where(
+                Team.organization_id == organization_id
+            ).limit(1)
+            result = await db.execute(stmt)
+            team_id = result.scalar_one_or_none()
+            if not team_id:
+                raise ValueError("Nessun team trovato per l'organizzazione")
+
+        processor = PlayerMakerProcessor(
+            db=db,
+            organization_id=organization_id,
+            team_id=team_id,
+        )
+
+        stats = await processor.process(sessions)
+        logger.info(
+            f"PlayerMaker import job {import_job.id} completato: "
+            f"{stats['sessions_created']} sessioni create, "
+            f"{stats['players_created']} giocatori creati, "
+            f"{stats['metrics_written']} metriche scritte"
+        )
+
+        total = stats["rows_processed"] + stats["rows_failed"]
+        return total, stats["rows_processed"], stats["rows_failed"]
 
     async def process_job(
         self,

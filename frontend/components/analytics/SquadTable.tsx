@@ -1,5 +1,9 @@
 "use client";
 
+// Legacy analytics component:
+// this file still relies on the old analytics endpoints and is intentionally
+// kept isolated from the active modern route path.
+
 import React, { useEffect, useState } from "react";
 import { resolveApiUrl } from "@/lib/api";
 

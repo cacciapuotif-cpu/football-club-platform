@@ -1,0 +1,33 @@
+'use client'
+
+import { usePathname } from 'next/navigation'
+
+const PAGE_TITLES: Record<string, string> = {
+  '/': 'Dashboard',
+  '/players': 'Giocatori',
+  '/teams': 'Squadre',
+  '/sessions': 'Sessioni',
+  '/video-analysis': 'Video Analysis',
+  '/wellness': 'Wellness',
+  '/questionnaires': 'Questionari',
+  '/alerts': 'Alerts',
+  '/ml-predictive': 'ML Predittivo',
+  '/report': 'Report',
+  '/data-hub': 'Data Hub',
+  '/sync-monitoring': 'Sync',
+}
+
+export function MobileTopbar() {
+  const pathname = usePathname()
+  // Match exact or parent route
+  const title =
+    PAGE_TITLES[pathname] ??
+    Object.entries(PAGE_TITLES).find(([key]) => key !== '/' && pathname.startsWith(key))?.[1] ??
+    'NextGoal'
+
+  return (
+    <div className="ng-mobile-topbar">
+      <span className="ng-mobile-topbar-title">{title}</span>
+    </div>
+  )
+}

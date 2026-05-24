@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Team } from '@/types/team'
+import { API_URL } from '@/lib/api'
 
 export default function TeamsPage() {
   const router = useRouter()
@@ -40,7 +41,7 @@ export default function TeamsPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch('http://localhost:8000/api/v1/teams/', {
+      const response = await fetch(`${API_URL}/teams/`, {
         headers,
       })
 
@@ -74,7 +75,7 @@ export default function TeamsPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch(`http://localhost:8000/api/v1/teams/${teamId}`, {
+      const response = await fetch(`${API_URL}/teams/${teamId}`, {
         method: 'DELETE',
         headers,
       })

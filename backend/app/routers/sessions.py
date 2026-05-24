@@ -1,4 +1,4 @@
-"""Sessions API - read endpoints."""
+"""Sessions API - read, create, and update endpoints."""
 
 from datetime import datetime, timedelta
 from typing import Annotated, Optional
@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from pydantic import BaseModel
 
 from app.database import get_session
 from app.dependencies import get_current_user
@@ -31,6 +32,99 @@ from app.schemas.sessions_wellness import (
 )
 
 router = APIRouter()
+
+
+class SessionUpdatePayload(BaseModel):
+    team_id: UUID
+    type: SessionType
+    start_ts: datetime
+    end_ts: datetime | None = None
+    rpe_avg: float | None = None
+    load: float | None = None
+    notes: str | None = None
+
+
+class SessionCreatePayload(BaseModel):
+    team_id: UUID
+    session_date: datetime | None = None
+    session_type: str | None = None
+    duration_min: int | None = None
+    focus: str | None = None
+    description: str | None = None
+    planned_intensity: float | None = None
+    start_ts: datetime | None = None
+    end_ts: datetime | None = None
+    type: SessionType | None = None
+    rpe_avg: float | None = None
+    load: float | None = None
+    notes: str | None = None
+
+
+def _normalize_session_type(raw_type: str | SessionType | None) -> SessionType:
+    if isinstance(raw_type, SessionType):
+        return raw_type
+    normalized = (raw_type or "training").strip().lower()
+    mapping = {
+        "training": SessionType.TRAINING,
+        "friendly": SessionType.MATCH,
+        "match": SessionType.MATCH,
+        "recovery": SessionType.RECOVERY,
+        "gym": SessionType.RECOVERY,
+        "tactical": SessionType.OTHER,
+        "other": SessionType.OTHER,
+    }
+    return mapping.get(normalized, SessionType.TRAINING)
+
+
+@router.post(
+    "/",
+    response_model=SessionListItem,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create session",
+    description="Create a session from the frontend-compatible payload.",
+)
+async def create_session(
+    payload: SessionCreatePayload,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_session)],
+) -> SessionListItem:
+    session_type = payload.type or _normalize_session_type(payload.session_type)
+    start_ts = payload.start_ts or payload.session_date
+    if start_ts is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="session_date or start_ts is required",
+        )
+
+    duration_min = payload.duration_min or 90
+    end_ts = payload.end_ts or (start_ts + timedelta(minutes=duration_min))
+    if end_ts < start_ts:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="end_ts must be greater than or equal to start_ts",
+        )
+
+    computed_rpe = payload.rpe_avg if payload.rpe_avg is not None else payload.planned_intensity
+    computed_load = payload.load
+    if computed_load is None and computed_rpe is not None:
+        computed_load = round(computed_rpe * duration_min, 2)
+
+    notes_parts = [part.strip() for part in [payload.focus, payload.description, payload.notes] if part and part.strip()]
+    session_row = Session(
+        tenant_id=current_user.organization_id,
+        team_id=payload.team_id,
+        type=session_type,
+        start_ts=start_ts,
+        end_ts=end_ts,
+        rpe_avg=computed_rpe,
+        load=computed_load,
+        notes=" · ".join(notes_parts) if notes_parts else None,
+    )
+
+    db.add(session_row)
+    await db.commit()
+    await db.refresh(session_row)
+    return SessionListItem.model_validate(session_row)
 
 
 @router.get(
@@ -126,6 +220,45 @@ async def get_session_detail(
         session=SessionListItem.model_validate(session_row),
         participation=[SessionParticipationItem.model_validate(row) for row in participation_rows],
     )
+
+
+@router.patch(
+    "/{session_id}",
+    response_model=SessionListItem,
+    summary="Update session",
+    description="Update session metadata for the specified session.",
+)
+async def update_session(
+    session_id: UUID,
+    payload: SessionUpdatePayload,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_session)],
+) -> SessionListItem:
+    session_stmt = select(Session).where(
+        Session.session_id == session_id,
+        Session.tenant_id == current_user.organization_id,
+    )
+    session_row = (await db.execute(session_stmt)).scalar_one_or_none()
+    if not session_row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+
+    if payload.end_ts and payload.end_ts < payload.start_ts:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="end_ts must be greater than or equal to start_ts",
+        )
+
+    session_row.team_id = payload.team_id
+    session_row.type = payload.type
+    session_row.start_ts = payload.start_ts
+    session_row.end_ts = payload.end_ts
+    session_row.rpe_avg = payload.rpe_avg
+    session_row.load = payload.load
+    session_row.notes = payload.notes
+
+    await db.commit()
+    await db.refresh(session_row)
+    return SessionListItem.model_validate(session_row)
 
 
 @router.get(

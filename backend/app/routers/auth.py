@@ -1,7 +1,7 @@
 """Authentication router - login, signup, refresh token."""
 
-from datetime import timedelta
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr
@@ -13,7 +13,9 @@ from app.database import get_session
 from app.dependencies import get_current_user
 from app.models.organization import Organization
 from app.models.user import User, UserRole
-from app.security import create_access_token, create_refresh_token, get_password_hash, verify_password
+from app.schemas.mobile import MobileRefreshRequest
+from app.services.auth_tokens import issue_auth_tokens
+from app.security import get_password_hash, verify_password
 
 router = APIRouter()
 
@@ -37,6 +39,16 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     user_id: str
     role: str
+
+
+def _build_token_response(user: User) -> TokenResponse:
+    access_token, refresh_token = issue_auth_tokens(user)
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        user_id=str(user.id),
+        role=user.role.value,
+    )
 
 
 @router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
@@ -75,12 +87,7 @@ async def signup(request: SignupRequest, session: Annotated[AsyncSession, Depend
     await session.refresh(user)
 
     # Generate tokens
-    access_token = create_access_token(data={"sub": str(user.id), "role": user.role.value})
-    refresh_token = create_refresh_token(data={"sub": str(user.id)})
-
-    return TokenResponse(
-        access_token=access_token, refresh_token=refresh_token, user_id=str(user.id), role=user.role.value
-    )
+    return _build_token_response(user)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -97,12 +104,7 @@ async def login(request: LoginRequest, session: Annotated[AsyncSession, Depends(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User account is inactive")
 
     # Generate tokens
-    access_token = create_access_token(data={"sub": str(user.id), "role": user.role.value})
-    refresh_token = create_refresh_token(data={"sub": str(user.id)})
-
-    return TokenResponse(
-        access_token=access_token, refresh_token=refresh_token, user_id=str(user.id), role=user.role.value
-    )
+    return _build_token_response(user)
 
 
 @router.get("/me")
@@ -118,25 +120,19 @@ async def get_me(current_user: Annotated[User, Depends(get_current_user)]):
 
 
 @router.post("/refresh", response_model=TokenResponse)
-async def refresh_token(refresh_token: str, session: Annotated[AsyncSession, Depends(get_session)]):
+async def refresh_token(payload: MobileRefreshRequest, session: Annotated[AsyncSession, Depends(get_session)]):
     """Refresh access token using refresh token."""
     from app.security import decode_token
 
-    payload = decode_token(refresh_token)
-    if payload.get("type") != "refresh":
+    token_payload = decode_token(payload.refresh_token)
+    if token_payload.get("type") != "refresh":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
 
-    user_id = payload.get("sub")
-    result = await session.execute(select(User).where(User.id == user_id))
+    user_id = token_payload.get("sub")
+    result = await session.execute(select(User).where(User.id == UUID(str(user_id))))
     user = result.scalar_one_or_none()
 
     if not user or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive")
 
-    # Generate new tokens
-    access_token = create_access_token(data={"sub": str(user.id), "role": user.role.value})
-    new_refresh_token = create_refresh_token(data={"sub": str(user.id)})
-
-    return TokenResponse(
-        access_token=access_token, refresh_token=new_refresh_token, user_id=str(user.id), role=user.role.value
-    )
+    return _build_token_response(user)

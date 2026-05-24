@@ -116,7 +116,7 @@ export default function HomePage() {
   }).format(new Date())
 
   return (
-    <div className="ng-page" style={{ maxWidth: 1200, padding: '28px 32px' }}>
+    <div className="ng-page" style={{ maxWidth: 1200 }}>
       <header
         style={{
           display: 'flex',
@@ -141,20 +141,20 @@ export default function HomePage() {
         </Link>
       </header>
 
-      <section className="ng-grid-4" style={{ marginBottom: 24 }}>
+      <section className="ng-grid-kpi" style={{ marginBottom: 24 }}>
         {kpis.map((kpi) => (
           <article
             key={kpi.label}
             style={{
               background: 'var(--ng-gray-100)',
               borderRadius: 8,
-              padding: '14px 16px',
+              padding: '12px 14px',
             }}
           >
             <div className="section-label" style={{ marginBottom: 5 }}>
               {kpi.label}
             </div>
-            <div className="ng-mono" style={{ fontSize: 24, fontWeight: 600, color: 'var(--ng-gray-900)' }}>
+            <div className="ng-mono" style={{ fontSize: 'clamp(20px, 4vw, 24px)', fontWeight: 600, color: 'var(--ng-gray-900)' }}>
               {kpi.value}
             </div>
             <div
@@ -175,7 +175,7 @@ export default function HomePage() {
         <div className="section-label" style={{ marginBottom: 12 }}>
           Azioni rapide
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+        <div className="ng-quick-actions">
           {quickActions.map((action) => (
             <Link key={action.href} href={action.href} className="ng-btn">
               {action.icon}
@@ -185,19 +185,12 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr) 300px',
-          gap: 24,
-          alignItems: 'start',
-        }}
-      >
+      <section className="ng-dashboard-main">
         <div>
           <div className="section-label" style={{ marginBottom: 12 }}>
             Moduli
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
+          <div className="ng-grid-modules">
             {modules.map((module) => (
               <Link key={module.name} href={module.href} style={{ textDecoration: 'none' }}>
                 <article
@@ -207,7 +200,7 @@ export default function HomePage() {
                     borderTop: `2px solid ${module.accent}`,
                     borderRadius: 12,
                     padding: 16,
-                    minHeight: 164,
+                    minHeight: 120,
                     cursor: 'pointer',
                     transition: 'transform 0.12s ease, box-shadow 0.12s ease',
                   }}
@@ -244,7 +237,7 @@ export default function HomePage() {
                     ) : null}
                   </div>
                   <div style={{ marginTop: 14, fontSize: 13, fontWeight: 600, color: 'var(--ng-gray-900)' }}>{module.name}</div>
-                  <p style={{ margin: '8px 0 0', fontSize: 11, lineHeight: 1.4, color: 'var(--ng-gray-400)' }}>{module.description}</p>
+                  <p className="ng-module-card-desc" style={{ margin: '8px 0 0', fontSize: 11, lineHeight: 1.4, color: 'var(--ng-gray-400)' }}>{module.description}</p>
                   <div style={{ marginTop: 16, fontSize: 11, fontWeight: 600, color: module.accent }}>{module.stat}</div>
                 </article>
               </Link>

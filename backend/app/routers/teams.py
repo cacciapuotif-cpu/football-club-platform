@@ -12,11 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.database import get_session
+from app.dependencies import get_current_user
 from app.models.injury import Injury
 from app.models.match import Match
 from app.models.player import Player
 from app.models.session import TrainingSession
 from app.models.team import Season, Team
+from app.models.user import User
 from app.schemas.team import (
     SeasonCreate,
     SeasonResponse,
@@ -36,6 +38,48 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def _ensure_same_organization(current_user: User, organization_id: UUID | None) -> None:
+    if organization_id and organization_id != current_user.organization_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-organization access is not allowed",
+        )
+
+
+async def _get_scoped_team(session: AsyncSession, current_user: User, team_id: UUID) -> Team:
+    result = await session.execute(
+        select(Team)
+        .where(
+            Team.id == team_id,
+            Team.organization_id == current_user.organization_id,
+        )
+        .options(selectinload(Team.players))
+    )
+    team = result.scalar_one_or_none()
+    if not team:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Team with id {team_id} not found",
+        )
+    return team
+
+
+async def _get_scoped_season(session: AsyncSession, current_user: User, season_id: UUID) -> Season:
+    result = await session.execute(
+        select(Season).where(
+            Season.id == season_id,
+            Season.organization_id == current_user.organization_id,
+        )
+    )
+    season = result.scalar_one_or_none()
+    if not season:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Season with id {season_id} not found",
+        )
+    return season
+
+
 # ============================================
 # TEAMS CRUD ENDPOINTS
 # ============================================
@@ -49,6 +93,7 @@ async def list_teams(
     season_id: Optional[UUID] = Query(None, description="Filter by season"),
     organization_id: Optional[UUID] = Query(None, description="Filter by organization"),
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     List all teams with pagination and filters.
@@ -61,16 +106,14 @@ async def list_teams(
     """
     try:
         # Build query
-        query = select(Team)
+        _ensure_same_organization(current_user, organization_id)
+        query = select(Team).where(Team.organization_id == current_user.organization_id)
 
         # Apply filters
         if category:
             query = query.where(Team.category == category)
         if season_id:
             query = query.where(Team.season_id == season_id)
-        if organization_id:
-            query = query.where(Team.organization_id == organization_id)
-
         # Count total items
         count_query = select(func.count()).select_from(query.subquery())
         total = await session.scalar(count_query)
@@ -123,6 +166,7 @@ async def list_teams(
 async def get_team(
     team_id: UUID,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get a specific team by ID with player count.
@@ -131,16 +175,7 @@ async def get_team(
     """
     try:
         # Get team
-        result = await session.execute(
-            select(Team).where(Team.id == team_id).options(selectinload(Team.players))
-        )
-        team = result.scalar_one_or_none()
-
-        if not team:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Team with id {team_id} not found",
-            )
+        team = await _get_scoped_team(session, current_user, team_id)
 
         # Count players
         players_count = len(team.players) if team.players else 0
@@ -165,6 +200,7 @@ async def get_team(
 async def create_team(
     team_data: TeamCreate,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Create a new team.
@@ -176,19 +212,15 @@ async def create_team(
     """
     try:
         # Validate season exists if provided
+        _ensure_same_organization(current_user, team_data.organization_id)
         if team_data.season_id:
-            season_result = await session.execute(
-                select(Season).where(Season.id == team_data.season_id)
-            )
-            season = season_result.scalar_one_or_none()
-            if not season:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail=f"Season with id {team_data.season_id} not found",
-                )
+            await _get_scoped_season(session, current_user, team_data.season_id)
 
         # Create team
-        team = Team(**team_data.model_dump())
+        team = Team(
+            **team_data.model_dump(exclude={"organization_id"}),
+            organization_id=current_user.organization_id,
+        )
 
         session.add(team)
         await session.commit()
@@ -214,6 +246,7 @@ async def update_team(
     team_id: UUID,
     team_data: TeamUpdate,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Update an existing team.
@@ -225,26 +258,11 @@ async def update_team(
     """
     try:
         # Get team
-        result = await session.execute(select(Team).where(Team.id == team_id))
-        team = result.scalar_one_or_none()
-
-        if not team:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Team with id {team_id} not found",
-            )
+        team = await _get_scoped_team(session, current_user, team_id)
 
         # Validate season if provided
         if team_data.season_id:
-            season_result = await session.execute(
-                select(Season).where(Season.id == team_data.season_id)
-            )
-            season = season_result.scalar_one_or_none()
-            if not season:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail=f"Season with id {team_data.season_id} not found",
-                )
+            await _get_scoped_season(session, current_user, team_data.season_id)
 
         # Update team fields
         update_data = team_data.model_dump(exclude_unset=True)
@@ -273,6 +291,7 @@ async def update_team(
 async def delete_team(
     team_id: UUID,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Delete a team.
@@ -284,18 +303,14 @@ async def delete_team(
     """
     try:
         # Get team
-        result = await session.execute(select(Team).where(Team.id == team_id))
-        team = result.scalar_one_or_none()
-
-        if not team:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Team with id {team_id} not found",
-            )
+        team = await _get_scoped_team(session, current_user, team_id)
 
         # Check if team has players
         players_result = await session.execute(
-            select(func.count()).select_from(Player).where(Player.team_id == team_id)
+            select(func.count()).select_from(Player).where(
+                Player.team_id == team_id,
+                Player.organization_id == current_user.organization_id,
+            )
         )
         players_count = players_result.scalar()
 
@@ -334,6 +349,7 @@ async def get_team_players(
     team_id: UUID,
     status_filter: Optional[str] = Query(None, description="Filter by player status"),
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get all players in a team.
@@ -343,17 +359,13 @@ async def get_team_players(
     """
     try:
         # Verify team exists
-        team_result = await session.execute(select(Team).where(Team.id == team_id))
-        team = team_result.scalar_one_or_none()
-
-        if not team:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Team with id {team_id} not found",
-            )
+        await _get_scoped_team(session, current_user, team_id)
 
         # Get players
-        query = select(Player).where(Player.team_id == team_id)
+        query = select(Player).where(
+            Player.team_id == team_id,
+            Player.organization_id == current_user.organization_id,
+        )
 
         if status_filter:
             query = query.where(Player.status == status_filter)
@@ -379,6 +391,7 @@ async def get_team_players(
 async def get_team_stats(
     team_id: UUID,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Get comprehensive statistics for a team.
@@ -392,18 +405,14 @@ async def get_team_stats(
     """
     try:
         # Get team
-        team_result = await session.execute(select(Team).where(Team.id == team_id))
-        team = team_result.scalar_one_or_none()
-
-        if not team:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Team with id {team_id} not found",
-            )
+        team = await _get_scoped_team(session, current_user, team_id)
 
         # Count players
         players_result = await session.execute(
-            select(func.count()).select_from(Player).where(Player.team_id == team_id)
+            select(func.count()).select_from(Player).where(
+                Player.team_id == team_id,
+                Player.organization_id == current_user.organization_id,
+            )
         )
         players_count = players_result.scalar() or 0
 
@@ -412,6 +421,7 @@ async def get_team_stats(
             select(func.avg(func.extract("year", func.age(Player.date_of_birth))))
             .select_from(Player)
             .where(Player.team_id == team_id)
+            .where(Player.organization_id == current_user.organization_id)
             .where(Player.date_of_birth.isnot(None))
         )
         avg_age = avg_age_result.scalar()
@@ -420,7 +430,10 @@ async def get_team_stats(
         sessions_result = await session.execute(
             select(func.count())
             .select_from(TrainingSession)
-            .where(TrainingSession.team_id == team_id)
+            .where(
+                TrainingSession.team_id == team_id,
+                TrainingSession.organization_id == current_user.organization_id,
+            )
         )
         total_sessions = sessions_result.scalar() or 0
 
@@ -472,6 +485,7 @@ async def list_seasons(
     organization_id: Optional[UUID] = Query(None, description="Filter by organization"),
     is_active: Optional[bool] = Query(None, description="Filter by active status"),
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     List all seasons with teams count.
@@ -480,10 +494,8 @@ async def list_seasons(
     - **is_active**: Filter by active status
     """
     try:
-        query = select(Season)
-
-        if organization_id:
-            query = query.where(Season.organization_id == organization_id)
+        _ensure_same_organization(current_user, organization_id)
+        query = select(Season).where(Season.organization_id == current_user.organization_id)
         if is_active is not None:
             query = query.where(Season.is_active == is_active)
 
@@ -518,6 +530,7 @@ async def list_seasons(
 async def create_season(
     season_data: SeasonCreate,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Create a new season.
@@ -536,7 +549,11 @@ async def create_season(
             )
 
         # Create season
-        season = Season(**season_data.model_dump())
+        _ensure_same_organization(current_user, season_data.organization_id)
+        season = Season(
+            **season_data.model_dump(exclude={"organization_id"}),
+            organization_id=current_user.organization_id,
+        )
 
         session.add(season)
         await session.commit()
@@ -562,6 +579,7 @@ async def update_season(
     season_id: UUID,
     season_data: SeasonUpdate,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Update an existing season.
@@ -570,14 +588,7 @@ async def update_season(
     """
     try:
         # Get season
-        result = await session.execute(select(Season).where(Season.id == season_id))
-        season = result.scalar_one_or_none()
-
-        if not season:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Season with id {season_id} not found",
-            )
+        season = await _get_scoped_season(session, current_user, season_id)
 
         # Update season fields
         update_data = season_data.model_dump(exclude_unset=True)

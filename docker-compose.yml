@@ -101,24 +101,30 @@ services:
     ports:
       - "5000:5000"
     environment:
-      MLFLOW_BACKEND_STORE_URI: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-changeme}@db:5432/mlflow_db
+      MLFLOW_BACKEND_STORE_URI: sqlite:////mlflow/mlflow.db
       MLFLOW_ARTIFACT_ROOT: s3://${S3_BUCKET:-football-media}/mlflow
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-minioadmin}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-minioadmin123}
       MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+    volumes:
+      - mlflow_data:/mlflow
     command: >
       server
       --host 0.0.0.0
       --port 5000
-      --backend-store-uri postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-changeme}@db:5432/mlflow_db
+      --backend-store-uri sqlite:////mlflow/mlflow.db
       --default-artifact-root s3://${S3_BUCKET:-football-media}/mlflow
     depends_on:
-      db:
-        condition: service_healthy
       minio:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/health').getcode() == 200 else 1)",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -214,7 +220,13 @@ services:
       rq worker --url redis://redis:6379/0 default video ml high low
       "
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f 'rq worker' || exit 1"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, sys; sys.exit(0 if any('rq' in open(f'/proc/{pid}/cmdline', 'rb').read().decode('latin1', 'ignore') and 'worker' in open(f'/proc/{pid}/cmdline', 'rb').read().decode('latin1', 'ignore') for pid in os.listdir('/proc') if pid.isdigit()) else 1)",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -256,7 +268,7 @@ services:
     image: football-club-platform-frontend:latest
     container_name: football_club_platform_frontend
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://backend:8000}
       NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Football Club Platform}
       NEXT_PUBLIC_SKIP_AUTH: ${NEXT_PUBLIC_SKIP_AUTH:-true}
     ports:
@@ -264,10 +276,9 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
-      - /app/.next
     depends_on:
       - backend
-    command: npm run dev
+    command: sh -lc "rm -rf .next && npm run build && npm run start"
     restart: unless-stopped
 
   # ============================================
@@ -380,6 +391,8 @@ volumes:
   redis_data:
     driver: local
   minio_data:
+    driver: local
+  mlflow_data:
     driver: local
   backend_storage:
     driver: local

@@ -10,17 +10,47 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import select
 
 from app.database import get_session
+from app.dependencies import get_current_user
 from app.models.injury import Injury, InjuryType, InjurySeverity
 from app.models.player import Player
 from app.models.session import TrainingSession
+from app.models.user import User, UserRole
 from app.models.wellness import WellnessData
 from app.services.sync_service import sync_wellness_data_to_readings
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+async def _get_scoped_player(
+    session: AsyncSession,
+    current_user: User,
+    player_id: UUID,
+) -> Player:
+    player_result = await session.execute(
+        select(Player).where(
+            Player.id == player_id,
+            Player.organization_id == current_user.organization_id,
+        )
+    )
+    player = player_result.scalar_one_or_none()
+    if not player:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Player {player_id} not found",
+        )
+
+    if current_user.role == UserRole.PLAYER and current_user.player_id != player_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Players can only submit quick input for their own profile",
+        )
+
+    return player
 
 
 # ============================================
@@ -32,7 +62,6 @@ class QuickWellnessInput(BaseModel):
     """Quick wellness data input for mobile."""
 
     player_id: UUID
-    organization_id: UUID
     date: datetime = Field(default_factory=datetime.utcnow)
 
     # Quick ratings (1-5 scale)
@@ -50,7 +79,6 @@ class QuickTrainingInput(BaseModel):
 
     player_id: UUID
     team_id: Optional[UUID] = None
-    organization_id: UUID
     date: datetime = Field(default_factory=datetime.utcnow)
 
     # Quick RPE
@@ -66,7 +94,6 @@ class QuickInjuryReport(BaseModel):
     """Quick injury report for mobile."""
 
     player_id: UUID
-    organization_id: UUID
     injury_date: datetime = Field(default_factory=datetime.utcnow)
 
     # Quick injury details
@@ -83,7 +110,6 @@ class QuickMatchFeedback(BaseModel):
     """Quick match feedback for mobile (simplified)."""
 
     player_id: UUID
-    organization_id: UUID
     match_date: datetime = Field(default_factory=datetime.utcnow)
 
     # Quick feedback
@@ -114,6 +140,7 @@ class QuickInputResponse(BaseModel):
 async def quick_wellness_input(
     data: QuickWellnessInput,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Quick wellness data input - mobile optimized.
@@ -130,22 +157,12 @@ async def quick_wellness_input(
     - Submit in <30 seconds
     """
     try:
-        # Validate player exists
-        from sqlalchemy import select
-
-        player_result = await session.execute(select(Player).where(Player.id == data.player_id))
-        player = player_result.scalar_one_or_none()
-
-        if not player:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Player {data.player_id} not found",
-            )
+        player = await _get_scoped_player(session, current_user, data.player_id)
 
         # Create wellness record
         wellness = WellnessData(
             player_id=data.player_id,
-            organization_id=data.organization_id,
+            organization_id=current_user.organization_id,
             fatigue_rating=data.fatigue,
             mood_rating=data.mood,
             stress_rating=data.stress,
@@ -163,7 +180,7 @@ async def quick_wellness_input(
             await sync_wellness_data_to_readings(
                 db=session,
                 wellness_data=wellness,
-                tenant_id=data.organization_id,
+                tenant_id=current_user.organization_id,
             )
         except Exception as e:
             logger.warning(f"Failed to sync wellness to readings: {e}")
@@ -195,6 +212,7 @@ async def quick_wellness_input(
 async def quick_training_input(
     data: QuickTrainingInput,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Quick training session input - mobile optimized.
@@ -210,23 +228,13 @@ async def quick_training_input(
     - Submit after training
     """
     try:
-        # Validate player exists
-        from sqlalchemy import select
-
-        player_result = await session.execute(select(Player).where(Player.id == data.player_id))
-        player = player_result.scalar_one_or_none()
-
-        if not player:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Player {data.player_id} not found",
-            )
+        player = await _get_scoped_player(session, current_user, data.player_id)
 
         # Create training session
         training = TrainingSession(
             player_id=data.player_id,
             team_id=data.team_id,
-            organization_id=data.organization_id,
+            organization_id=current_user.organization_id,
             rpe=data.rpe,
             duration_minutes=data.duration_min,
             session_type=data.session_type or "generic",
@@ -263,6 +271,7 @@ async def quick_training_input(
 async def quick_injury_report(
     data: QuickInjuryReport,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Quick injury report - mobile optimized.
@@ -278,17 +287,7 @@ async def quick_injury_report(
     - Critical for injury tracking
     """
     try:
-        # Validate player exists
-        from sqlalchemy import select
-
-        player_result = await session.execute(select(Player).where(Player.id == data.player_id))
-        player = player_result.scalar_one_or_none()
-
-        if not player:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Player {data.player_id} not found",
-            )
+        player = await _get_scoped_player(session, current_user, data.player_id)
 
         # Parse injury type and severity
         try:
@@ -311,7 +310,7 @@ async def quick_injury_report(
         # Create injury record
         injury = Injury(
             player_id=data.player_id,
-            organization_id=data.organization_id,
+            organization_id=current_user.organization_id,
             injury_type=injury_type_enum,
             body_part=data.body_part,
             severity=severity_enum,
@@ -349,6 +348,7 @@ async def quick_injury_report(
 async def quick_match_feedback(
     data: QuickMatchFeedback,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Quick match feedback - mobile optimized.
@@ -365,17 +365,7 @@ async def quick_match_feedback(
     - Immediate feedback loop
     """
     try:
-        # Validate player exists
-        from sqlalchemy import select
-
-        player_result = await session.execute(select(Player).where(Player.id == data.player_id))
-        player = player_result.scalar_one_or_none()
-
-        if not player:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Player {data.player_id} not found",
-            )
+        player = await _get_scoped_player(session, current_user, data.player_id)
 
         # For quick feedback, we'll store it as a note in wellness data
         # In a full implementation, this would link to actual match attendance
@@ -383,7 +373,7 @@ async def quick_match_feedback(
         # Create a wellness record with match feedback
         wellness = WellnessData(
             player_id=data.player_id,
-            organization_id=data.organization_id,
+            organization_id=current_user.organization_id,
             mood_rating=min(5, int(data.self_rating / 2)),  # Convert 1-10 to 1-5
             notes=f"Match feedback: {data.minutes_played}min played, self-rating: {data.self_rating}/10. "
             f"Goals: {data.goals}, Assists: {data.assists}. {data.notes or ''}",
@@ -399,7 +389,7 @@ async def quick_match_feedback(
             await sync_wellness_data_to_readings(
                 db=session,
                 wellness_data=wellness,
-                tenant_id=data.organization_id,
+                tenant_id=current_user.organization_id,
             )
         except Exception as e:
             logger.warning(f"Failed to sync match feedback to readings: {e}")
@@ -438,7 +428,6 @@ class BulkQuickInput(BaseModel):
     """Bulk quick input for multiple data types at once."""
 
     player_id: UUID
-    organization_id: UUID
     date: datetime = Field(default_factory=datetime.utcnow)
 
     # All optional - submit what you have
@@ -452,6 +441,7 @@ class BulkQuickInput(BaseModel):
 async def bulk_quick_input(
     data: BulkQuickInput,
     session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Bulk quick input - submit multiple data types at once.
@@ -470,40 +460,36 @@ async def bulk_quick_input(
         if data.wellness:
             wellness_data = data.wellness
             wellness_data.player_id = data.player_id
-            wellness_data.organization_id = data.organization_id
             wellness_data.date = data.date
 
-            result = await quick_wellness_input(wellness_data, session)
+            result = await quick_wellness_input(wellness_data, session, current_user)
             results["submitted"].append({"type": "wellness", "id": str(result.data_id)})
 
         # Training
         if data.training:
             training_data = data.training
             training_data.player_id = data.player_id
-            training_data.organization_id = data.organization_id
             training_data.date = data.date
 
-            result = await quick_training_input(training_data, session)
+            result = await quick_training_input(training_data, session, current_user)
             results["submitted"].append({"type": "training", "id": str(result.data_id)})
 
         # Injury
         if data.injury:
             injury_data = data.injury
             injury_data.player_id = data.player_id
-            injury_data.organization_id = data.organization_id
             injury_data.injury_date = data.date
 
-            result = await quick_injury_report(injury_data, session)
+            result = await quick_injury_report(injury_data, session, current_user)
             results["submitted"].append({"type": "injury", "id": str(result.data_id)})
 
         # Match feedback
         if data.match_feedback:
             feedback_data = data.match_feedback
             feedback_data.player_id = data.player_id
-            feedback_data.organization_id = data.organization_id
             feedback_data.match_date = data.date
 
-            result = await quick_match_feedback(feedback_data, session)
+            result = await quick_match_feedback(feedback_data, session, current_user)
             results["submitted"].append({"type": "match_feedback", "id": str(result.data_id)})
 
         results["count"] = len(results["submitted"])

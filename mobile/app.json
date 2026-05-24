@@ -1,9 +1,11 @@
 {
   "expo": {
-    "name": "NextGoal Athlete",
-    "slug": "nextgoal-athlete",
+    "name": "NextGoal Mobile",
+    "slug": "nextgoal-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
+    "scheme": "nextgoalmobile",
+    "plugins": ["expo-router"],
     "assetBundlePatterns": ["**/*"]
   }
 }
