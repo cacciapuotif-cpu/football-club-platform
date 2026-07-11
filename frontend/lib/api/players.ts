@@ -18,7 +18,7 @@ export interface PlayersResponse {
  */
 export async function fetchPlayers(): Promise<Player[]> {
   try {
-    const response = await http.get<Player[] | PlayersResponse>('/players/')
+    const response = await http.get<Player[] | PlayersResponse>('/players')
 
     // Handle both array and paginated response formats
     if (Array.isArray(response.data)) {
@@ -37,7 +37,7 @@ export async function fetchPlayers(): Promise<Player[]> {
  */
 export async function fetchPlayer(id: string): Promise<Player> {
   try {
-    const response = await http.get<Player>(`/players/${id}/`)
+    const response = await http.get<Player>(`/players/${id}`)
     return response.data
   } catch (error) {
     console.error(`Error fetching player ${id}:`, error)
@@ -50,7 +50,7 @@ export async function fetchPlayer(id: string): Promise<Player> {
  */
 export async function createPlayer(player: Partial<Player>): Promise<Player> {
   try {
-    const response = await http.post<Player>('/players/', player)
+    const response = await http.post<Player>('/players', player)
     return response.data
   } catch (error) {
     console.error('Error creating player:', error)
@@ -63,7 +63,7 @@ export async function createPlayer(player: Partial<Player>): Promise<Player> {
  */
 export async function updatePlayer(id: string, player: Partial<Player>): Promise<Player> {
   try {
-    const response = await http.put<Player>(`/players/${id}/`, player)
+    const response = await http.put<Player>(`/players/${id}`, player)
     return response.data
   } catch (error) {
     console.error(`Error updating player ${id}:`, error)
@@ -76,7 +76,7 @@ export async function updatePlayer(id: string, player: Partial<Player>): Promise
  */
 export async function deletePlayer(id: string): Promise<void> {
   try {
-    await http.delete(`/players/${id}/`)
+    await http.delete(`/players/${id}`)
   } catch (error) {
     console.error(`Error deleting player ${id}:`, error)
     throw error

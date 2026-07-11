@@ -85,7 +85,7 @@ async def _get_scoped_season(session: AsyncSession, current_user: User, season_i
 # ============================================
 
 
-@router.get("/", response_model=TeamListResponse, status_code=status.HTTP_200_OK)
+@router.get("", response_model=TeamListResponse, status_code=status.HTTP_200_OK)
 async def list_teams(
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(20, ge=1, le=100, description="Items per page"),
@@ -196,7 +196,7 @@ async def get_team(
         )
 
 
-@router.post("/", response_model=TeamResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=TeamResponse, status_code=status.HTTP_201_CREATED)
 async def create_team(
     team_data: TeamCreate,
     session: AsyncSession = Depends(get_session),
@@ -480,7 +480,7 @@ async def get_team_stats(
 # ============================================
 
 
-@router.get("/seasons/", response_model=list[SeasonWithTeams], status_code=status.HTTP_200_OK)
+@router.get("/seasons", response_model=list[SeasonWithTeams], status_code=status.HTTP_200_OK)
 async def list_seasons(
     organization_id: Optional[UUID] = Query(None, description="Filter by organization"),
     is_active: Optional[bool] = Query(None, description="Filter by active status"),
@@ -526,7 +526,7 @@ async def list_seasons(
         )
 
 
-@router.post("/seasons/", response_model=SeasonResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/seasons", response_model=SeasonResponse, status_code=status.HTTP_201_CREATED)
 async def create_season(
     season_data: SeasonCreate,
     session: AsyncSession = Depends(get_session),

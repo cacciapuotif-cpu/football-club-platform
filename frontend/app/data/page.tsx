@@ -38,7 +38,7 @@ export default function DataPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch(`${API_URL}/players/`, { headers })
+      const response = await fetch(`${API_URL}/players`, { headers })
       if (!response.ok) {
         throw new Error('Errore nel caricamento dei giocatori')
       }

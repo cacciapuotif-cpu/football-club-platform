@@ -39,7 +39,7 @@ export default function NewTeamPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch(`${API_URL}/teams/seasons/`, {
+      const response = await fetch(`${API_URL}/teams/seasons`, {
         headers,
       })
 
@@ -86,7 +86,7 @@ export default function NewTeamPage() {
       }
 
       // Get organization ID from first existing team (backend will handle default org)
-      const teamsResponse = await fetch(`${API_URL}/teams/`, {
+      const teamsResponse = await fetch(`${API_URL}/teams`, {
         headers,
       })
 
@@ -101,7 +101,7 @@ export default function NewTeamPage() {
 
       // If no teams exist yet, get org from players
       if (!organizationId) {
-        const playersResponse = await fetch(`${API_URL}/players/`, {
+        const playersResponse = await fetch(`${API_URL}/players`, {
           headers,
         })
         if (playersResponse.ok) {
@@ -130,7 +130,7 @@ export default function NewTeamPage() {
         payload.season_id = formData.season_id
       }
 
-      const response = await fetch(`${API_URL}/teams/`, {
+      const response = await fetch(`${API_URL}/teams`, {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),

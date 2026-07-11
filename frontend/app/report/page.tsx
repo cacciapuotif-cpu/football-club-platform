@@ -44,7 +44,7 @@ export default function ReportPage() {
         if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
           headers['Authorization'] = `Bearer ${token}`
         }
-        const response = await fetch(`${API_URL}/players/`, { headers })
+        const response = await fetch(`${API_URL}/players`, { headers })
         if (!response.ok) {
           throw new Error('Errore nel caricamento dei giocatori')
         }

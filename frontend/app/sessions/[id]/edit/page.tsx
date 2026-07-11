@@ -51,7 +51,7 @@ export default function SessionEditPage({ params }: Props) {
 
         const [sessionRes, teamsRes] = await Promise.all([
           fetch(`${API_URL}/sessions/${params.id}`, { headers }),
-          fetch(`${API_URL}/teams/`, { headers }),
+          fetch(`${API_URL}/teams`, { headers }),
         ])
 
         if (!sessionRes.ok) {

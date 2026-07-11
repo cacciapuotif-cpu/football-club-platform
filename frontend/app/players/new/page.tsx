@@ -36,7 +36,7 @@ export default function NewPlayerPage() {
       if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
         headers['Authorization'] = `Bearer ${token}`
       }
-      const response = await fetch(`${API_URL}/teams/`)
+      const response = await fetch(`${API_URL}/teams`)
       if (response.ok) {
         const data = await response.json()
         setTeams(data.teams || data)

@@ -72,7 +72,7 @@ export default function EditTeamPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch(`${API_URL}/teams/seasons/`, {
+      const response = await fetch(`${API_URL}/teams/seasons`, {
         headers,
       })
 

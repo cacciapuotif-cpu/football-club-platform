@@ -7,7 +7,7 @@ import json
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -39,29 +39,42 @@ class Settings(BaseSettings):
     # Frontend should use port 3000 (FCP_WEB_PORT=3000)
     SKIP_AUTH: bool = False
 
-    ALLOWED_ORIGINS: list[str] = Field(default=["http://localhost:3000", "http://localhost:8000", "http://100.100.49.54:3000", "http://100.100.49.54:8000"])
+    CORS_ORIGINS: list[str] = Field(
+        default=[
+            "http://localhost:3000",
+            "http://192.168.2.161:3000",
+            "http://100.72.175.102:3000",
+        ],
+        validation_alias=AliasChoices("CORS_ORIGINS", "ALLOWED_ORIGINS"),
+    )
     CORS_ALLOW_CREDENTIALS: bool = True
     CORS_MAX_AGE: int = 3600
 
-    @field_validator("ALLOWED_ORIGINS", mode="before")
+    @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def parse_origins(cls, value: str | list[str]) -> list[str]:
         """Parse comma-separated list of allowed origins for CORS."""
         if isinstance(value, list):
-            return [origin.strip() for origin in value if origin]
-        if isinstance(value, str):
+            origins = [origin.strip() for origin in value if origin]
+        elif isinstance(value, str):
             stripped = value.strip()
             if stripped.startswith("["):
                 try:
-                    import json
-
                     parsed = json.loads(stripped)
                     if isinstance(parsed, list):
-                        return [str(item).strip() for item in parsed if str(item).strip()]
+                        origins = [str(item).strip() for item in parsed if str(item).strip()]
+                    else:
+                        origins = []
                 except (json.JSONDecodeError, TypeError):
-                    pass
-            return [origin.strip() for origin in stripped.split(",") if origin.strip()]
-        raise TypeError("ALLOWED_ORIGINS must be str or list[str]")
+                    origins = [origin.strip() for origin in stripped.split(",") if origin.strip()]
+            else:
+                origins = [origin.strip() for origin in stripped.split(",") if origin.strip()]
+        else:
+            raise TypeError("CORS_ORIGINS must be str or list[str]")
+
+        if "*" in origins:
+            raise ValueError("CORS_ORIGINS must list explicit origins; wildcard is not allowed")
+        return origins
 
     # Database
     DATABASE_URL: str

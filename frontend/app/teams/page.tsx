@@ -41,7 +41,7 @@ export default function TeamsPage() {
         headers['Authorization'] = `Bearer ${token}`
       }
 
-      const response = await fetch(`${API_URL}/teams/`, {
+      const response = await fetch(`${API_URL}/teams`, {
         headers,
       })
 

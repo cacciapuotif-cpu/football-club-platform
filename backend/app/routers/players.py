@@ -39,7 +39,7 @@ async def get_demo_org_id(session: AsyncSession) -> UUID:
     return org_id
 
 
-@router.post("/", response_model=PlayerResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=PlayerResponse, status_code=status.HTTP_201_CREATED)
 async def create_player(
     player_data: PlayerCreate,
     session: Annotated[AsyncSession, Depends(get_session)],
@@ -68,7 +68,7 @@ async def create_player(
     return player
 
 
-@router.get("/", response_model=list[PlayerResponse])
+@router.get("", response_model=list[PlayerResponse])
 async def list_players(
     session: Annotated[AsyncSession, Depends(get_session)],
     skip: int = Query(0, ge=0),

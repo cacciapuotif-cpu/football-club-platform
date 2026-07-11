@@ -51,7 +51,7 @@ export default function EditPlayerPage() {
 
   const loadTeams = async () => {
     try {
-      const response = await fetch(`${API_URL}/teams/`)
+      const response = await fetch(`${API_URL}/teams`)
       if (response.ok) {
         const data = await response.json()
         setTeams(data.teams || [])

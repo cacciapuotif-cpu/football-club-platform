@@ -99,12 +99,23 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 # CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.ALLOWED_ORIGINS,
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=settings.CORS_ALLOW_CREDENTIALS,
     allow_methods=["*"],
     allow_headers=["*"],
     max_age=settings.CORS_MAX_AGE,
 )
+
+
+# Canonical API paths: players and teams use no trailing slash.
+@app.middleware("http")
+async def canonical_players_teams_path_middleware(request: Request, call_next):
+    """Normalize legacy trailing slash calls for players/teams without emitting 307."""
+    path = request.scope.get("path", "")
+    prefixes = (f"/api/{settings.API_VERSION}/players", f"/api/{settings.API_VERSION}/teams")
+    if path.endswith("/") and any(path == f"{prefix}/" or path.startswith(f"{prefix}/") for prefix in prefixes):
+        request.scope["path"] = path.rstrip("/")
+    return await call_next(request)
 
 
 # Security headers middleware

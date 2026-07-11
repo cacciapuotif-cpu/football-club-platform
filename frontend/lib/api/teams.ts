@@ -28,7 +28,7 @@ export interface TeamsResponse {
  */
 export async function fetchTeams(): Promise<Team[]> {
   try {
-    const response = await http.get<TeamsResponse>('/teams/')
+    const response = await http.get<TeamsResponse>('/teams')
     return response.data.teams || []
   } catch (error) {
     console.error('Error fetching teams:', error)
@@ -41,7 +41,7 @@ export async function fetchTeams(): Promise<Team[]> {
  */
 export async function fetchTeam(id: string): Promise<Team> {
   try {
-    const response = await http.get<Team>(`/teams/${id}/`)
+    const response = await http.get<Team>(`/teams/${id}`)
     return response.data
   } catch (error) {
     console.error(`Error fetching team ${id}:`, error)
@@ -54,7 +54,7 @@ export async function fetchTeam(id: string): Promise<Team> {
  */
 export async function createTeam(team: Partial<Team>): Promise<Team> {
   try {
-    const response = await http.post<Team>('/teams/', team)
+    const response = await http.post<Team>('/teams', team)
     return response.data
   } catch (error) {
     console.error('Error creating team:', error)
@@ -67,7 +67,7 @@ export async function createTeam(team: Partial<Team>): Promise<Team> {
  */
 export async function updateTeam(id: string, team: Partial<Team>): Promise<Team> {
   try {
-    const response = await http.put<Team>(`/teams/${id}/`, team)
+    const response = await http.put<Team>(`/teams/${id}`, team)
     return response.data
   } catch (error) {
     console.error(`Error updating team ${id}:`, error)
@@ -80,7 +80,7 @@ export async function updateTeam(id: string, team: Partial<Team>): Promise<Team>
  */
 export async function deleteTeam(id: string): Promise<void> {
   try {
-    await http.delete(`/teams/${id}/`)
+    await http.delete(`/teams/${id}`)
   } catch (error) {
     console.error(`Error deleting team ${id}:`, error)
     throw error

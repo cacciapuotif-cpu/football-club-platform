@@ -75,7 +75,7 @@ export default function TeamPicker({
           headers['Authorization'] = `Bearer ${token}`
         }
 
-        const response = await fetch(`${API_URL}/teams/`, {
+        const response = await fetch(`${API_URL}/teams`, {
           headers,
           credentials: 'include',
         })
