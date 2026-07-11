@@ -22,9 +22,21 @@ class TrainingLoadResponse(BaseModel):
     session_id: UUID | None = None
     date: Date
     duration_min: int
-    rpe: int
-    srpe_load: float
+    rpe: int | None = None
+    srpe_load: float | None = None
     session_type: str
+    total_distance_m: float | None = None
+    work_rate_m_min: float | None = None
+    hid_m: float | None = None
+    sprint_distance_m: float | None = None
+    sprint_count: int | None = None
+    top_speed_ms: float | None = None
+    intense_accel_count: int | None = None
+    high_accel_efforts: int | None = None
+    high_decel_efforts: int | None = None
+    session_source: str = "manual"
+    external_session_id: str | None = None
+    aggregated_from_phases: bool = False
     created_at: datetime | None = None
     updated_at: datetime | None = None
 

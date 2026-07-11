@@ -51,6 +51,8 @@ class Player(SQLModel, table=True):
 
     # External ID for integration with other systems (optional, but recommended for idempotent seeding)
     external_id: str | None = Field(default=None, max_length=255, unique=True, index=True)
+    external_ref: str | None = Field(default=None, max_length=255, index=True)
+    age_group: str | None = Field(default=None, max_length=50)
 
     # Anagraphic
     first_name: str = Field(max_length=100)
