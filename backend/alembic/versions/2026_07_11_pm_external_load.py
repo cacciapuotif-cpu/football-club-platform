@@ -1,6 +1,6 @@
 """add Playermaker external load columns
 
-Revision ID: 2026_07_11_playermaker_external_load
+Revision ID: 2026_07_11_pm_external_load
 Revises: 2026_07_11_ml_data_foundation
 Create Date: 2026-07-11
 """
@@ -8,7 +8,7 @@ Create Date: 2026-07-11
 from alembic import op
 import sqlalchemy as sa
 
-revision = "2026_07_11_playermaker_external_load"
+revision = "2026_07_11_pm_external_load"
 down_revision = "2026_07_11_ml_data_foundation"
 branch_labels = None
 depends_on = None
