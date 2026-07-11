@@ -10,6 +10,7 @@ import pytest
 
 from app.importers import playermaker
 from app.models.player import Player
+from app.models.source_identity import PlayerSourceKey
 from app.models.training_load import TrainingLoad
 
 
@@ -54,15 +55,18 @@ class _FakeResult:
 
 
 class _FakeAsyncSession:
-    def __init__(self, players=None, loads=None):
+    def __init__(self, players=None, loads=None, source_keys=None):
         self.players = players or []
         self.loads = loads or []
+        self.source_keys = source_keys or []
         self.commit_calls = 0
 
     async def execute(self, stmt):
         statement = str(stmt)
         if "FROM players" in statement:
             return _FakeResult(self.players)
+        if "FROM player_source_keys" in statement:
+            return _FakeResult(self.source_keys)
         if "FROM training_load" in statement:
             return _FakeResult(self.loads)
         raise AssertionError(f"unexpected query: {statement}")
@@ -72,6 +76,8 @@ class _FakeAsyncSession:
             self.players.append(obj)
         if isinstance(obj, TrainingLoad) and obj not in self.loads:
             self.loads.append(obj)
+        if isinstance(obj, PlayerSourceKey) and obj not in self.source_keys:
+            self.source_keys.append(obj)
 
     async def commit(self):
         self.commit_calls += 1
@@ -200,6 +206,9 @@ async def test_import_is_idempotent_on_second_run(tmp_path, monkeypatch):
 
     assert first.players_created == 1
     assert first.training_load_created == 1
+    assert len(session.source_keys) == 1
+    assert session.source_keys[0].source == "playermaker"
+    assert "mario rossi|yob:2010" == session.source_keys[0].source_key
     assert second.players_created == 0
     assert second.training_load_created == 0
     assert second.training_load_unchanged == 1
@@ -227,3 +236,16 @@ def test_pseudonymization_is_stable():
 
     assert playermaker.pseudonym_for_name(" Mario   Rossi ", org_id) == playermaker.pseudonym_for_name("mario rossi", org_id)
     assert playermaker.pseudonym_for_name("Mario Rossi", org_id).startswith("Player-")
+
+
+def test_playermaker_adapter_yields_canonical_records(tmp_path):
+    path = tmp_path / "pm_adapter.xlsx"
+    _write_xlsx(path, [_row(date_value="2026-06-05", session_id="s4", session_type="Training", phase_id="full", phase_type="Full Training")])
+
+    records = list(playermaker.PlayermakerImporter().parse(path))
+
+    assert len(records) == 1
+    assert records[0].source == "playermaker"
+    assert records[0].source_player_key == "mario rossi|yob:2010"
+    assert records[0].external_session_id == "s4"
+    assert records[0].total_distance_m == 9000

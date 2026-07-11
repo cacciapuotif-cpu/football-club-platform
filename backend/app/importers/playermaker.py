@@ -25,9 +25,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import async_session_maker, set_rls_context
+from app.importers.base import BaseLoadImporter, CanonicalSessionLoad
 from app.models.player import DominantArm, DominantFoot, Player, PlayerRole
+from app.models.source_identity import PlayerSourceKey
 from app.models.training_load import TrainingLoad
 
+SOURCE = "playermaker"
 RAW_SHEET_NAME = "Raw Data Dump"
 FULL_PHASES = {"full training", "full match"}
 MATCH_TIME_PHASES = {"1st", "2nd", "3rd", "3th", "4th"}
@@ -75,6 +78,11 @@ def normalize_player_name(name: str) -> str:
 def pseudonym_for_name(name: str, org_id: UUID) -> str:
     digest = hashlib.sha256(f"{org_id}:{normalize_player_name(name)}".encode("utf-8")).hexdigest()[:10]
     return f"Player-{digest}"
+
+
+def make_source_player_key(name: str, dob: date | None) -> str:
+    yob = dob.year if dob else "unknown"
+    return f"{normalize_player_name(name)}|yob:{yob}"
 
 
 def is_minor_age_group(age_group: str | None) -> bool:
@@ -447,6 +455,46 @@ def parse_playermaker_file(path: Path) -> tuple[list[PlayermakerLoadRecord], Par
         report.age_group_breakdown[age_group] = report.age_group_breakdown.get(age_group, 0) + 1
     return selected, report
 
+class PlayermakerImporter(BaseLoadImporter):
+    source = SOURCE
+
+    def parse(self, file_or_stream: str | Path | Any):
+        if not isinstance(file_or_stream, (str, Path)):
+            raise TypeError("PlayermakerImporter expects a filesystem path")
+        records, _report = parse_playermaker_file(Path(file_or_stream))
+        for record in records:
+            yield self.validate(_to_canonical(record))
+
+
+def _to_canonical(record: PlayermakerLoadRecord) -> CanonicalSessionLoad:
+    return CanonicalSessionLoad(
+        source=SOURCE,
+        source_player_name=record.player_name,
+        source_player_key=make_source_player_key(record.player_name, record.dob),
+        source_player_yob=record.dob.year if record.dob else None,
+        source_player_external_ref=record.player_external_ref,
+        phase_id=record.phase_id,
+        date=record.date,
+        duration_min=record.duration_min,
+        session_type=record.session_type if record.session_type in {"training", "match"} else "other",
+        external_session_id=record.session_id,
+        age_group=record.age_group,
+        dob=record.dob,
+        position=record.position,
+        total_distance_m=record.total_distance_m,
+        work_rate_m_min=record.work_rate_m_min,
+        hid_m=record.hid_m,
+        sprint_distance_m=record.sprint_distance_m,
+        sprint_count=record.sprint_count,
+        top_speed_ms=record.top_speed_ms,
+        intense_accel_count=record.intense_accel_count,
+        high_accel_efforts=record.high_accel_efforts,
+        high_decel_efforts=record.high_decel_efforts,
+        aggregated_from_phases=record.aggregated_from_phases,
+        source_rows=record.source_rows,
+    )
+
+
 def _load_fields(record: PlayermakerLoadRecord) -> dict[str, Any]:
     return {
         "duration_min": record.duration_min,
@@ -462,9 +510,10 @@ def _load_fields(record: PlayermakerLoadRecord) -> dict[str, Any]:
         "intense_accel_count": record.intense_accel_count,
         "high_accel_efforts": record.high_accel_efforts,
         "high_decel_efforts": record.high_decel_efforts,
-        "session_source": "playermaker",
+        "session_source": SOURCE,
         "external_session_id": record.session_id,
         "aggregated_from_phases": record.aggregated_from_phases,
+        "metrics_extra": None,
     }
 
 
@@ -477,6 +526,19 @@ def _load_changed(existing: TrainingLoad, fields: dict[str, Any]) -> bool:
 
 async def _fetch_players(session: AsyncSession, org_id: UUID) -> list[Player]:
     result = await session.execute(select(Player).where(Player.organization_id == org_id))
+    return list(result.scalars().all())
+
+
+async def _fetch_player_source_keys(session: AsyncSession, org_id: UUID, source_keys: set[str]) -> list[PlayerSourceKey]:
+    if not source_keys:
+        return []
+    result = await session.execute(
+        select(PlayerSourceKey).where(
+            PlayerSourceKey.org_id == org_id,
+            PlayerSourceKey.source == SOURCE,
+            PlayerSourceKey.source_key.in_(source_keys),
+        )
+    )
     return list(result.scalars().all())
 
 
@@ -511,9 +573,14 @@ async def import_playermaker_file(
     )
 
     players = await _fetch_players(session, org_id)
+    players_by_id = {player.id: player for player in players}
     player_index: dict[str, list[Player]] = {}
     for player in players:
         player_index.setdefault(normalize_player_name(f"{player.first_name} {player.last_name}"), []).append(player)
+
+    source_keys = {make_source_player_key(record.player_name, record.dob) for record in records}
+    source_key_rows = await _fetch_player_source_keys(session, org_id, source_keys)
+    source_key_index = {row.source_key: row for row in source_key_rows}
 
     existing_loads = await _fetch_existing_loads(session, org_id, {record.session_id for record in records})
     load_index = {
@@ -523,46 +590,64 @@ async def import_playermaker_file(
     }
 
     planned_new_players: dict[str, Player] = {}
+    planned_source_keys: set[str] = set()
     planned_load_keys: set[tuple[UUID, date, str]] = set()
 
     for idx, record in enumerate(records, 1):
         import_name = pseudonym_for_name(record.player_name, org_id) if pseudonymize else record.player_name
         normalized_name = normalize_player_name(import_name)
-        matches = player_index.get(normalized_name, [])
-        if len(matches) > 1:
-            report.rows_discarded.append({"record": idx, "player": import_name, "session_id": record.session_id, "reason": "ambiguous_player_name"})
-            continue
-        if matches:
-            player = matches[0]
+        source_key = make_source_player_key(record.player_name, record.dob)
+        source_key_row = source_key_index.get(source_key)
+        player = players_by_id.get(source_key_row.player_id) if source_key_row else None
+        if player is not None:
             report.players_matched += 1
             if record.player_external_ref and not player.external_ref:
                 player.external_ref = record.player_external_ref
                 if not dry_run:
                     session.add(player)
-        elif normalized_name in planned_new_players:
-            player = planned_new_players[normalized_name]
-            report.players_matched += 1
         else:
-            first_name, last_name = split_player_name(import_name)
-            player = Player(
-                id=uuid4(),
-                first_name=first_name,
-                last_name=last_name,
-                date_of_birth=record.dob or PLACEHOLDER_DOB,
-                nationality="IT",
-                role_primary=map_role(record.position),
-                dominant_foot=DominantFoot.RIGHT,
-                dominant_arm=DominantArm.RIGHT,
-                is_minor=is_minor_age_group(record.age_group),
-                age_group=record.age_group,
-                external_ref=record.player_external_ref,
-                organization_id=org_id,
-            )
-            planned_new_players[normalized_name] = player
-            player_index.setdefault(normalized_name, []).append(player)
-            report.players_created += 1
+            matches = player_index.get(normalized_name, [])
+            if len(matches) > 1:
+                report.rows_discarded.append({"record": idx, "player": import_name, "session_id": record.session_id, "reason": "ambiguous_player_name"})
+                continue
+            if matches:
+                player = matches[0]
+                report.players_matched += 1
+                if record.player_external_ref and not player.external_ref:
+                    player.external_ref = record.player_external_ref
+                    if not dry_run:
+                        session.add(player)
+            elif normalized_name in planned_new_players:
+                player = planned_new_players[normalized_name]
+                report.players_matched += 1
+            else:
+                first_name, last_name = split_player_name(import_name)
+                player = Player(
+                    id=uuid4(),
+                    first_name=first_name,
+                    last_name=last_name,
+                    date_of_birth=record.dob or PLACEHOLDER_DOB,
+                    nationality="IT",
+                    role_primary=map_role(record.position),
+                    dominant_foot=DominantFoot.RIGHT,
+                    dominant_arm=DominantArm.RIGHT,
+                    is_minor=is_minor_age_group(record.age_group),
+                    age_group=record.age_group,
+                    external_ref=record.player_external_ref,
+                    organization_id=org_id,
+                )
+                planned_new_players[normalized_name] = player
+                player_index.setdefault(normalized_name, []).append(player)
+                players_by_id[player.id] = player
+                report.players_created += 1
+                if not dry_run:
+                    session.add(player)
+
+        if source_key not in source_key_index and source_key not in planned_source_keys:
+            planned_source_keys.add(source_key)
+            source_key_index[source_key] = PlayerSourceKey(org_id=org_id, player_id=player.id, source=SOURCE, source_key=source_key)
             if not dry_run:
-                session.add(player)
+                session.add(source_key_index[source_key])
 
         if is_minor_age_group(record.age_group):
             report.minors_imported += 1
