@@ -1,0 +1,18 @@
+source: club_csv
+columns:
+  source_player_name: player_name
+  source_player_yob: birth_year
+  date: session_date
+  duration_min: duration_min
+  session_type: session_type
+  external_session_id: session_id
+  total_distance_m: total_distance_m
+  hid_m: high_intensity_distance_m
+  sprint_distance_m: sprint_distance_m
+  sprint_count: sprint_count
+  top_speed_ms: top_speed_ms
+defaults:
+  session_type: training
+metrics_extra:
+  device_model: device_model
+  notes: notes
