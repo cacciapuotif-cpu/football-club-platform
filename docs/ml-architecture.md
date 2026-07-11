@@ -8,12 +8,28 @@ La pipeline readiness usa due stadi separati.
 
 Stadio 1: feature engineering scientifico e permanente. Questo strato prepara
 feature giornaliere da wellness, carico interno, carico esterno e storico
-infortuni. Le feature devono essere osservabili, ricalcolabili e indipendenti
+infortuni. La specifica Fase 2 include `days_since_last_injury`,
+`injuries_last_365d`, `noncontact_injuries_last_365d` e
+`is_returning_from_injury`. Le feature devono essere osservabili, ricalcolabili e indipendenti
 dal motore decisionale.
 
 Stadio 2: decision engine dietro contratto stabile. Oggi il motore atteso e
 `rules-v1`; domani un modello `ml-vX` potra sostituirlo senza cambiare il
 contratto API di readiness.
+
+
+## Ingestion source-agnostic
+
+Gli importer di carico esterno implementano `BaseLoadImporter` e producono
+`CanonicalSessionLoad`. `playermaker.py` e la prima implementazione permanente;
+`generic_csv.py` permette import CSV tramite mapping YAML colonne-campi.
+
+Le definizioni metriche source-specific sono in `source_metric_definitions`. Il
+feature store non deve copiare soglie vendor-specific: usa nomi canonici e
+calcola metriche a soglia solo entro la stessa sorgente.
+
+`player_source_keys` risolve identita cross-sorgente prima del fallback per nome.
+Per Playermaker la chiave registrata e nome normalizzato + anno di nascita.
 
 ## Data foundation
 
@@ -37,7 +53,7 @@ Le soglie operative previste per `rules-v1` sono:
 - Hooper index > baseline + 1.5 SD: flag wellness peggiorato.
 - Data completeness < 0.5: `insufficient_data`.
 
-Il motore deve dichiarare nei `triggered_factors` il segnale usato. Quando il
+Il motore deve dichiarare nei `triggered_factors` il segnale usato. In `rules-v1`, ritorno da infortunio entro 28 giorni + ACWR in salita rapida aggiunge un fattore dedicato con `explanation_it`. Quando il
 carico interno non e disponibile, deve usare il miglior carico esterno
 disponibile, ad esempio distanza totale Playermaker, senza cambiare il contratto
 di risposta.
