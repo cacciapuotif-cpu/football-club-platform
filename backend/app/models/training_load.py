@@ -4,6 +4,7 @@ from datetime import date as Date, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, Float, Index, Integer, String, UniqueConstraint, func, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 
@@ -16,7 +17,7 @@ class TrainingLoad(SQLModel, table=True):
         CheckConstraint("duration_min > 0", name="ck_training_load_duration_positive"),
         CheckConstraint("rpe BETWEEN 1 AND 10", name="ck_training_load_rpe_range"),
         CheckConstraint("srpe_load = duration_min * rpe", name="ck_training_load_srpe_calculated"),
-        CheckConstraint("session_source IN ('manual', 'playermaker', 'other')", name="ck_training_load_session_source"),
+        CheckConstraint("session_source <> ''", name="ck_training_load_session_source"),
         Index("ix_training_load_org_player_date", "org_id", "player_id", "date"),
         Index("ix_training_load_external_session_id", "external_session_id"),
         Index("ix_training_load_session_source", "session_source"),
@@ -50,6 +51,7 @@ class TrainingLoad(SQLModel, table=True):
     session_source: str = Field(default="manual", max_length=20, sa_column=Column(String(20), nullable=False, server_default="manual"))
     external_session_id: str | None = Field(default=None, max_length=120, index=True)
     aggregated_from_phases: bool = Field(default=False, sa_column=Column(Boolean, nullable=False, server_default="false"))
+    metrics_extra: dict | None = Field(default=None, sa_column=Column(JSONB, nullable=True))
     session_type: str = Field(max_length=50, sa_column=Column(String(50), nullable=False))
     created_at: datetime = Field(
         sa_column=Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

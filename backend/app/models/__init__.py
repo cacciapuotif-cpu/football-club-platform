@@ -23,6 +23,7 @@ from app.models.player_training_stats import PlayerTrainingStats
 from app.models.report import Report, ReportCache
 from app.models.sensor import SensorData
 from app.models.session import TrainingSession
+from app.models.source_identity import PlayerSourceKey, SourceMetricDefinition
 from app.models.team import Season, Team
 from app.models.training_load import TrainingLoad
 from app.models.test import PhysicalTest, TacticalTest, TechnicalTest
@@ -77,6 +78,8 @@ __all__ = [
     "Attendance",
     "TrainingSession",
     "TrainingLoad",
+    "PlayerSourceKey",
+    "SourceMetricDefinition",
     "PhysicalTest",
     "TechnicalTest",
     "TacticalTest",

@@ -97,6 +97,10 @@ class PlayerFeatureDaily(Base):
     rolling_21d_load = Column(Float)
     form_score = Column(Float)
     injury_flag = Column(Boolean, nullable=False, server_default='false')
+    days_since_last_injury = Column(Integer)
+    injuries_last_365d = Column(Integer)
+    noncontact_injuries_last_365d = Column(Integer)
+    is_returning_from_injury = Column(Boolean, nullable=False, server_default='false')
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
 
