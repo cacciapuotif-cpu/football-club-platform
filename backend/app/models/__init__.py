@@ -6,6 +6,7 @@ All models are imported here for Alembic auto-generation.
 from app.models.audit import AuditLog
 from app.models.benchmark import BenchmarkData
 from app.models.injury import Injury
+from app.models.injury_event import InjuryEvent
 from app.models.match import Attendance, Match
 from app.models.ml import DriftMetrics, MLModelVersion, MLPrediction
 from app.models.organization import Organization
@@ -23,6 +24,7 @@ from app.models.report import Report, ReportCache
 from app.models.sensor import SensorData
 from app.models.session import TrainingSession
 from app.models.team import Season, Team
+from app.models.training_load import TrainingLoad
 from app.models.test import PhysicalTest, TacticalTest, TechnicalTest
 from app.models.wellness import WellnessData
 from app.models.user import User
@@ -74,6 +76,7 @@ __all__ = [
     "Match",
     "Attendance",
     "TrainingSession",
+    "TrainingLoad",
     "PhysicalTest",
     "TechnicalTest",
     "TacticalTest",
@@ -83,6 +86,7 @@ __all__ = [
     "PsychologicalProfile",
     "HealthMonitoring",
     "Injury",
+    "InjuryEvent",
     "TrainingPlan",
     "PlanTask",
     "PlanAdherence",

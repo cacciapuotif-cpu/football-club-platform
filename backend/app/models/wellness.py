@@ -34,6 +34,13 @@ class WellnessData(SQLModel, table=True):
     fatigue_rating: int | None = None  # 1-5
     stress_rating: int | None = None
     mood_rating: int | None = None
+
+    # Hooper index scales for permanent readiness feature engineering.
+    # Added alongside legacy 1-5 fields so historical consumers keep working.
+    hooper_sleep_quality: int | None = Field(default=None, ge=1, le=7)
+    hooper_fatigue: int | None = Field(default=None, ge=1, le=7)
+    hooper_muscle_soreness: int | None = Field(default=None, ge=1, le=7)
+    hooper_stress: int | None = Field(default=None, ge=1, le=7)
     motivation_rating: int | None = None
 
     # Hydration
