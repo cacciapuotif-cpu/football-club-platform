@@ -15,6 +15,7 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 
+import { getAccessToken } from '@/lib/auth/session'
 interface ReportPoint {
   bucket_start: string
   value: number | null
@@ -78,7 +79,7 @@ export default function PlayerReportPage() {
     try {
       setLoading(true)
       setError(null)
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
       }

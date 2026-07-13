@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { API_URL } from '@/lib/api'
 import type { SessionDetail, TeamOption } from '@/types/sessions'
 
+import { getAccessToken } from '@/lib/auth/session'
 type Props = {
   params: { id: string }
 }
@@ -34,7 +35,7 @@ export default function SessionEditPage({ params }: Props) {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
 
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
@@ -110,7 +111,7 @@ export default function SessionEditPage({ params }: Props) {
       setSaving(true)
       setError(null)
 
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
       }

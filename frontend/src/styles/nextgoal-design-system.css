@@ -1,32 +1,131 @@
 :root {
-  --ng-green-50: #eaf3de;
-  --ng-green-100: #c0dd97;
-  --ng-green-200: #97c459;
-  --ng-green-400: #639922;
-  --ng-green-600: #3b6d11;
-  --ng-green-800: #27500a;
-  --ng-green-900: #173404;
+  /*
+   * NEXTGOAL DESIGN TOKENS v2
+   * Rule: semantic risk/status colors are independent from brand colors.
+   * Never replace risk/status meaning with orange brand tokens. To avoid
+   * confusion between orange CTAs and amber alerts, risk states use compact
+   * badge/pill treatments with icons; primary actions use solid orange buttons.
+   * Visual ratio target: 60% warm neutrals, 30% surfaces/structure, 10% primary
+   * orange. Accent yellow/amber is reserved for small highlights only, never
+   * large surfaces and never yellow text on white.
+   */
 
-  --ng-amber-50: #faeeda;
-  --ng-amber-400: #ef9f27;
-  --ng-amber-600: #854f0b;
-  --ng-amber-800: #633806;
+  /* BRAND */
+  --color-primary-50: #fff7ed;
+  --color-primary-100: #ffedd5;
+  --color-primary-200: #fed7aa;
+  --color-primary-300: #fdba74;
+  --color-primary-400: #fb923c;
+  --color-primary-500: #f97316;
+  --color-primary-600: #ea580c;
+  --color-primary-700: #c2410c;
+  --color-primary-800: #9a3412;
+  --color-primary-900: #7c2d12;
+  --color-primary: var(--color-primary-700);
 
-  --ng-red-50: #fcebeb;
-  --ng-red-400: #e24b4a;
-  --ng-red-600: #a32d2d;
-  --ng-red-800: #791f1f;
+  --color-accent-50: #fffbeb;
+  --color-accent-100: #fef3c7;
+  --color-accent-200: #fde68a;
+  --color-accent-300: #fcd34d;
+  --color-accent-400: #fbbf24;
+  --color-accent-500: #f59e0b;
+  --color-accent-600: #d97706;
+  --color-accent-700: #b45309;
+  --color-accent-800: #92400e;
+  --color-accent-900: #78350f;
+  --color-accent: var(--color-accent-500);
 
-  --ng-gray-50: #f8f7f4;
-  --ng-gray-100: #f1efe8;
-  --ng-gray-200: #d3d1c7;
-  --ng-gray-400: #888780;
-  --ng-gray-600: #5f5e5a;
-  --ng-gray-900: #1a1917;
+  --color-neutral-0: #ffffff;
+  --color-neutral-50: #fafaf9;
+  --color-neutral-100: #f5f5f4;
+  --color-neutral-150: #efede8;
+  --color-neutral-200: #e7e5e0;
+  --color-neutral-300: #d6d3cc;
+  --color-neutral-400: #a8a29a;
+  --color-neutral-500: #78716c;
+  --color-neutral-600: #57534e;
+  --color-neutral-700: #44403c;
+  --color-neutral-800: #292524;
+  --color-neutral-900: #1c1917;
+  --color-surface: var(--color-neutral-0);
+  --color-surface-muted: var(--color-neutral-100);
+  --color-surface-raised: #fffdf9;
+  --color-border: var(--color-neutral-300);
+  --color-text: var(--color-neutral-900);
+  --color-text-muted: var(--color-neutral-600);
+  --color-text-subtle: var(--color-neutral-500);
 
-  --ng-teal-600: #0f6e56;
-  --ng-blue-600: #185fa5;
-  --ng-indigo-600: #534ab7;
+  /* SEMANTIC */
+  --risk-high-50: #fef2f2;
+  --risk-high-100: #fee2e2;
+  --risk-high-300: #fca5a5;
+  --risk-high-400: #f87171;
+  --risk-high-500: #ef4444;
+  --risk-high-600: #dc2626;
+  --risk-high-700: #b91c1c;
+  --risk-high-800: #991b1b;
+  --risk-high: var(--risk-high-600);
+
+  --risk-moderate-50: #fffbeb;
+  --risk-moderate-100: #fef3c7;
+  --risk-moderate-300: #fcd34d;
+  --risk-moderate-400: #fbbf24;
+  --risk-moderate-500: #f59e0b;
+  --risk-moderate-600: #d97706;
+  --risk-moderate-700: #b45309;
+  --risk-moderate-800: #92400e;
+  --risk-moderate: var(--risk-moderate-600);
+
+  --risk-low-50: #ecfdf5;
+  --risk-low-100: #d1fae5;
+  --risk-low-200: #a7f3d0;
+  --risk-low-300: #6ee7b7;
+  --risk-low-400: #34d399;
+  --risk-low-500: #10b981;
+  --risk-low-600: #059669;
+  --risk-low-700: #047857;
+  --risk-low-800: #065f46;
+  --risk-low-900: #064e3b;
+  --risk-low: var(--risk-low-600);
+
+  --info-50: #eff6ff;
+  --info-100: #dbeafe;
+  --info-300: #93c5fd;
+  --info-500: #3b82f6;
+  --info-600: #2563eb;
+  --info-700: #1d4ed8;
+  --info-800: #1e40af;
+  --info: var(--info-600);
+
+  /* LEGACY ALIASES - kept until Fase D migration completes. */
+  --ng-green-50: var(--risk-low-50);
+  --ng-green-100: var(--risk-low-100);
+  --ng-green-200: var(--risk-low-200);
+  --ng-green-400: var(--risk-low-400);
+  --ng-green-600: var(--risk-low-600);
+  --ng-green-800: var(--risk-low-800);
+  --ng-green-900: var(--risk-low-900);
+
+  --ng-amber-50: var(--color-accent-50);
+  --ng-amber-400: var(--color-accent-500);
+  --ng-amber-600: var(--color-accent-700);
+  --ng-amber-800: var(--color-accent-900);
+
+  --ng-red-50: var(--risk-high-50);
+  --ng-red-400: var(--risk-high-500);
+  --ng-red-600: var(--risk-high-700);
+  --ng-red-800: var(--risk-high-800);
+
+  --ng-gray-50: var(--color-neutral-50);
+  --ng-gray-100: var(--color-neutral-100);
+  --ng-gray-200: var(--color-neutral-300);
+  --ng-gray-400: var(--color-text-subtle);
+  --ng-gray-600: var(--color-text-muted);
+  --ng-gray-900: var(--color-text);
+
+  --ng-teal-600: var(--risk-low-700);
+  --ng-blue-600: var(--info-700);
+  --ng-indigo-600: #6d5bd0;
 
   --ng-font-display: 'Outfit', system-ui, sans-serif;
   --ng-font-mono: 'Fira Code', monospace;
@@ -37,41 +136,59 @@
   --ng-radius-xl: 16px;
   --ng-radius-pill: 20px;
 
-  --ng-border: 0.5px solid var(--ng-gray-200);
+  --ng-border: 0.5px solid var(--color-border);
   --ng-transition: all 0.12s ease;
   --ng-page-padding: 28px 32px;
   --ng-page-max: 1200px;
-  --ng-shadow-sm: 0 1px 2px rgba(26, 25, 23, 0.04);
-  --ng-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.06);
-  --ng-status-optimal-bg: #eaf3de;
-  --ng-status-optimal-border: #c0dd97;
-  --ng-status-optimal-text: #27500a;
-  --ng-status-optimal-accent: #3b6d11;
-  --ng-status-caution-bg: #faeeda;
-  --ng-status-caution-border: #fac775;
-  --ng-status-caution-text: #633806;
-  --ng-status-caution-accent: #ef9f27;
-  --ng-status-danger-bg: #fcebeb;
-  --ng-status-danger-border: #f7c1c1;
-  --ng-status-danger-text: #791f1f;
-  --ng-status-danger-accent: #e24b4a;
+  --ng-shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06);
+  --ng-shadow-md: 0 4px 16px rgba(28, 25, 23, 0.08);
+
+  --ng-status-optimal-bg: var(--risk-low-50);
+  --ng-status-optimal-border: var(--risk-low-100);
+  --ng-status-optimal-text: var(--risk-low-800);
+  --ng-status-optimal-accent: var(--risk-low-600);
+  --ng-status-caution-bg: var(--risk-moderate-50);
+  --ng-status-caution-border: var(--risk-moderate-100);
+  --ng-status-caution-text: var(--risk-moderate-800);
+  --ng-status-caution-accent: var(--risk-moderate-600);
+  --ng-status-danger-bg: var(--risk-high-50);
+  --ng-status-danger-border: var(--risk-high-100);
+  --ng-status-danger-text: var(--risk-high-800);
+  --ng-status-danger-accent: var(--risk-high-600);
+  --ng-status-info-bg: var(--info-50);
+  --ng-status-info-border: var(--info-100);
+  --ng-status-info-text: var(--info-800);
+  --ng-status-info-accent: var(--info-600);
 }
 
 @keyframes alert-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(226, 75, 74, 0.16); }
-  50% { box-shadow: 0 0 0 8px rgba(226, 75, 74, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--risk-high) 18%, transparent); }
+  50% { box-shadow: 0 0 0 8px transparent; }
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ng-gray-50: #161512;
-    --ng-gray-100: #1f1d1a;
-    --ng-gray-200: #34322d;
-    --ng-gray-400: #b5b2aa;
-    --ng-gray-600: #d7d3ca;
-    --ng-gray-900: #f8f7f4;
-    --ng-border: 0.5px solid #34322d;
-    --ng-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.18);
-    --ng-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.24);
+    --color-neutral-0: #1c1917;
+    --color-neutral-50: #292524;
+    --color-neutral-100: #35302d;
+    --color-neutral-150: #3d3732;
+    --color-neutral-200: #44403c;
+    --color-neutral-300: #57534e;
+    --color-neutral-400: #a8a29a;
+    --color-neutral-500: #d6d3cc;
+    --color-neutral-600: #e7e5e0;
+    --color-neutral-700: #efede8;
+    --color-neutral-800: #f5f5f4;
+    --color-neutral-900: #fafaf9;
+    --color-surface: var(--color-neutral-50);
+    --color-surface-muted: var(--color-neutral-100);
+    --color-surface-raised: #211d1a;
+    --color-border: var(--color-neutral-300);
+    --color-text: var(--color-neutral-900);
+    --color-text-muted: var(--color-neutral-600);
+    --color-text-subtle: var(--color-neutral-500);
+    --ng-border: 0.5px solid var(--color-border);
+    --ng-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22);
+    --ng-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.28);
   }
 }

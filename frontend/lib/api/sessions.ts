@@ -7,13 +7,14 @@ import type {
 import type { TeamListResponse } from '@/types/teams'
 import { resolveApiUrl } from '../api'
 
+import { getAccessToken } from '@/lib/auth/session'
 const withAuthHeaders = (): HeadersInit => {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
   }
 
   if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true') {
-    const token = window.localStorage.getItem('access_token')
+    const token = getAccessToken()
     if (token) {
       headers['Authorization'] = `Bearer ${token}`
     }

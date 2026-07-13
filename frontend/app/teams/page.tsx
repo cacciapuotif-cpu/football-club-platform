@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Team } from '@/types/team'
 import { API_URL } from '@/lib/api'
 
+import { getAccessToken } from '@/lib/auth/session'
 export default function TeamsPage() {
   const router = useRouter()
   const [teams, setTeams] = useState<Team[]>([])
@@ -19,7 +20,7 @@ export default function TeamsPage() {
       return
     }
 
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     if (!token) {
       router.push('/login')
       return
@@ -30,7 +31,7 @@ export default function TeamsPage() {
   const fetchTeams = async () => {
     try {
       setLoading(true)
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
@@ -65,7 +66,7 @@ export default function TeamsPage() {
     }
 
     try {
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json',

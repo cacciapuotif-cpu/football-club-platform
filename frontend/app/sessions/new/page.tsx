@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { API_URL } from '@/lib/api'
 
+import { getAccessToken } from '@/lib/auth/session'
 export default function NewSessionPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
@@ -16,7 +17,7 @@ export default function NewSessionPage() {
       return
     }
 
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     if (!token) {
       router.push('/login')
     }
@@ -57,7 +58,7 @@ export default function NewSessionPage() {
         planned_intensity: formData.planned_intensity ? parseInt(formData.planned_intensity) : null,
       }
 
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json',

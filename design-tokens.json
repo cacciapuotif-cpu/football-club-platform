@@ -1,29 +1,201 @@
 {
   "color": {
-    "green": { "50": "#EAF3DE", "100": "#C0DD97", "200": "#97C459", "400": "#639922", "600": "#3B6D11", "800": "#27500A", "900": "#173404" },
-    "amber": { "50": "#FAEEDA", "400": "#EF9F27", "600": "#854F0B", "800": "#633806" },
-    "red": { "50": "#FCEBEB", "400": "#E24B4A", "600": "#A32D2D", "800": "#791F1F" },
-    "gray": { "50": "#F8F7F4", "100": "#F1EFE8", "200": "#D3D1C7", "400": "#888780", "600": "#5F5E5A", "900": "#1A1917" }
+    "brand": {
+      "primary": {
+        "50": "#FFF7ED",
+        "100": "#FFEDD5",
+        "200": "#FED7AA",
+        "300": "#FDBA74",
+        "400": "#FB923C",
+        "500": "#F97316",
+        "600": "#EA580C",
+        "700": "#C2410C",
+        "800": "#9A3412",
+        "900": "#7C2D12",
+        "DEFAULT": "#C2410C"
+      },
+      "accent": {
+        "50": "#FFFBEB",
+        "100": "#FEF3C7",
+        "200": "#FDE68A",
+        "300": "#FCD34D",
+        "400": "#FBBF24",
+        "500": "#F59E0B",
+        "600": "#D97706",
+        "700": "#B45309",
+        "800": "#92400E",
+        "900": "#78350F",
+        "DEFAULT": "#F59E0B"
+      },
+      "neutral": {
+        "0": "#FFFFFF",
+        "50": "#FAFAF9",
+        "100": "#F5F5F4",
+        "150": "#EFEDE8",
+        "200": "#E7E5E0",
+        "300": "#D6D3CC",
+        "400": "#A8A29A",
+        "500": "#78716C",
+        "600": "#57534E",
+        "700": "#44403C",
+        "800": "#292524",
+        "900": "#1C1917"
+      }
+    },
+    "semantic": {
+      "riskHigh": {
+        "50": "#FEF2F2",
+        "100": "#FEE2E2",
+        "300": "#FCA5A5",
+        "500": "#EF4444",
+        "600": "#DC2626",
+        "700": "#B91C1C",
+        "800": "#991B1B",
+        "DEFAULT": "#DC2626",
+        "400": "#F87171"
+      },
+      "riskModerate": {
+        "50": "#FFFBEB",
+        "100": "#FEF3C7",
+        "300": "#FCD34D",
+        "500": "#F59E0B",
+        "600": "#D97706",
+        "700": "#B45309",
+        "800": "#92400E",
+        "DEFAULT": "#D97706",
+        "400": "#FBBF24"
+      },
+      "riskLow": {
+        "50": "#ECFDF5",
+        "100": "#D1FAE5",
+        "300": "#6EE7B7",
+        "500": "#10B981",
+        "600": "#059669",
+        "700": "#047857",
+        "800": "#065F46",
+        "DEFAULT": "#059669",
+        "200": "#A7F3D0",
+        "900": "#064E3B",
+        "400": "#34D399"
+      },
+      "info": {
+        "50": "#EFF6FF",
+        "100": "#DBEAFE",
+        "300": "#93C5FD",
+        "500": "#3B82F6",
+        "600": "#2563EB",
+        "700": "#1D4ED8",
+        "800": "#1E40AF",
+        "DEFAULT": "#2563EB"
+      }
+    }
+  },
+  "usage": {
+    "ratio": "60% warm neutrals, 30% surfaces/structure, 10% primary orange; accent yellow only for small highlights.",
+    "semanticRule": "Risk/status colors are never replaced by brand colors. Risk uses badge/pill/icon treatment; actions use solid orange buttons. Never use yellow text on white."
   },
   "typography": {
-    "fontFamily": { "display": "Outfit, system-ui, sans-serif", "mono": "Fira Code, monospace" },
-    "fontSize": { "xs": "10px", "sm": "11px", "base": "13px", "md": "14px", "lg": "16px", "xl": "22px", "2xl": "24px", "3xl": "32px" },
-    "fontWeight": { "regular": "400", "medium": "500", "semibold": "600", "bold": "700" }
+    "fontFamily": {
+      "display": "Outfit, system-ui, sans-serif",
+      "mono": "Fira Code, monospace"
+    },
+    "fontSize": {
+      "xs": "10px",
+      "sm": "11px",
+      "base": "13px",
+      "md": "14px",
+      "lg": "16px",
+      "xl": "22px",
+      "2xl": "24px",
+      "3xl": "32px"
+    },
+    "fontWeight": {
+      "regular": "400",
+      "medium": "500",
+      "semibold": "600",
+      "bold": "700"
+    }
   },
-  "spacing": { "xs": "4px", "sm": "8px", "md": "12px", "lg": "16px", "xl": "20px", "2xl": "28px", "3xl": "32px" },
-  "borderRadius": { "sm": "6px", "md": "8px", "lg": "12px", "xl": "16px", "pill": "20px", "full": "9999px" },
-  "border": { "default": "0.5px solid #D3D1C7", "strong": "1px solid #D3D1C7" },
-  "status": {
-    "optimal": { "bg": "#EAF3DE", "border": "#C0DD97", "text": "#27500A", "accent": "#3B6D11" },
-    "caution": { "bg": "#FAEEDA", "border": "#FAC775", "text": "#633806", "accent": "#EF9F27" },
-    "danger": { "bg": "#FCEBEB", "border": "#F7C1C1", "text": "#791F1F", "accent": "#E24B4A" }
+  "spacing": {
+    "xs": "4px",
+    "sm": "8px",
+    "md": "12px",
+    "lg": "16px",
+    "xl": "20px",
+    "2xl": "28px",
+    "3xl": "32px"
+  },
+  "borderRadius": {
+    "sm": "6px",
+    "md": "8px",
+    "lg": "12px",
+    "xl": "16px",
+    "pill": "20px",
+    "full": "9999px"
   },
   "component": {
-    "sidebar": { "width": "220px", "bg": "#ffffff", "itemPadding": "7px 10px" },
-    "page": { "padding": "28px 32px", "maxWidth": "1200px" },
-    "card": { "bg": "#ffffff", "padding": "16px", "radius": "12px" },
-    "kpi": { "bg": "#F1EFE8", "padding": "14px 16px", "valueSize": "24px" },
-    "button": { "height": "36px", "padding": "8px 16px", "radius": "8px" },
-    "input": { "height": "36px", "padding": "0 12px", "radius": "8px" }
+    "sidebar": {
+      "width": "220px",
+      "bg": "var(--color-surface)",
+      "itemPadding": "7px 10px"
+    },
+    "page": {
+      "padding": "28px 32px",
+      "maxWidth": "1200px"
+    },
+    "card": {
+      "bg": "var(--color-surface)",
+      "padding": "16px",
+      "radius": "12px"
+    },
+    "button": {
+      "height": "36px",
+      "padding": "8px 16px",
+      "radius": "8px"
+    },
+    "input": {
+      "height": "36px",
+      "padding": "0 12px",
+      "radius": "8px"
+    }
+  },
+  "border": {
+    "default": "0.5px solid var(--color-border)",
+    "strong": "1px solid var(--color-border)"
+  },
+  "status": {
+    "optimal": {
+      "bg": "#ECFDF5",
+      "border": "#D1FAE5",
+      "text": "#065F46",
+      "accent": "#059669"
+    },
+    "caution": {
+      "bg": "#FFFBEB",
+      "border": "#FEF3C7",
+      "text": "#92400E",
+      "accent": "#D97706"
+    },
+    "danger": {
+      "bg": "#FEF2F2",
+      "border": "#FEE2E2",
+      "text": "#991B1B",
+      "accent": "#DC2626"
+    },
+    "info": {
+      "bg": "#EFF6FF",
+      "border": "#DBEAFE",
+      "text": "#1E40AF",
+      "accent": "#2563EB"
+    }
+  },
+  "legacy": {
+    "green": "semantic.riskLow",
+    "amber": "semantic.riskModerate",
+    "red": "semantic.riskHigh",
+    "gray": "brand.neutral",
+    "teal": "semantic.riskLow.700",
+    "blue": "semantic.info.700",
+    "indigo": "#6D5BD0"
   }
 }

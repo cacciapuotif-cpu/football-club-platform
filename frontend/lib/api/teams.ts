@@ -32,7 +32,7 @@ export async function fetchTeams(): Promise<Team[]> {
     return response.data.teams || []
   } catch (error) {
     console.error('Error fetching teams:', error)
-    throw new Error('Failed to load teams')
+    throw new Error('Impossibile caricare le squadre')
   }
 }
 
@@ -45,7 +45,7 @@ export async function fetchTeam(id: string): Promise<Team> {
     return response.data
   } catch (error) {
     console.error(`Error fetching team ${id}:`, error)
-    throw new Error('Failed to load team')
+    throw new Error('Impossibile caricare la squadra')
   }
 }
 

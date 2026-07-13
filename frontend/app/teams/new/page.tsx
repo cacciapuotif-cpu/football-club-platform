@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Season } from '@/types/team'
 import { API_URL } from '@/lib/api'
 
+import { getAccessToken } from '@/lib/auth/session'
 export default function NewTeamPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
@@ -19,7 +20,7 @@ export default function NewTeamPage() {
       return
     }
 
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     if (!token) {
       router.push('/login')
       return
@@ -29,7 +30,7 @@ export default function NewTeamPage() {
 
   const fetchSeasons = async () => {
     try {
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
@@ -75,7 +76,7 @@ export default function NewTeamPage() {
     setError(null)
 
     try {
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json',

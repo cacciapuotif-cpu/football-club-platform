@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { PlayerBasic as Player } from '@/types/player'
 import { API_URL } from '@/lib/api'
 
+import { getAccessToken } from '@/lib/auth/session'
 interface WellnessData {
   id: string
   date: string
@@ -44,7 +45,7 @@ export default function WellnessDetailPage({ params }: { params: { id: string } 
       return
     }
 
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     if (!token) {
       router.push('/login')
       return
@@ -55,7 +56,7 @@ export default function WellnessDetailPage({ params }: { params: { id: string } 
   const fetchWellness = async () => {
     try {
       setLoading(true)
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json',

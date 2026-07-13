@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { PlayerBasic as Player } from '@/types/player'
 import { API_URL } from '@/lib/api'
 
+import { getAccessToken } from '@/lib/auth/session'
 export default function NewWellnessPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
@@ -19,7 +20,7 @@ export default function NewWellnessPage() {
       return
     }
 
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     if (!token) {
       router.push('/login')
     }
@@ -51,7 +52,7 @@ export default function NewWellnessPage() {
       return
     }
 
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     if (token) {
       fetchPlayers()
     }
@@ -59,7 +60,7 @@ export default function NewWellnessPage() {
 
   const fetchPlayers = async () => {
     try {
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
@@ -119,7 +120,7 @@ export default function NewWellnessPage() {
         notes: formData.notes || null,
       }
 
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json',

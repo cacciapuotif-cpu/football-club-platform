@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Season } from '@/types/team'
 import { API_URL } from '@/lib/api'
 
+import { getAccessToken } from '@/lib/auth/session'
 export default function EditTeamPage() {
   const router = useRouter()
   const params = useParams()
@@ -29,7 +30,7 @@ export default function EditTeamPage() {
   const loadTeam = async () => {
     try {
       setLoading(true)
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
@@ -62,7 +63,7 @@ export default function EditTeamPage() {
 
   const loadSeasons = async () => {
     try {
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
@@ -102,7 +103,7 @@ export default function EditTeamPage() {
     setError(null)
 
     try {
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json',

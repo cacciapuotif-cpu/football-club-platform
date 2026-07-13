@@ -12,8 +12,9 @@ const API_VERSION_PATH = '/api/v1'
 const browserDerivedHost = (() => {
   if (typeof window === 'undefined') return null
   const hostname = window.location.hostname
-  if (!hostname || hostname === 'localhost' || hostname === '127.0.0.1') return null
-  return `${window.location.protocol}//${hostname}:8000`
+  if (!hostname) return null
+  const apiHostname = hostname === '127.0.0.1' ? 'localhost' : hostname
+  return `${window.location.protocol}//${apiHostname}:8000`
 })()
 
 const rawEnv = process.env.NEXT_PUBLIC_API_URL?.trim()

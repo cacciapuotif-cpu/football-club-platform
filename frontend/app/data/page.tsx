@@ -6,6 +6,7 @@ import { Search } from 'lucide-react'
 import { PlayerSummary as Player } from '@/types/player'
 import { API_URL } from '@/lib/api'
 
+import { getAccessToken } from '@/lib/auth/session'
 function getRoleName(role: string) {
   return (
     {
@@ -31,7 +32,7 @@ export default function DataPage() {
   const fetchPlayers = async () => {
     try {
       setLoading(true)
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
       const headers: HeadersInit = { 'Content-Type': 'application/json' }
 
       if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {

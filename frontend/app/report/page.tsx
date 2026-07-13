@@ -5,6 +5,7 @@ import { FileBarChart2, Shield, UserRound } from 'lucide-react'
 import type { PlayerSummary as Player } from '@/types/player'
 import { API_URL } from '@/lib/api'
 
+import { getAccessToken } from '@/lib/auth/session'
 type ReportType = 'athlete' | 'team' | 'weekly'
 
 const reportTypeConfig: Record<ReportType, { title: string; accent: string; description: string }> = {
@@ -39,7 +40,7 @@ export default function ReportPage() {
     const loadPlayers = async () => {
       try {
         setLoading(true)
-        const token = typeof window !== 'undefined' ? window.localStorage.getItem('access_token') : null
+        const token = typeof window !== 'undefined' ? getAccessToken() : null
         const headers: HeadersInit = { 'Content-Type': 'application/json' }
         if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
           headers['Authorization'] = `Bearer ${token}`

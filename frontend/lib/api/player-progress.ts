@@ -1,3 +1,4 @@
+import { getAccessToken } from '@/lib/auth/session'
 /**
  * API client for player progress endpoints.
  */
@@ -132,7 +133,7 @@ export interface AlertsResponse {
 }
 
 async function fetchWithAuth(url: string, options: RequestInit = {}) {
-  const token = localStorage.getItem('access_token')
+  const token = getAccessToken()
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> || {}),

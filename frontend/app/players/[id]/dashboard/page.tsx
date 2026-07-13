@@ -36,6 +36,7 @@ import {
 import { PlayerBasic as Player } from '@/types/player'
 import { API_URL } from '@/lib/api'
 
+import { getAccessToken } from '@/lib/auth/session'
 const WELLNESS_METRICS = [
   { key: 'sleep_hours', label: 'Ore Sonno', color: '#8b5cf6' },
   { key: 'sleep_quality', label: 'Qualità Sonno', color: '#6366f1' },
@@ -126,7 +127,7 @@ export default function PlayerDashboard() {
       setError(null)
 
       // Fetch player info
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
       }

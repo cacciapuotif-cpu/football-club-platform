@@ -24,6 +24,7 @@ import {
   type TrainingLoadResponse,
 } from '@/lib/api/player-progress'
 
+import { getAccessToken } from '@/lib/auth/session'
 type TabKey = 'profile' | 'wellness' | 'ml' | 'sessions' | 'injuries'
 
 type MlPredictionResponse = {
@@ -184,7 +185,7 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
       return
     }
 
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     if (!token) {
       router.push('/login')
       return
@@ -202,7 +203,7 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
       setLoading(true)
       setError(null)
 
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
       const headers: HeadersInit = { 'Content-Type': 'application/json' }
       if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
         headers['Authorization'] = `Bearer ${token}`

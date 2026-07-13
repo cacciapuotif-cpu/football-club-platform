@@ -16,9 +16,9 @@ html {
 
 body {
   margin: 0;
-  background: var(--ng-gray-50);
-  color: var(--ng-gray-900);
-  font-family: 'Outfit', system-ui, sans-serif;
+  background: var(--color-neutral-50);
+  color: var(--color-text);
+  font-family: var(--ng-font-display);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -38,8 +38,8 @@ textarea {
   min-height: 100vh;
   display: flex;
   background:
-    radial-gradient(circle at top right, rgba(234, 243, 222, 0.9), transparent 28%),
-    linear-gradient(180deg, #f8f7f4 0%, #f1efe8 100%);
+    radial-gradient(circle at top right, color-mix(in srgb, var(--color-primary-50) 82%, transparent), transparent 28%),
+    linear-gradient(180deg, var(--color-neutral-50) 0%, var(--color-neutral-150) 100%);
 }
 
 .sidebar-wrapper {
@@ -69,7 +69,7 @@ textarea {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--color-surface);
   border-right: var(--ng-border);
 }
 
@@ -85,8 +85,8 @@ textarea {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: var(--ng-green-600);
-  color: var(--ng-green-50);
+  background: var(--color-primary);
+  color: var(--color-primary-50);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -101,7 +101,7 @@ textarea {
 }
 
 .sidebar-logo-name {
-  color: var(--ng-gray-900);
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -148,14 +148,14 @@ textarea {
 }
 
 .sidebar-item:hover {
-  background: var(--ng-green-50);
-  color: var(--ng-green-800);
+  background: var(--color-primary-50);
+  color: var(--color-primary-800);
 }
 
 .sidebar-item.active {
-  background: var(--ng-green-50);
-  color: var(--ng-green-800);
-  border-left-color: var(--ng-green-600);
+  background: var(--color-primary-50);
+  color: var(--color-primary-800);
+  border-left-color: var(--color-primary);
   font-weight: 500;
 }
 
@@ -177,8 +177,8 @@ textarea {
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  background: var(--ng-red-50);
-  color: var(--ng-red-800);
+  background: var(--ng-status-danger-bg);
+  color: var(--ng-status-danger-text);
   font-size: 9px;
   line-height: 1;
   padding: 1px 6px;
@@ -199,8 +199,8 @@ textarea {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: var(--ng-green-50);
-  color: var(--ng-green-600);
+  background: var(--ng-status-optimal-bg);
+  color: var(--color-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -211,12 +211,120 @@ textarea {
 .sidebar-user-name {
   font-size: 12px;
   font-weight: 500;
-  color: var(--ng-gray-900);
+  color: var(--color-text);
 }
 
 .sidebar-user-plan {
   font-size: 10px;
   color: var(--ng-gray-400);
+}
+
+.sidebar-logout {
+  width: 100%;
+  margin-top: 10px;
+  height: 34px;
+  border: var(--ng-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: var(--ng-transition);
+}
+
+.sidebar-logout:hover {
+  border-color: var(--risk-high-300);
+  background: var(--ng-status-danger-bg);
+  color: var(--ng-status-danger-text);
+}
+
+.ng-auth-screen,
+.ng-login-page {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ng-page-padding);
+}
+
+.ng-auth-card,
+.ng-login-panel {
+  width: min(100%, 420px);
+  padding: 22px;
+}
+
+.ng-auth-muted {
+  margin: 10px 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.ng-login-page {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--color-primary-50) 55%, transparent), transparent),
+    var(--color-neutral-50);
+}
+
+.ng-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.ng-login-form {
+  display: grid;
+  gap: 14px;
+}
+
+.ng-login-field {
+  display: grid;
+  gap: 7px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ng-login-input-wrap {
+  position: relative;
+  display: block;
+}
+
+.ng-login-input-wrap svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-subtle);
+  pointer-events: none;
+}
+
+.ng-login-input-wrap .ng-input {
+  padding-left: 36px;
+}
+
+.ng-auth-error {
+  border: 0.5px solid var(--ng-status-danger-border);
+  border-radius: 8px;
+  background: var(--ng-status-danger-bg);
+  color: var(--ng-status-danger-text);
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.ng-login-submit {
+  width: 100%;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.ng-login-submit:disabled {
+  cursor: wait;
+  opacity: 0.72;
 }
 
 .page-container {
@@ -226,14 +334,14 @@ textarea {
 }
 
 .card {
-  background: #fff;
+  background: var(--color-surface);
   border: var(--ng-border);
   border-radius: var(--ng-radius-lg);
   box-shadow: var(--ng-shadow-sm);
 }
 
 .ng-card {
-  background: #fff;
+  background: var(--color-surface);
   border: var(--ng-border);
   border-radius: var(--ng-radius-lg);
   box-shadow: var(--ng-shadow-sm);
@@ -244,7 +352,7 @@ textarea {
   font-size: 22px;
   line-height: 1.15;
   font-weight: 600;
-  color: var(--ng-gray-900);
+  color: var(--color-text);
   margin: 0;
 }
 
@@ -268,8 +376,8 @@ textarea {
   padding: 8px 16px;
   border-radius: 8px;
   border: var(--ng-border);
-  background: #fff;
-  color: var(--ng-gray-900);
+  background: var(--color-surface);
+  color: var(--color-text);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -278,43 +386,43 @@ textarea {
 }
 
 .ng-btn:hover {
-  border-color: var(--ng-green-600);
-  color: var(--ng-green-600);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 .ng-btn-primary {
-  background: var(--ng-green-600);
-  border-color: var(--ng-green-600);
-  color: var(--ng-green-50);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-50);
 }
 
 .ng-btn-primary:hover {
-  background: var(--ng-green-800);
-  border-color: var(--ng-green-800);
-  color: var(--ng-green-50);
+  background: var(--color-primary-800);
+  border-color: var(--color-primary-800);
+  color: var(--color-primary-50);
 }
 
 .ng-btn-danger {
-  background: var(--ng-red-50);
-  border: 0.5px solid #f7c1c1;
-  color: var(--ng-red-800);
+  background: var(--ng-status-danger-bg);
+  border: 0.5px solid var(--ng-status-danger-border);
+  color: var(--ng-status-danger-text);
 }
 
 .ng-btn-danger:hover {
-  border-color: #f7c1c1;
-  color: var(--ng-red-800);
+  border-color: var(--ng-status-danger-border);
+  color: var(--ng-status-danger-text);
 }
 
 .ng-btn-ghost-green {
-  background: #fff;
-  color: var(--ng-green-600);
-  border-color: var(--ng-green-100);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  border-color: var(--color-primary-100);
 }
 
 .ng-btn-ghost-green:hover {
-  background: var(--ng-green-50);
-  color: var(--ng-green-800);
-  border-color: var(--ng-green-600);
+  background: var(--color-primary-50);
+  color: var(--color-primary-800);
+  border-color: var(--color-primary);
 }
 
 .ng-input,
@@ -323,16 +431,16 @@ textarea {
   height: 36px;
   border: var(--ng-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--color-surface);
   padding: 0 12px;
-  color: var(--ng-gray-900);
+  color: var(--color-text);
 }
 
 .ng-select:focus,
 .ng-input:focus,
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--ng-green-600) 50%, white);
+  outline: 2px solid color-mix(in srgb, var(--color-primary) 50%, white);
   outline-offset: 2px;
 }
 
@@ -345,7 +453,7 @@ a:focus-visible {
 .ng-table {
   width: 100%;
   border-collapse: collapse;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .ng-table th {
@@ -367,7 +475,7 @@ a:focus-visible {
 }
 
 .ng-table tbody tr:hover {
-  background: var(--ng-gray-50);
+  background: var(--color-neutral-50);
 }
 
 .ng-tab-bar {
@@ -388,8 +496,8 @@ a:focus-visible {
 }
 
 .ng-tab.active {
-  color: var(--ng-teal-600);
-  border-bottom-color: var(--ng-teal-600);
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
 }
 
 .ng-pill {
@@ -420,8 +528,14 @@ a:focus-visible {
   border: 0.5px solid var(--ng-status-danger-border);
 }
 
+.ng-status-info-pill {
+  background: var(--ng-status-info-bg);
+  color: var(--ng-status-info-text);
+  border: 0.5px solid var(--ng-status-info-border);
+}
+
 .ng-field-shell {
-  background: linear-gradient(180deg, #417c18 0%, #2e5f11 100%);
+  background: linear-gradient(180deg, var(--risk-low-600) 0%, var(--risk-low-800) 100%);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -432,19 +546,19 @@ a:focus-visible {
 
 .ng-dashboard-module:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--ng-shadow-md);
 }
 
 .ng-alert-list-item:hover {
-  background: var(--ng-gray-50);
+  background: var(--color-neutral-50);
 }
 
 .ng-roster-primary-link:hover {
-  background: #0c447c;
+  background: var(--info-800);
 }
 
 .ng-session-primary-link:hover {
-  background: #d88812;
+  background: var(--risk-moderate-600);
 }
 
 .ng-table-action {
@@ -452,12 +566,12 @@ a:focus-visible {
 }
 
 .ng-table-action:hover {
-  background: var(--ng-green-50) !important;
-  color: var(--ng-green-800) !important;
+  background: var(--color-primary-50) !important;
+  color: var(--color-primary-800) !important;
 }
 
 .ng-session-row:hover {
-  border-color: rgba(239, 159, 39, 0.5);
+  border-color: color-mix(in srgb, var(--risk-moderate) 50%, transparent);
 }
 
 .ng-report-type-card {
@@ -466,7 +580,7 @@ a:focus-visible {
 
 .ng-report-type-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--ng-shadow-md);
 }
 
 .ng-questionnaire-card {
@@ -475,7 +589,7 @@ a:focus-visible {
 
 .ng-questionnaire-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--ng-shadow-md);
 }
 
 @keyframes ng-alert-pulse {
@@ -504,45 +618,45 @@ a:focus-visible {
 }
 
 .ng-badge-optimal {
-  background: var(--ng-green-50);
-  color: var(--ng-green-800);
-  border-color: var(--ng-green-100);
+  background: var(--ng-status-optimal-bg);
+  color: var(--ng-status-optimal-text);
+  border-color: var(--ng-status-optimal-border);
 }
 
 .ng-badge-caution {
-  background: var(--ng-amber-50);
-  color: var(--ng-amber-800);
-  border-color: #fac775;
+  background: var(--ng-status-caution-bg);
+  color: var(--ng-status-caution-text);
+  border-color: var(--ng-status-caution-border);
 }
 
 .ng-badge-danger {
-  background: var(--ng-red-50);
-  color: var(--ng-red-800);
-  border-color: #f7c1c1;
+  background: var(--ng-status-danger-bg);
+  color: var(--ng-status-danger-text);
+  border-color: var(--ng-status-danger-border);
 }
 
 .ng-badge-info {
-  background: #e6f1fb;
-  color: #0c447c;
-  border-color: #bfd8f3;
+  background: var(--ng-status-info-bg);
+  color: var(--ng-status-info-text);
+  border-color: var(--ng-status-info-border);
 }
 
 .ng-status-optimal {
-  background: var(--ng-green-50);
-  color: var(--ng-green-800);
-  border-color: var(--ng-green-100);
+  background: var(--ng-status-optimal-bg);
+  color: var(--ng-status-optimal-text);
+  border-color: var(--ng-status-optimal-border);
 }
 
 .ng-status-caution {
-  background: var(--ng-amber-50);
-  color: var(--ng-amber-800);
-  border-color: #fac775;
+  background: var(--ng-status-caution-bg);
+  color: var(--ng-status-caution-text);
+  border-color: var(--ng-status-caution-border);
 }
 
 .ng-status-danger {
-  background: var(--ng-red-50);
-  color: var(--ng-red-800);
-  border-color: #f7c1c1;
+  background: var(--ng-status-danger-bg);
+  color: var(--ng-status-danger-text);
+  border-color: var(--ng-status-danger-border);
 }
 
 /* ============================================================
@@ -611,7 +725,7 @@ a:focus-visible {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: var(--ng-green-600);
+  background: var(--color-primary);
   border: none;
   cursor: pointer;
   display: flex;
@@ -664,8 +778,8 @@ a:focus-visible {
   left: 0;
   right: 0;
   height: 52px;
-  background: #fff;
-  border-bottom: 0.5px solid #D3D1C7;
+  background: var(--color-surface);
+  border-bottom: 0.5px solid var(--color-border);
   display: flex;
   align-items: center;
   padding: 0 16px 0 60px;
@@ -675,7 +789,7 @@ a:focus-visible {
 .ng-mobile-topbar-title {
   font-size: 16px;
   font-weight: 600;
-  color: var(--ng-gray-900);
+  color: var(--color-text);
 }
 
 /* ── Responsive grid utilities ── */
@@ -817,7 +931,7 @@ a:focus-visible {
 
   .ng-table-responsive tbody tr {
     display: block;
-    background: #fff;
+    background: var(--color-surface);
     border: 0.5px solid var(--ng-gray-200);
     border-radius: 10px;
     padding: 12px;

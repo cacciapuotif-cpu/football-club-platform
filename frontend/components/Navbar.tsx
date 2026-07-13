@@ -12,6 +12,7 @@ import {
   FileBarChart2,
   Heart,
   LayoutDashboard,
+  LogOut,
   type LucideIcon,
   Menu,
   RefreshCw,
@@ -20,6 +21,7 @@ import {
   Video,
   X,
 } from 'lucide-react'
+import { useAuth, useIsPublicRoute } from '@/lib/auth/AuthProvider'
 
 type NavItem = {
   name: string
@@ -75,10 +77,12 @@ function SidebarContent({
   isActive,
   isMobile,
   onClose,
+  onLogout,
 }: {
   isActive: (path: string) => boolean
   isMobile: boolean
   onClose: () => void
+  onLogout: () => void
 }) {
   return (
     <nav className="sidebar" style={{ width: isMobile ? 280 : 220 }} aria-label="Primary">
@@ -123,9 +127,13 @@ function SidebarContent({
           <div className="sidebar-user-avatar">NG</div>
           <div>
             <div className="sidebar-user-name">NextGoal Club</div>
-            <div className="sidebar-user-plan">Pro · 3 squadre</div>
+            <div className="sidebar-user-plan">Sessione staff</div>
           </div>
         </div>
+        <button type="button" className="sidebar-logout" onClick={onLogout}>
+          <LogOut size={15} aria-hidden="true" />
+          Logout
+        </button>
       </div>
     </nav>
   )
@@ -133,6 +141,8 @@ function SidebarContent({
 
 export default function Navbar() {
   const pathname = usePathname()
+  const { logout } = useAuth()
+  const isPublicRoute = useIsPublicRoute()
   const [isOpen, setIsOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
 
@@ -162,6 +172,10 @@ export default function Navbar() {
     return pathname === path || pathname.startsWith(`${path}/`)
   }
 
+  if (isPublicRoute) {
+    return null
+  }
+
   if (isMobile) {
     return (
       <>
@@ -183,7 +197,7 @@ export default function Navbar() {
         )}
 
         <div className={`ng-drawer${isOpen ? ' ng-drawer-open' : ''}`}>
-          <SidebarContent isActive={isActive} isMobile={true} onClose={() => setIsOpen(false)} />
+          <SidebarContent isActive={isActive} isMobile={true} onClose={() => setIsOpen(false)} onLogout={logout} />
         </div>
       </>
     )
@@ -192,7 +206,7 @@ export default function Navbar() {
   // Desktop: static sidebar
   return (
     <aside className="sidebar-wrapper">
-      <SidebarContent isActive={isActive} isMobile={false} onClose={() => {}} />
+      <SidebarContent isActive={isActive} isMobile={false} onClose={() => {}} onLogout={logout} />
     </aside>
   )
 }

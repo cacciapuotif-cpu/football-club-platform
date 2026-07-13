@@ -1,5 +1,135 @@
 # Football Club Platform — Status & Development Context
-_Ultimo aggiornamento: 2026-05-14_
+_Ultimo aggiornamento: 2026-07-13_
+
+## SESSIONE 2026-07-13 — Hotfix bloccante Auth UI Login
+
+### Fatto
+- Implementata pagina `/login` App Router con form email/password, loading e messaggi errore italiani.
+- Aggiunto `AuthProvider` client-side con guard per tutte le route applicative tranne `/login`, `/forms/[token]`, `/q/[token]`.
+- Access token mantenuto solo in memoria; refresh token salvato in `localStorage` solo come fallback temporaneo con TODO per cookie httpOnly.
+- Aggiornato client axios e wrapper browser `fetch` per allegare bearer e tentare refresh una sola volta su 401.
+- Aggiunto logout nella sidebar e nascosta sidebar/topbar sulle route pubbliche.
+- Rimossa dipendenza da `localStorage.getItem('access_token')` dai client/pagine principali.
+- Dashboard non mostra piu' KPI demo su errore API.
+- Pagina Giocatori carica `/players?limit=1000` e mostra 204 atleti reali; errore `/teams` non blocca piu' la rosa.
+- Corretto `frontend/lib/api.ts` per derivare API host da `localhost` in browser ed evitare env LAN/CORS incoerenti.
+- Documentato esito in `audit/10-auth-ui.md`.
+
+### Verifiche
+- `docker exec football_club_platform_frontend npm run build` OK; route `/login` presente.
+- Browser smoke Playwright OK:
+  - `/` -> `/login?next=%2F` da contesto pulito
+  - login seed admin Crema -> dashboard
+  - `/players` -> 204 righe, `GET /api/v1/players?limit=1000` 200
+  - `normal401Count=0` post-login
+  - `localStorage.access_token` assente
+  - credenziali errate -> `POST /auth/login` 401, errore visibile, nessun redirect
+- Log backend systemd confermano `POST /api/v1/auth/login 200` seguito da `GET /api/v1/players?limit=1000 200`.
+- `git diff --check` OK.
+- `npx tsc --noEmit` host ancora non affidabile: risolve `tsc@2.0.4`; build container resta verifica valida.
+
+### Note residue
+- `/api/v1/teams` nel runtime corrente puo' rispondere 500 per permessi DB PostgreSQL (`could not open file ... Permission denied`); non e' causato dall'hotfix auth.
+- `/openapi.json` risponde 404 in questo runtime, mentre `/docs` risponde 200; `POST /api/v1/auth/refresh` verificato da router backend e smoke HTTP.
+- Durante le verifiche e' stata scaricata l'immagine Docker `mcr.microsoft.com/playwright:v1.56.1-noble` per avere browser compatibile con il Playwright del progetto.
+
+### Pendente
+- Fix infrastrutturale DB permessi per `/api/v1/teams`, gia' visibile anche prima dell'hotfix.
+- Migrare refresh token a cookie httpOnly quando il backend supportera' `Set-Cookie`.
+- Solo dopo questo hotfix si puo' riprendere Fase C UI migration.
+
+
+## SESSIONE 2026-07-11 — Redesign NextGoal Fase B design tokens
+
+### Fatto
+- Completata Fase B dei design tokens NextGoal: source-of-truth `design-tokens.json` portato a token brand/semantic separati.
+- Aggiunte variabili CSS v2 in `frontend/src/styles/nextgoal-design-system.css`: brand primary/accent, neutral, risk high/moderate/low, info, superfici/testi/bordi.
+- Mantenuti alias legacy CSS `--ng-*` fino alla migrazione completa: i vecchi green/amber/red restano semantici, mentre le azioni nuove usano `--color-primary`.
+- Aggiornato `frontend/tailwind.config.ts` con token nuovi (`primary`, `accent`, `neutral`, `risk`, `info`) e alias legacy `ng-*` per non rompere le pagine ancora non migrate.
+- Aggiornato `frontend/app/globals.css` per usare i token centrali su shell, sidebar, card, bottoni, input, tab, badge/status e utility comuni.
+- Aggiornato `mobile/src/theme/tokens.ts` con la stessa struttura web/mobile, mantenendo chiavi legacy `green/amber/red/gray` per compatibilita app.
+
+### Verifiche
+- `jq empty design-tokens.json` OK.
+- `git diff --check` OK.
+- `docker exec football_club_platform_frontend npm run build` OK.
+- `npx tsc --noEmit` su host NON affidabile: TypeScript locale non disponibile, `npx` tenta il pacchetto errato `tsc@2.0.4`. La verifica valida resta la build container.
+
+### Pendente
+- Procedere a Fase C: migrazione UI progressiva delle pagine principali dai colori hardcoded/legacy ai token nuovi, partendo da dashboard/sidebar/players/sessions/wellness.
+- Non toccati gli untracked esistenti: `audit/` e file Excel Playermaker in `imports/playermaker/`.
+
+
+## SESSIONE 2026-07-11 — Redesign NextGoal Fase A prerequisiti funzionali
+
+### Fatto
+- Completata Fase A del redesign funzionale: CORS passa da `ALLOWED_ORIGINS` a `CORS_ORIGINS` esplicito (`localhost:3000`, `192.168.2.161:3000`, `100.72.175.102:3000`) con wildcard respinta.
+- Convenzione API players/teams normalizzata senza trailing slash lato frontend; middleware backend normalizza richieste legacy con slash senza emettere 307.
+- Aggiunto seed idempotente `backend/scripts/seed_dev_admin.py` per admin dev Crema 1908 con credenziali lette da env (`NEXTGOAL_DEV_*` in `.env` runtime e negli `.env.example`).
+- Backend host riavviato tramite terminazione controllata del processo systemd (restart automatico); nuovo backend operativo su `:8000`.
+- Commit atomico creato: `f951381 chore(fase-a): stabilize cors login and api slashes`.
+
+### Verifiche
+- `docker exec football_club_platform_frontend npm run build` OK.
+- `py_compile` OK su config/main/router players/router teams/seed con `PYTHONPYCACHEPREFIX=/tmp`.
+- Seed idempotente eseguito OK; login dev OK (`200`, ruolo ADMIN) senza stampare password/token.
+- `curl -i` players/teams con e senza slash finale: tutti `200 OK`, zero `307`.
+- Preflight CORS OK per i tre origin richiesti; origin non autorizzato respinto con `400 Disallowed CORS origin`.
+
+### Pendente
+- Fase B design tokens completata nella sessione successiva; proseguire con Fase C UI migration.
+- Nota dati: `/api/v1/teams` per l'admin Crema 1908 ritorna lista vuota; da rivalutare in Fase E o dopo import reale se serve mostrare squadre Crema.
+
+## SESSIONE 2026-07-11 — Fase 1C + riapertura piattaforma
+
+### Fatto
+- Completata Fase 1C source-agnostic ingestion:
+  - adapter base canonico per carichi esterni
+  - refactor importer Playermaker senza cambio comportamento
+  - adapter generic_csv con mapping YAML
+  - metric definitions per sorgente
+  - player_source_keys
+  - feature store con storia infortuni
+  - documentazione modello a stella e future feature families
+- Commit atomici creati:
+  - 7515b74 feat(data): add source agnostic load schema
+  - a411156 feat(import): refactor playermaker to load adapter
+  - 39fef7f feat(import): add generic csv load adapter
+  - 0d91f9e docs(data): describe source agnostic feature model
+- Migrazione applicata: 2026_07_11_src_agn_ingest.
+- Frontend NextGoal riavviato:
+  - container football_club_platform_frontend
+  - URL valido: http://100.72.175.102:3000/
+  - verifica HTTP: 200 OK
+- File Playermaker confermato e dry-run reale eseguito:
+  - file: imports/playermaker/Crema 1908 Playermaker Training summary file.xlsx
+  - org: Crema 1908 (d9d64f18-dc69-41d9-a4d4-16c42a011a85)
+  - report: data/imports/reports/playermaker_dry_run_20260711T175300Z.json
+
+### Risultato dry-run Playermaker
+- rows_read: 31056
+- load_records_selected: 7271
+- training_load_created: 7271
+- players_matched: 7003
+- players_created: 268
+- minors_imported: 5074
+- range date: 2025-10-01 -> 2026-06-24
+- scarti:
+  - subphase_rows_discarded: 23648
+  - righe con missing_required_fields: 58
+
+### Verifiche
+- Test mirati Fase 1C passati:
+  - backend/tests/test_playermaker_importer.py
+  - backend/tests/test_generic_csv_importer.py
+  - backend/tests/test_ml_data_foundation.py
+- Suite completa ancora bloccata da errore preesistente in backend/tests/test_seeds_players.py:
+  - from seeds.steps.05_players ... produce SyntaxError.
+
+### Pendente
+- Il file reale ora è in imports/playermaker/, non in data/imports/playermaker/.
+- Decidere se procedere con import reale dopo revisione report dry-run.
+
 
 ## SESSIONE 2026-05-14 — Porting nativo mobile: Squadre (Claude Code)
 

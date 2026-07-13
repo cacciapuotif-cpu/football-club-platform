@@ -18,7 +18,7 @@ export interface PlayersResponse {
  */
 export async function fetchPlayers(): Promise<Player[]> {
   try {
-    const response = await http.get<Player[] | PlayersResponse>('/players')
+    const response = await http.get<Player[] | PlayersResponse>('/players?limit=1000')
 
     // Handle both array and paginated response formats
     if (Array.isArray(response.data)) {
@@ -28,7 +28,7 @@ export async function fetchPlayers(): Promise<Player[]> {
     return response.data.data || []
   } catch (error) {
     console.error('Error fetching players:', error)
-    throw new Error('Failed to load players')
+    throw new Error('Impossibile caricare i giocatori')
   }
 }
 
@@ -41,7 +41,7 @@ export async function fetchPlayer(id: string): Promise<Player> {
     return response.data
   } catch (error) {
     console.error(`Error fetching player ${id}:`, error)
-    throw new Error('Failed to load player')
+    throw new Error('Impossibile caricare il giocatore')
   }
 }
 

@@ -9,12 +9,6 @@ import type { Player } from '@/types/player'
 
 type TeamOption = { id: string; name: string }
 
-const fallbackTeams: TeamOption[] = [
-  { id: 't1', name: 'Prima Squadra' },
-  { id: 't2', name: 'U19' },
-  { id: 't3', name: 'U17' },
-]
-
 const roleOptions = [
   { value: '', label: 'Tutti i ruoli' },
   { value: 'GK', label: 'Portiere' },
@@ -76,15 +70,20 @@ export default function PlayersPage() {
       try {
         setLoading(true)
         setError(null)
-        const [playersData, teamsData] = await Promise.all([
-          fetchPlayersAPI(),
-          fetchTeams().catch(() => fallbackTeams),
-        ])
+        const playersData = await fetchPlayersAPI()
         setPlayers(playersData)
-        setTeams(teamsData.map((team) => ({ id: String(team.id), name: team.name })))
+
+        try {
+          const teamsData = await fetchTeams()
+          setTeams(teamsData.map((team) => ({ id: String(team.id), name: team.name })))
+        } catch (teamsError) {
+          setTeams([])
+          setError(teamsError instanceof Error ? teamsError.message : 'Impossibile caricare le squadre')
+        }
       } catch (loadError) {
+        setPlayers([])
+        setTeams([])
         setError(loadError instanceof Error ? loadError.message : 'Errore sconosciuto')
-        setTeams(fallbackTeams)
       } finally {
         setLoading(false)
       }

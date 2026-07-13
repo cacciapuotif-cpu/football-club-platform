@@ -6,6 +6,7 @@ import { useRouter, useParams } from 'next/navigation'
 import { API_URL } from '@/lib/api'
 import { PlayerBasic as Player } from '@/types/player'
 
+import { getAccessToken } from '@/lib/auth/session'
 export default function EditWellnessPage() {
   const router = useRouter()
   const params = useParams()
@@ -34,7 +35,7 @@ export default function EditWellnessPage() {
   })
 
   useEffect(() => {
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
     }
@@ -104,7 +105,7 @@ export default function EditWellnessPage() {
       setSaving(true)
       setError(null)
 
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
       }

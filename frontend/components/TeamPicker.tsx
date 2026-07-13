@@ -63,20 +63,8 @@ export default function TeamPicker({
         setLoading(true)
         setError(null)
 
-        const token = typeof window !== 'undefined' && process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true'
-          ? window.localStorage.getItem('access_token')
-          : null
-
-        const headers: HeadersInit = {
-          'Content-Type': 'application/json',
-        }
-
-        if (token) {
-          headers['Authorization'] = `Bearer ${token}`
-        }
-
         const response = await fetch(`${API_URL}/teams`, {
-          headers,
+          headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
         })
 
@@ -88,7 +76,7 @@ export default function TeamPicker({
           const teamsList = data?.teams || data?.items || []
           setTeams(teamsList)
         } else {
-          const message = `Unable to load teams (${response.status})`
+          const message = `Impossibile caricare le squadre (${response.status})`
           console.error(`[TeamPicker] ${message}`)
           setError(message)
           setTeams([])
@@ -97,7 +85,7 @@ export default function TeamPicker({
         if (!active) return
 
         console.error('[TeamPicker] Error loading teams:', err)
-        setError('Unable to load teams')
+        setError('Impossibile caricare le squadre')
         setTeams([])
       } finally {
         if (active) {
@@ -158,7 +146,7 @@ export default function TeamPicker({
     )
   }
 
-  // Error state (comunque mostra fallback se presente)
+  // Error state
   if (error && (!teams || teams.length === 0)) {
     return (
       <div className={`bg-red-50 border-b border-red-200 ${className}`}>
@@ -175,7 +163,7 @@ export default function TeamPicker({
       <div className={`bg-yellow-50 border-b border-yellow-200 ${className}`}>
         <div className="mx-auto max-w-7xl px-4 py-3">
           <p className="text-sm text-gray-600">
-            No teams available for your profile.
+            Nessuna squadra disponibile per il tuo profilo.
           </p>
         </div>
       </div>
@@ -188,7 +176,7 @@ export default function TeamPicker({
       <div className="mx-auto max-w-7xl px-4 py-3">
         <div className="flex items-center gap-3">
           <label htmlFor="team-picker-select" className="text-sm font-medium text-gray-700">
-            Select team:
+            Squadra:
           </label>
           <select
             id="team-picker-select"
@@ -196,7 +184,7 @@ export default function TeamPicker({
             value={currentSelection ?? ''}
             onChange={(e) => handleChange(e.target.value)}
           >
-            <option value="">— Select —</option>
+            <option value="">— Seleziona —</option>
             {teams.map((team) => (
               <option key={team.id} value={team.id}>
                 {team.category ? `${team.name} • ${team.category}` : team.name}
@@ -205,7 +193,7 @@ export default function TeamPicker({
           </select>
           {teams.length > 0 && (
             <span className="text-xs text-gray-500">
-              ({teams.length} team{teams.length !== 1 ? 's' : ''} available)
+              ({teams.length} squadre disponibili)
             </span>
           )}
         </div>

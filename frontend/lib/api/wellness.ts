@@ -1,3 +1,4 @@
+import { getAccessToken } from '@/lib/auth/session'
 /**
  * Wellness API client
  * Centralizes all wellness-related API calls
@@ -76,7 +77,7 @@ export const API_BASE = API_HOST
 const authHeaders = (): HeadersInit => {
   const headers: HeadersInit = { 'Content-Type': 'application/json' }
   if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true') {
-    const token = window.localStorage.getItem('access_token')
+    const token = getAccessToken()
     if (token) headers['Authorization'] = `Bearer ${token}`
   }
   return headers

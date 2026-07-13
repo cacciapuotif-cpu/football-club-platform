@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Team } from '@/types/team'
 import { API_URL } from '@/lib/api'
 
+import { getAccessToken } from '@/lib/auth/session'
 export default function NewPlayerPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
@@ -19,7 +20,7 @@ export default function NewPlayerPage() {
       return
     }
 
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     if (!token) {
       router.push('/login')
       return
@@ -29,7 +30,7 @@ export default function NewPlayerPage() {
 
   const loadTeams = async () => {
     try {
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
       }
@@ -101,7 +102,7 @@ export default function NewPlayerPage() {
         consent_date: formData.consent_given ? new Date().toISOString() : null,
       }
 
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
 
       const headers: HeadersInit = {
         'Content-Type': 'application/json',

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { API_URL } from '@/lib/api'
 
+import { getAccessToken } from '@/lib/auth/session'
 interface SyncMetrics {
   success_rate: number
   failure_rate: number
@@ -68,7 +69,7 @@ export default function SyncMonitoringPage() {
 
   const fetchMetrics = async () => {
     try {
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
       const headers: HeadersInit = { 'Content-Type': 'application/json' }
 
       if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true' && token) {
@@ -93,7 +94,7 @@ export default function SyncMonitoringPage() {
 
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_SKIP_AUTH !== 'true') {
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
       if (!token) {
         router.push('/login')
         return

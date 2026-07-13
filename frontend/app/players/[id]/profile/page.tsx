@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { API_URL } from '@/lib/api'
 
+import { getAccessToken } from '@/lib/auth/session'
 interface PlayerProfile {
   id: string
   first_name: string
@@ -50,7 +51,7 @@ export default function PlayerProfilePage() {
   const fetchProfile = async () => {
     try {
       setLoading(true)
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
       }
@@ -73,7 +74,7 @@ export default function PlayerProfilePage() {
     if (!profile) return
     try {
       setSaving(true)
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
       }
@@ -103,7 +104,7 @@ export default function PlayerProfilePage() {
       return
     }
     try {
-      const token = localStorage.getItem('access_token')
+      const token = getAccessToken()
       const headers: HeadersInit = {
         'Content-Type': 'application/json',
       }
