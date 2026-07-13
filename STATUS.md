@@ -2024,3 +2024,26 @@ _Ultimo aggiornamento: 2026-07-13_
    - `sudo systemctl status nextgoal-backend.service --no-pager -l`
 2. validare endpoint mobile principali (`/api/v1/mobile/*`) dopo restart.
 3. opzionale hardening host: installare `libgomp1` per riabilitare LightGBM nativo.
+
+## SESSIONE 2026-07-13 — Fix 500 su GET /api/v1/teams (permessi PGDATA)
+
+### Diagnosi
+- Riprodotto: `GET /api/v1/teams` autenticato → 500.
+- Stack trace (journalctl `nextgoal-backend`): `asyncpg.exceptions.InsufficientPrivilegeError: could not open file "base/18024/18773": Permission denied` da `teams.py:119`.
+- **Non era un problema di GRANT SQL**: runtime e Alembic usano lo stesso utente `app` (env.py sovrascrive `sqlalchemy.url` con `settings.DATABASE_URL`); query su `information_schema`: 0 tabelle senza privilegi per `app`, 90/90 tabelle owned da `app`.
+- Causa reale: l'intera PGDATA del container `football_club_platform_db` (volume `football-club-platform_postgres_data`) era owned da uid 999/gid 1000 (**Francesco:samba**, utenti host) invece di uid 70 (`postgres` in alpine). Postgres apre gli heap file in O_RDWR → EACCES. Residuo dell'hotfix auth: un `chown -R` host ha colpito anche il volume docker (2213 file/dir interessati).
+
+### Fix applicato
+- `docker exec football_club_platform_db chown -R postgres:postgres /var/lib/postgresql/data && chmod 700 /var/lib/postgresql/data`
+- `docker restart football_club_platform_db`
+- Scelta motivata: nessuna migration GRANT necessaria (i grant SQL erano corretti); il fix di categoria è ripristinare l'ownership filesystem. Migration idempotente di GRANT non avrebbe risolto né prevenuto questo guasto.
+
+### Verifica (smoke autenticato, admin)
+- `GET /api/v1/teams` → **200** (`{"teams":[],"total":0,...}`)
+- `players` → 200, `injuries` → 200, `sessions/` → 200, `tracking/snapshots` → 200, `wellness/` → 200
+- `training-load` → 405 (il router espone solo POST, nessun GET: non è un errore)
+- `external-load`, `alerts`, `metrics/readiness` → 404 (route inesistenti con questi path: nessun 500)
+
+### Attenzione / prevenzione
+- MAI eseguire `chown -R` host su path che includono `/var/lib/docker/volumes/`.
+- Nota separata (pre-esistente, non toccata): job notturno `calc_metrics` fallisce con `relation "player_metrics_daily" does not exist` → manca migration/tabella, da sistemare a parte.
