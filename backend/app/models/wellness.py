@@ -56,6 +56,7 @@ class WellnessData(SQLModel, table=True):
     organization_id: UUID = Field(foreign_key="organizations.id", index=True)
 
     notes: str | None = Field(default=None, max_length=500)
+    is_synthetic: bool = Field(default=False, description="Seed/demo data, excluded from analytics and ML")
     created_at: datetime = Field(
         sa_column=Column(DateTime(timezone=True), server_default=func.now())
     )

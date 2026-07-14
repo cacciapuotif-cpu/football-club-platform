@@ -302,6 +302,7 @@ async def get_session_wellness_snapshot(
             WellnessReading.athlete_id.in_(athlete_ids),
             WellnessReading.event_ts >= window_start,
             WellnessReading.event_ts <= window_end,
+            WellnessReading.is_synthetic == False,  # noqa: E712
         )
         metric_rows = (await db.execute(metrics_stmt)).scalars().all()
         metrics = [

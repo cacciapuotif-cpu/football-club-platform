@@ -166,6 +166,7 @@ class RealDataFeatureEngine:
                 WellnessData.player_id == player_id,
                 WellnessData.created_at >= start_date,
                 WellnessData.created_at <= end_date,
+                WellnessData.is_synthetic == False,  # noqa: E712
             )
         )
         wellness_data = wellness_result.scalars().all()
@@ -375,6 +376,7 @@ class RealDataFeatureEngine:
                 WellnessData.player_id == player_id,
                 WellnessData.created_at >= start_date,
                 WellnessData.created_at <= end_date,
+                WellnessData.is_synthetic == False,  # noqa: E712
             )
             .order_by(WellnessData.created_at.asc())
         )

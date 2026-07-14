@@ -112,6 +112,7 @@ class WellnessReading(SQLModel, table=True):
         sa_column=Column(DateTime(timezone=True), server_default=func.now(), nullable=False),
     )
     quality_score: Optional[float] = Field(default=None)
+    is_synthetic: bool = Field(default=False, description="Seed/demo data, excluded from analytics and ML")
     created_at: datetime = Field(
         default_factory=datetime.utcnow,
         sa_column=Column(DateTime(timezone=True), server_default=func.now(), nullable=False),

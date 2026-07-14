@@ -277,6 +277,7 @@ async def calculate_player_metrics(session: AsyncSession, player_id: UUID):
         FROM wellness_data
         WHERE player_id = :player_id
           AND date >= :start_date
+          AND is_synthetic = false
         ORDER BY date
     """)
 

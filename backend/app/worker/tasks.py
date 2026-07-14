@@ -2,6 +2,7 @@
 Async Worker Tasks for ML Training and Heavy Operations.
 """
 
+import asyncio
 import logging
 from datetime import datetime, timedelta
 from typing import List, Tuple
@@ -9,6 +10,8 @@ from uuid import UUID
 
 from rq import Queue
 from redis import Redis
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from app.config import settings
 from app.database import get_session
@@ -26,6 +29,12 @@ ml_queue = Queue("ml_training", connection=redis_conn)
 # ============================================
 # ML TRAINING TASKS
 # ============================================
+
+
+def train_performance_model_for_player_job(player_id: UUID) -> dict:
+    """Sync entrypoint for RQ: workers call functions synchronously, so the
+    async task must be driven by an event loop here."""
+    return asyncio.run(train_performance_model_for_player(player_id))
 
 
 async def train_performance_model_for_player(player_id: UUID) -> dict:
@@ -105,8 +114,6 @@ async def train_models_for_team(team_id: UUID) -> dict:
     try:
         async for session in get_session():
             # Get all players in team
-            from sqlalchemy import select
-
             from app.models.team import Team
 
             team_result = await session.execute(
@@ -128,7 +135,7 @@ async def train_models_for_team(team_id: UUID) -> dict:
             results = []
             for player in team.players:
                 job = ml_queue.enqueue(
-                    train_performance_model_for_player,
+                    train_performance_model_for_player_job,
                     player.id,
                     job_timeout="10m",
                 )
@@ -173,8 +180,6 @@ async def retrain_all_models(organization_id: UUID) -> dict:
 
     try:
         async for session in get_session():
-            from sqlalchemy import select
-
             # Get all players in organization
             from app.models.organization import Organization
 
@@ -203,7 +208,7 @@ async def retrain_all_models(organization_id: UUID) -> dict:
             results = []
             for player in players:
                 job = ml_queue.enqueue(
-                    train_performance_model_for_player,
+                    train_performance_model_for_player_job,
                     player.id,
                     job_timeout="10m",
                 )
@@ -281,7 +286,7 @@ async def _gather_training_data(
         )
 
         # Injury: check if player had injuries in next 30 days
-        from sqlalchemy import func, select
+        from sqlalchemy import func
 
         from app.models.injury import Injury
 
