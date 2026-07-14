@@ -279,6 +279,7 @@ from app.routers import (
     ml_readiness,
     ml_reports,
     ml_wellness,
+    monitoring,
     performance,
     plans,
     players,
@@ -320,6 +321,7 @@ app.include_router(training.router, prefix=f"{api_prefix}/training", tags=["Trai
 app.include_router(training_loads.router, prefix=f"{api_prefix}/training-load", tags=["Training Load"], dependencies=protected_dependencies)
 app.include_router(injuries.router, prefix=f"{api_prefix}/injuries", tags=["Injury Events"], dependencies=protected_dependencies)
 app.include_router(metrics.router, prefix=f"{api_prefix}/metrics", tags=["Metrics & Readiness"], dependencies=protected_dependencies)
+app.include_router(monitoring.router, prefix=f"{api_prefix}/monitoring", tags=["Risk Monitoring"], dependencies=protected_dependencies)
 app.include_router(alerts.router, prefix=f"{api_prefix}/alerts", tags=["Alerts & Notifications"], dependencies=protected_dependencies)
 app.include_router(wellness.router, prefix=f"{api_prefix}/wellness", tags=["Wellness Data"], dependencies=protected_dependencies)
 app.include_router(performance.router, prefix=f"{api_prefix}/performance", tags=["Performance Modules"], dependencies=protected_dependencies)

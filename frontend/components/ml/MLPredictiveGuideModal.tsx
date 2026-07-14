@@ -54,15 +54,17 @@ export default function MLPredictiveGuideModal({ open, onClose }: MLPredictiveGu
           </section>
 
           <section className="rounded-xl border border-gray-200 bg-red-50/60 p-4">
-            <h3 className="font-semibold text-red-900">3. Injury Risk</h3>
+            <h3 className="font-semibold text-red-900">3. Monitoraggio Rischio (euristico)</h3>
             <p className="mt-2 text-sm text-red-900">
-              Il modello ML prevede il rischio infortunio basandosi su carico di lavoro, wellness e storia clinica.
+              Il sistema segnala situazioni di attenzione con regole trasparenti (ACWR, simmetria
+              PlayerMaker, picchi di carico, wellness). Non è una predizione ML di infortunio:
+              il modello predittivo verrà attivato quando saranno registrati abbastanza eventi
+              infortunio reali.
             </p>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-red-800">
-              <li><strong>Basso (&lt;30%):</strong> Condizioni ottimali</li>
-              <li><strong>Medio (30-50%):</strong> Monitorare con attenzione</li>
-              <li><strong>Alto (50-70%):</strong> Considerare riduzione carico</li>
-              <li><strong>Molto Alto (&gt;70%):</strong> Intervento immediato</li>
+              <li><strong>Ok (score &lt;15):</strong> Nessun segnale di attenzione</li>
+              <li><strong>Attenzione (15-39):</strong> Almeno una regola attivata, monitorare</li>
+              <li><strong>Alto (&ge;40):</strong> Più segnali concordanti, valutare riduzione carico</li>
             </ul>
           </section>
 
