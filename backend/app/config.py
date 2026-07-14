@@ -7,7 +7,7 @@ import json
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -38,6 +38,16 @@ class Settings(BaseSettings):
     # IMPORTANT: Port 3001 is RESERVED for pythonpro - DO NOT USE
     # Frontend should use port 3000 (FCP_WEB_PORT=3000)
     SKIP_AUTH: bool = False
+
+    @model_validator(mode="after")
+    def _forbid_auth_bypass_in_production(self) -> "Settings":
+        # Auth bypass grants admin to any request: never allowed outside dev.
+        if self.SKIP_AUTH and self.APP_ENV == "production":
+            raise ValueError(
+                "SKIP_AUTH=true is not allowed with APP_ENV=production. "
+                "Set SKIP_AUTH=false or run with APP_ENV=development."
+            )
+        return self
 
     CORS_ORIGINS: list[str] = Field(
         default=[

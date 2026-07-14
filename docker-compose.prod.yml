@@ -24,7 +24,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
       POSTGRES_DB: ${POSTGRES_DB:-football_club_platform}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -41,7 +41,7 @@ services:
     image: redis:7-alpine
     container_name: football_club_platform_redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
@@ -59,8 +59,8 @@ services:
     image: minio/minio:latest
     container_name: football_club_platform_minio
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
       MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin123}
@@ -98,7 +98,7 @@ services:
     image: football-club-platform-mlflow:latest
     container_name: football_club_platform_mlflow
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     environment:
       MLFLOW_BACKEND_STORE_URI: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-football_club_platform}
       MLFLOW_ARTIFACT_ROOT: s3://${S3_BUCKET:-football-media}/mlflow
@@ -128,9 +128,9 @@ services:
     volumes:
       - ./infra/otel-collector-config.yaml:/etc/otel-collector-config.yaml
     ports:
-      - "4317:4317"   # OTLP gRPC
-      - "4318:4318"   # OTLP HTTP
-      - "8888:8888"   # Prometheus metrics
+      - "127.0.0.1:4317:4317"   # OTLP gRPC
+      - "127.0.0.1:4318:4318"   # OTLP HTTP
+      - "127.0.0.1:8888:8888"   # Prometheus metrics
     restart: unless-stopped
 
   # Prometheus
@@ -143,7 +143,7 @@ services:
       - '--web.console.libraries=/usr/share/prometheus/console_libraries'
       - '--web.console.templates=/usr/share/prometheus/consoles'
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus_data:/prometheus
@@ -154,7 +154,7 @@ services:
     image: grafana/grafana:10.2.3
     container_name: football_club_platform_grafana
     ports:
-      - "3003:3000"
+      - "127.0.0.1:3003:3000"
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
@@ -179,7 +179,7 @@ services:
       - ./infra/tempo.yaml:/etc/tempo.yaml
       - tempo_data:/tmp/tempo
     ports:
-      - "3200:3200"   # Tempo HTTP
+      - "127.0.0.1:3200:3200"   # Tempo HTTP
       - "4317"        # OTLP gRPC (internal)
     restart: unless-stopped
 
@@ -197,7 +197,7 @@ services:
     environment:
       APP_ENV: production
       DEBUG: "false"
-      SKIP_AUTH: ${SKIP_AUTH:-true}
+      SKIP_AUTH: ${SKIP_AUTH:-false}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-football_club_platform}
       REDIS_URL: redis://redis:6379/0
       STORAGE_BACKEND: s3
@@ -266,14 +266,14 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_SKIP_AUTH: "true"
+        NEXT_PUBLIC_SKIP_AUTH: "false"
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost/api/v1}
     image: football-club-platform-frontend:latest
     container_name: football_club_platform_frontend
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost/api/v1}
       NEXT_PUBLIC_APP_NAME: "Football Club Platform"
-      NEXT_PUBLIC_SKIP_AUTH: "true"
+      NEXT_PUBLIC_SKIP_AUTH: "false"
     depends_on:
       - backend
     restart: unless-stopped

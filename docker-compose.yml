@@ -145,7 +145,7 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-production}
       DEBUG: ${DEBUG:-false}
-      SKIP_AUTH: ${SKIP_AUTH:-true}
+      SKIP_AUTH: ${SKIP_AUTH:-false}
       USE_NEW_MODEL: ${USE_NEW_MODEL:-true}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-football_club_platform}
       REDIS_URL: redis://redis:6379/0
@@ -270,7 +270,7 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://backend:8000}
       NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Football Club Platform}
-      NEXT_PUBLIC_SKIP_AUTH: ${NEXT_PUBLIC_SKIP_AUTH:-true}
+      NEXT_PUBLIC_SKIP_AUTH: ${NEXT_PUBLIC_SKIP_AUTH:-false}
     ports:
       - "3000:3000"
     volumes:
