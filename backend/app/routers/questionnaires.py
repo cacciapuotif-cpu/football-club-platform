@@ -30,15 +30,15 @@ router = APIRouter()
 
 
 async def get_demo_org_id(session: AsyncSession) -> UUID:
-    """Get the first organization ID for demo purposes (no auth)."""
-    result = await session.execute(select(Organization.id).limit(1))
-    org_id = result.scalar_one_or_none()
-    if not org_id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No organization found. Please run seed script.",
-        )
-    return org_id
+    """Organization of the authenticated request (tenant from RLS context)."""
+    from sqlalchemy import text as _text
+    from fastapi import HTTPException as _HTTPException, status as _status
+
+    result = await session.execute(_text("SELECT current_setting('app.tenant_id', true)"))
+    tenant = result.scalar_one_or_none()
+    if tenant:
+        return UUID(tenant)
+    raise _HTTPException(status_code=_status.HTTP_401_UNAUTHORIZED, detail="No tenant context: authentication required.")
 
 
 # ============================================

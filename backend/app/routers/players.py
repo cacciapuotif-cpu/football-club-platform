@@ -31,12 +31,19 @@ router = APIRouter()
 
 
 async def get_demo_org_id(session: AsyncSession) -> UUID:
-    """Get the first organization ID for demo purposes (no auth)."""
-    result = await session.execute(select(Organization.id).limit(1))
-    org_id = result.scalar_one_or_none()
-    if not org_id:
-        raise HTTPException(status_code=404, detail="No organization found. Please run seed script.")
-    return org_id
+    """Organization of the authenticated request.
+
+    Reads the tenant set by get_current_user via RLS context, so every
+    endpoint in this protected router is scoped to the caller's org.
+    """
+    result = await session.execute(text("SELECT current_setting('app.tenant_id', true)"))
+    tenant = result.scalar_one_or_none()
+    if tenant:
+        return UUID(tenant)
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="No tenant context: authentication required.",
+    )
 
 
 @router.post("", response_model=PlayerResponse, status_code=status.HTTP_201_CREATED)
