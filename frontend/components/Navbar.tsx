@@ -12,6 +12,7 @@ import {
   FileBarChart2,
   Heart,
   LayoutDashboard,
+  Lightbulb,
   LogOut,
   type LucideIcon,
   Menu,
@@ -65,6 +66,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'ANALYTICS',
     items: [
+      { name: 'Consigli', path: '/monitoring', icon: Lightbulb },
       { name: 'ML Predittivo', path: '/ml-predictive', icon: Brain },
       { name: 'Report', path: '/report', icon: FileBarChart2 },
       { name: 'Data Hub', path: '/data-hub', icon: Database },
