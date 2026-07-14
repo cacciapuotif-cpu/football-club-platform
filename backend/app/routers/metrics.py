@@ -124,6 +124,62 @@ async def get_player_metrics_latest(
     )
 
 
+@router.get("/completeness")
+async def get_wellness_completeness(
+    session: Annotated[AsyncSession, Depends(get_session)],
+    days: int = 28,
+):
+    """
+    Per-player wellness data completeness over the last N days.
+
+    Completeness = days with at least one real (non-synthetic) wellness entry
+    divided by window days. ML training requires >=70% per player.
+    """
+    end_date = date.today()
+    start_date = end_date - timedelta(days=days)
+
+    query = text("""
+        SELECT
+            p.id,
+            p.first_name,
+            p.last_name,
+            COALESCE(w.days_with_data, 0) AS days_with_data
+        FROM players p
+        LEFT JOIN (
+            SELECT player_id, COUNT(DISTINCT date) AS days_with_data
+            FROM wellness_data
+            WHERE date >= :start_date AND date <= :end_date
+              AND is_synthetic = false
+            GROUP BY player_id
+        ) w ON w.player_id = p.id
+        WHERE p.is_active = true
+        ORDER BY days_with_data DESC, p.last_name
+    """)
+
+    rows = (await session.execute(query, {"start_date": start_date, "end_date": end_date})).fetchall()
+
+    players = [
+        {
+            "player_id": str(row[0]),
+            "name": f"{row[1]} {row[2]}",
+            "days_with_data": int(row[3]),
+            "expected_days": days,
+            "completeness_pct": round(100.0 * row[3] / days, 1),
+            "ml_ready": (row[3] / days) >= 0.7,
+        }
+        for row in rows
+    ]
+
+    total = len(players)
+    return {
+        "window_days": days,
+        "players_total": total,
+        "players_ml_ready": sum(1 for p in players if p["ml_ready"]),
+        "avg_completeness_pct": round(sum(p["completeness_pct"] for p in players) / total, 1) if total else 0.0,
+        "players": players,
+    }
+
+
 @router.post("/recalculate", status_code=status.HTTP_202_ACCEPTED)
 async def recalculate_metrics():
     """

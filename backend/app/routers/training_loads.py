@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,6 +44,28 @@ async def _ensure_scoped_session(session: AsyncSession, current_user: User, sess
     )
     if result.scalar_one_or_none() is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Training session not found")
+
+
+@router.get("", response_model=list[TrainingLoadResponse])
+async def list_training_loads(
+    player_id: UUID | None = Query(None),
+    date_from: date | None = Query(None),
+    date_to: date | None = Query(None),
+    limit: int = Query(100, le=500),
+    offset: int = Query(0, ge=0),
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> list[TrainingLoadResponse]:
+    stmt = select(TrainingLoad).where(TrainingLoad.org_id == current_user.organization_id)
+    if player_id is not None:
+        stmt = stmt.where(TrainingLoad.player_id == player_id)
+    if date_from is not None:
+        stmt = stmt.where(TrainingLoad.date >= date_from)
+    if date_to is not None:
+        stmt = stmt.where(TrainingLoad.date <= date_to)
+    stmt = stmt.order_by(TrainingLoad.date.desc()).limit(limit).offset(offset)
+    rows = (await session.execute(stmt)).scalars().all()
+    return [TrainingLoadResponse.model_validate(row) for row in rows]
 
 
 @router.post("", response_model=TrainingLoadResponse, status_code=status.HTTP_201_CREATED)

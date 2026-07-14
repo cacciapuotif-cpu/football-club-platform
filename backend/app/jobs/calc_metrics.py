@@ -241,15 +241,31 @@ async def calculate_player_metrics(session: AsyncSession, player_id: UUID):
     # ========================================
     # 1. FETCH TRAINING LOAD DATA
     # ========================================
+    # Prefer explicit sRPE entries (training_load); fall back to attendance
+    # rpe_post x minutes for days without a training_load record.
     load_query = text("""
+        WITH tl AS (
+            SELECT date, SUM(COALESCE(srpe_load, duration_min * rpe)) AS load
+            FROM training_load
+            WHERE player_id = :player_id AND date >= :start_date
+            GROUP BY date
+        ),
+        att AS (
+            SELECT ts.session_date::date AS date, SUM(ta.rpe_post * ta.minutes) AS load
+            FROM training_attendance ta
+            JOIN training_sessions ts ON ts.id = ta.training_session_id
+            WHERE ta.player_id = :player_id
+              AND ts.session_date >= :start_date
+              AND ta.rpe_post IS NOT NULL
+              AND ta.minutes IS NOT NULL
+            GROUP BY ts.session_date::date
+        )
         SELECT
-            ts.session_date::date as date,
-            COALESCE(SUM(ps.session_load), 0) as daily_load
-        FROM training_sessions ts
-        LEFT JOIN player_session ps ON ps.session_id = ts.id AND ps.player_id = :player_id
-        WHERE ts.session_date >= :start_date
-        GROUP BY ts.session_date::date
-        ORDER BY ts.session_date::date
+            COALESCE(tl.date, att.date) AS date,
+            COALESCE(tl.load, att.load) AS daily_load
+        FROM tl
+        FULL OUTER JOIN att ON att.date = tl.date
+        ORDER BY 1
     """)
 
     load_result = await session.execute(
