@@ -16,9 +16,24 @@ from app.database import get_session
 from app.dependencies import get_current_user
 from app.models.player import Player
 from app.models.user import User
+from app.services.recommendations import build_recommendations
 from app.services.risk_monitor import DISCLAIMER, assess_player, assess_team
 
 router = APIRouter()
+
+
+async def _scoped_player(session: AsyncSession, current_user: User, player_id: UUID) -> Player:
+    player = (
+        await session.execute(
+            select(Player).where(
+                Player.id == player_id,
+                Player.organization_id == current_user.organization_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if player is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found")
+    return player
 
 
 @router.get("/risk")
@@ -46,16 +61,7 @@ async def player_risk_detail(
     current_user: User = Depends(get_current_user),
 ):
     """Single-player heuristic risk assessment with full rule breakdown."""
-    player = (
-        await session.execute(
-            select(Player).where(
-                Player.id == player_id,
-                Player.organization_id == current_user.organization_id,
-            )
-        )
-    ).scalar_one_or_none()
-    if player is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found")
+    player = await _scoped_player(session, current_user, player_id)
 
     assessment = await assess_player(
         session, player.id, f"{player.first_name} {player.last_name}", current_user.organization_id
@@ -69,4 +75,33 @@ async def player_risk_detail(
         "type": "heuristic_monitoring",
         "disclaimer": DISCLAIMER,
         **assessment.as_dict(),
+    }
+
+
+@router.get("/recommendations/{player_id}")
+async def player_recommendations(
+    player_id: UUID,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Actionable advice for one athlete: risk rules + team comparison.
+
+    Each recommendation has an athlete message, a coach note and the
+    evidence that produced it.
+    """
+    player = await _scoped_player(session, current_user, player_id)
+
+    assessment = await assess_player(
+        session, player.id, f"{player.first_name} {player.last_name}", current_user.organization_id
+    )
+    if assessment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No feature data for this player yet",
+        )
+    package = await build_recommendations(session, assessment)
+    return {
+        "type": "heuristic_monitoring",
+        "disclaimer": DISCLAIMER,
+        **package,
     }
