@@ -152,20 +152,35 @@ class WellnessInferenceService:
     _instance: "WellnessInferenceService | None" = None
 
     def __init__(self):
-        from app.ml.models.wellness_pytorch_model import WellnessPyTorchService
-
         model_path = _wellness_model_path()
-        self._available = model_path.exists()
+        self._available = False
+        self.pytorch_service = None
 
-        if self._available:
-            self.pytorch_service = WellnessPyTorchService(model_path=model_path)
-            logger.info("WellnessInferenceService: modello caricato da disco")
-        else:
-            self.pytorch_service = None
+        try:
+            from app.ml.models.wellness_pytorch_model import WellnessPyTorchService
+        except ModuleNotFoundError as exc:
+            logger.warning(
+                "WellnessInferenceService: dipendenza ML non disponibile (%s). "
+                "Il modello resta disabilitato finche le dipendenze PyTorch non sono installate.",
+                exc.name,
+            )
+            return
+
+        if not model_path.exists():
             logger.warning(
                 "WellnessInferenceService: wellness_pytorch.pt non trovato. "
                 "Eseguire 'python scripts/train_from_db.py' per addestrare il modello."
             )
+            return
+
+        try:
+            self.pytorch_service = WellnessPyTorchService(model_path=model_path)
+            self._available = True
+            logger.info("WellnessInferenceService: modello caricato da disco")
+        except Exception as exc:
+            logger.exception("WellnessInferenceService: errore caricamento modello: %s", exc)
+            self.pytorch_service = None
+            self._available = False
 
     @classmethod
     def instance(cls) -> "WellnessInferenceService":

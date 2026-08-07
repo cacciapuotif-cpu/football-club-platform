@@ -1,6 +1,50 @@
 # Football Club Platform — Status & Development Context
 _Ultimo aggiornamento: 2026-07-13_
 
+## SESSIONE 2026-07-13 - Ripristino modello ML WellnessNet
+
+### Fatto
+- Il comando richiesto `python scripts/train_from_db.py` da root progetto falliva per path inesistente; lo script reale e `backend/scripts/train_from_db.py`.
+- Training eseguito nel container `football_club_platform_worker` con `python scripts/train_from_db.py`, usando DB Docker `db:5432/football_club_platform`.
+- Corretto crash bloccante in `backend/app/ml/models/wellness_pytorch_model.py`: ultimo batch singleton con BatchNorm (`torch.Size([1, 64])`) ora viene gestito con batch effettivo minimo 2 e `drop_last` solo quando il resto e 1.
+- Modello salvato in `/app/app/ml/models/wellness_pytorch.pt` e quindi nel bind mount host `backend/app/ml/models/wellness_pytorch.pt`.
+- Versione `wellness-pytorch-1.0.0` registrata in `ml_model_versions` come `is_active=true` e `is_production=true`.
+- Il backend pubblico su `:8000` era il runtime host `backend/.venv`, senza PyTorch, quindi continuava a rispondere modello non disponibile; fermato quel processo e avviato `football_club_platform_backend` Docker su `:8000`, che ha PyTorch e carica il modello.
+
+### Verifiche
+- Training dataset: 21242 sample da 236 giocatori; split 16993 training / 4249 validation.
+- Metriche finali: Val MAE `0.56`, Val RMSE `0.81`, Val R2 `0.9709`.
+- `docker exec football_club_platform_worker` load service OK: `available=True`, versione `wellness-pytorch-1.0.0`.
+- API reale `GET /api/v1/ml/wellness/status` autenticata su `127.0.0.1:8000` OK: `model_available=true`, messaggio `Modello caricato e pronto`.
+- `GET /healthz` su `127.0.0.1:8000` OK 200; container `football_club_platform_backend` healthy.
+- `git diff --check` OK.
+
+### Note residue
+- Non usare il backend host `backend/.venv` per la pagina ML finche non viene installato PyTorch anche li; il runtime valido ora e il backend Docker su `:8000`.
+- Restano presenti modifiche preesistenti non toccate in `backend/app/ml/inference_service.py`, `backend/app/ml/models/__init__.py` e `frontend/app/ml-predictive/page.tsx`.
+
+## SESSIONE 2026-07-13 — Accesso remoto fuori ufficio NextGoal
+
+### Fatto
+- Diagnosticato errore browser: i warning `contentscript.js` sono da estensione browser; il blocco reale era `POST http://192.168.2.41:8000/api/v1/auth/login net::ERR_CONNECTION_TIMED_OUT`.
+- Corretto accesso remoto fuori LAN: `.env` e `backend/.env` ora usano `NEXT_PUBLIC_API_URL=http://localhost:8000` per permettere al frontend di derivare l API host dal dominio corrente.
+- Aggiunto `http://172.22.0.1:3000` agli origin CORS backend, mantenendo gli origin LAN/Tailscale gia noti.
+- Ricreato container frontend con env aggiornato e ricostruita build Next.js in container one-shot per evitare race con `next start`.
+- Riavviato backend host su porta 8000 per caricare il nuovo CORS.
+
+### Verifiche
+- `docker compose run --rm --no-deps frontend npm run build` OK.
+- `GET http://172.22.0.1:3000/login` OK 200.
+- Preflight CORS da `Origin: http://172.22.0.1:3000` verso `/api/v1/auth/login` OK 200 con `access-control-allow-origin`.
+- Login API seed Crema via `http://172.22.0.1:8000/api/v1/auth/login` OK 200.
+- Bundle frontend corrente non contiene piu il vecchio `192.168.2.41:8000`; contiene `localhost:8000` e override browser dinamico.
+
+### Note residue
+- Fuori ufficio non usare `http://192.168.2.41:3000/login`: e un IP LAN e puo andare in timeout.
+- URL remoto verificato in questa sessione: `http://172.22.0.1:3000/login`.
+- Tailscale FCP non rispondeva: `tailscaled non raggiungibile` e `100.72.175.102` andava in timeout.
+- `docker compose up -d --force-recreate frontend` prova ad avviare anche il backend Docker e fallisce se il backend host occupa gia `:8000`; usare `--no-deps frontend` per il solo frontend.
+
 ## SESSIONE 2026-07-13 — Hotfix bloccante Auth UI Login
 
 ### Fatto

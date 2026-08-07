@@ -80,7 +80,7 @@ export default function MLPredictivePage() {
   }, [])
 
   useEffect(() => {
-    if (!selectedPlayerId) {
+    if (!selectedPlayerId || modelStatus?.model_available === false) {
       setPrediction(null)
       return
     }
@@ -102,7 +102,7 @@ export default function MLPredictivePage() {
     }
 
     void loadPrediction()
-  }, [selectedPlayerId])
+  }, [selectedPlayerId, modelStatus?.model_available])
 
   const selectedPlayer = useMemo(
     () => players.find((player) => String(player.id) === String(selectedPlayerId)),

@@ -172,8 +172,20 @@ class WellnessPyTorchService:
         ovt = torch.FloatTensor(overload_labels).unsqueeze(1)
         rt  = torch.LongTensor(risk_labels)
 
+        if len(X) < 2:
+            raise ValueError("Training WellnessNet richiede almeno 2 samples per BatchNorm")
+
+        effective_batch_size = max(2, min(batch_size, len(X)))
+        drop_last = len(X) % effective_batch_size == 1
         dataset    = TensorDataset(Xt, yt, ovt, rt)
-        dataloader = DataLoader(dataset, batch_size=batch_size, shuffle=True, drop_last=False)
+        dataloader = DataLoader(
+            dataset,
+            batch_size=effective_batch_size,
+            shuffle=True,
+            drop_last=drop_last,
+        )
+        if drop_last:
+            logger.info("Ultimo batch singleton scartato per compatibilita BatchNorm")
 
         # Ottimizzatore e loss
         optimizer    = torch.optim.Adam(self.model.parameters(), lr=lr, weight_decay=1e-5)
