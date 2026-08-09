@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -15,6 +16,7 @@ from app.models.organization import Organization
 from app.models.player import Player
 from app.models.sensor import SensorData
 from app.models.session import TrainingSession
+from app.models.sessions_wellness import Athlete
 from app.models.wellness_eav import WellnessSession, WellnessMetric
 from app.models.training_eav import TrainingAttendance, TrainingMetric
 from app.schemas.player import (
@@ -127,6 +129,40 @@ async def get_player(
         )
 
     return player
+
+
+class PlayerAthleteIdRead(BaseModel):
+    athlete_id: UUID | None
+
+
+@router.get("/{player_id}/athlete-id", response_model=PlayerAthleteIdRead)
+async def get_player_athlete_id(
+    player_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> PlayerAthleteIdRead:
+    """Resolve the pseudonymous Athlete UUID backing this player, for BFF calls."""
+    org_id = await get_demo_org_id(session)
+
+    player_result = await session.execute(
+        select(Player).where(
+            Player.id == player_id,
+            Player.organization_id == org_id,
+        )
+    )
+    if player_result.scalar_one_or_none() is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Player not found",
+        )
+
+    athlete_result = await session.execute(
+        select(Athlete).where(
+            Athlete.player_id == player_id,
+            Athlete.tenant_id == org_id,
+        )
+    )
+    athlete = athlete_result.scalar_one_or_none()
+    return PlayerAthleteIdRead(athlete_id=athlete.athlete_id if athlete else None)
 
 
 @router.patch("/{player_id}", response_model=PlayerResponse)
