@@ -109,7 +109,8 @@ services:
     command: >
       sh -lc "npm ci --no-audit --no-fund &&
       npm run test:readiness-ui &&
-      npx playwright test tests/e2e/ml-predictive.spec.ts tests/e2e/home-insights.spec.ts --project=chromium --output=/results"
+      npm run test:baseline-ui &&
+      npx playwright test tests/e2e/ml-predictive.spec.ts tests/e2e/home-insights.spec.ts tests/e2e/baseline-metrics.spec.ts --project=chromium --output=/results"
     restart: "no"
 
 volumes:

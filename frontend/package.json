@@ -10,6 +10,7 @@
     "lint": "next lint",
     "format": "prettier --write .",
     "test:readiness-ui": "node scripts/check-readiness-ui.mjs",
+    "test:baseline-ui": "node scripts/check-baseline-ui.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

@@ -6,8 +6,6 @@ from datetime import date, datetime
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field
-
 from app.models.sessions_wellness import (
     AlertStatus,
     AthleteStatus,
@@ -15,6 +13,8 @@ from app.models.sessions_wellness import (
     SessionParticipationStatus,
     SessionType,
 )
+from app.schemas.baseline import MetricVsBaseline
+from pydantic import BaseModel, Field
 
 
 class AthleteBase(BaseModel):
@@ -162,6 +162,7 @@ class SessionParticipationItem(BaseModel):
     rpe: Optional[float]
     load: Optional[float]
     status: SessionParticipationStatus
+    metrics: list[MetricVsBaseline] = Field(default_factory=list)
 
     class Config:
         from_attributes = True
@@ -304,4 +305,3 @@ class WellnessPolicyResponse(WellnessPolicyCreate):
 
     class Config:
         from_attributes = True
-

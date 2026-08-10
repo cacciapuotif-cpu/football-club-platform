@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { PlayerBasic as Player } from '@/types/player'
 import { API_URL } from '@/lib/api'
+import { BaselineMetricGroup } from '@/components/baseline/BaselineMetricGroup'
+import type { MetricVsBaseline } from '@/types/baseline'
 
 import { getAccessToken } from '@/lib/auth/session'
 interface WellnessData {
@@ -29,6 +31,8 @@ interface WellnessData {
   session_duration_min: number | null
   training_load: number | null
   notes: string | null
+  athlete_id: string | null
+  metrics: MetricVsBaseline[]
 }
 
 export default function WellnessDetailPage({ params }: { params: { id: string } }) {
@@ -186,6 +190,13 @@ export default function WellnessDetailPage({ params }: { params: { id: string } 
             Modifica
           </Link>
         </div>
+
+        <section className="mb-8 rounded-xl border border-[#D3D1C7] bg-[#F8F7F4] p-5">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-[#5F5E5A]">
+            Rispetto al suo normale
+          </h2>
+          <BaselineMetricGroup family="wellness" metrics={wellness.metrics} />
+        </section>
 
         {/* Sleep Section */}
         <div className="mb-8">

@@ -19,6 +19,7 @@ import type {
   SnapshotPrediction,
 } from '@/types/sessions'
 import type { AthleteContextResponse } from '@/types/wellness'
+import { BaselineMetricGroup } from '@/components/baseline/BaselineMetricGroup'
 
 type Props = {
   params: { id: string }
@@ -215,16 +216,6 @@ export default function SessionDetailPage({ params }: Props) {
               >
                 Modifica
               </Link>
-              {session.load && (
-                <span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700">
-                  Load {Math.round(session.load)}
-                </span>
-              )}
-              {session.rpe_avg && (
-                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
-                  RPE {session.rpe_avg.toFixed(1)}
-                </span>
-              )}
             </div>
           </div>
 
@@ -240,10 +231,7 @@ export default function SessionDetailPage({ params }: Props) {
                       Atleta
                     </th>
                     <th scope="col" className="px-4 py-3 text-left font-medium text-gray-500">
-                      Carico
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-left font-medium text-gray-500">
-                      RPE
+                      Carico e sprint vs normale
                     </th>
                     <th scope="col" className="px-4 py-3 text-left font-medium text-gray-500">
                       Stato
@@ -266,11 +254,12 @@ export default function SessionDetailPage({ params }: Props) {
                             {profile?.role && <p className="text-xs text-gray-500">{profile.role}</p>}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-gray-700">
-                          {participant.load ? Math.round(participant.load) : '—'}
-                        </td>
-                        <td className="px-4 py-3 text-gray-700">
-                          {participant.rpe ? participant.rpe.toFixed(1) : '—'}
+                        <td className="min-w-[260px] px-4 py-3 text-gray-700">
+                          <BaselineMetricGroup
+                            family="session"
+                            metrics={participant.metrics}
+                            drillDownHref={`/athletes/${participant.athlete_id}`}
+                          />
                         </td>
                         <td className="px-4 py-3 text-gray-700 capitalize">{participant.status.toLowerCase()}</td>
                         <td className="px-4 py-3 text-right">

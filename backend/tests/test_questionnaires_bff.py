@@ -9,9 +9,11 @@ from app.dependencies import get_current_user
 from app.models.sessions_wellness import AthleteStatus
 from app.routers.honest_insights import athlete_forecast, today_insights
 from app.routers.honest_insights import router as honest_insights_router
+from app.schemas.baseline import AthleteBaselineMetrics
 from app.services.athlete_provisioning import provision_player_athlete
 from app.services.questionnaires_bff import QuestionnairesBffClient
 from fastapi import FastAPI, HTTPException
+from pydantic import ValidationError
 
 
 class FakeHttpResponse:
@@ -121,6 +123,44 @@ async def test_bff_forwards_server_secret_and_real_staff_actor(monkeypatch) -> N
             "X-Staff-Actor-ID": str(actor_id),
         },
     )
+
+
+@pytest.mark.asyncio
+async def test_metrics_forwards_historical_as_of_without_client_calculation(monkeypatch) -> None:
+    monkeypatch.setattr(bff_module.httpx, "AsyncClient", FakeAsyncClient)
+    athlete_id = uuid4()
+    actor_id = uuid4()
+    as_of = date(2026, 8, 4)
+    FakeAsyncClient.response = FakeHttpResponse(
+        200,
+        {"athlete_id": str(athlete_id), "as_of": as_of.isoformat(), "metrics": []},
+    )
+    client = QuestionnairesBffClient("http://questionnaires:8080", "secret", 5)
+
+    await client.metrics(athlete_id, actor_id, as_of=as_of)
+
+    assert FakeAsyncClient.last_request[2] == {"as_of": "2026-08-04"}
+
+
+def test_platform_contract_rejects_malformed_upstream_baseline_state() -> None:
+    with pytest.raises(ValidationError):
+        AthleteBaselineMetrics.model_validate(
+            {
+                "athlete_id": str(uuid4()),
+                "as_of": "2026-08-10",
+                "metrics": [
+                    {
+                        "code": "srpe_load",
+                        "current": 420,
+                        "baseline_mean": None,
+                        "baseline_sd": None,
+                        "z": 2.1,
+                        "vs_normal": "above",
+                        "baseline_ready": False,
+                    }
+                ],
+            }
+        )
 
 
 @pytest.mark.asyncio

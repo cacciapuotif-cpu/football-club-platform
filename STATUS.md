@@ -1,6 +1,60 @@
 # Football Club Platform — Status & Development Context
 _Ultimo aggiornamento: 2026-08-10_
 
+## SESSIONE 2026-08-10 — Fase 3 baseline individuale implementata e verificata
+
+### Base versionata prima della Fase 3
+- Come prerequisito, l'intero worktree deployato delle Fasi 1-2 e' stato
+  controllato con secret gate e `git diff --check`, quindi committato in
+  `386b0bb` (`feat(nextgoal): deliver phases 1 and 2`). Il file operativo Excel
+  Playermaker in `imports/` e' rimasto intenzionalmente non tracciato.
+
+### Contratto backend uniforme
+- Il producer espone indice e componenti wellness, `srpe_load`,
+  `sprint_distance` e `acwr_ewma` con un solo `MetricVsBaseline`:
+  `code/current/baseline_mean/baseline_sd/z/vs_normal/baseline_ready`.
+  `vs_normal` usa solo `below/within/above`; calcolo e classificazione restano
+  server-side. Aggiunto `as_of` per ricostruire il confronto alla data della
+  rilevazione o sessione.
+- Blindati gli stati avversi: `current=null` non porta relativo; baseline non
+  pronta espone solo il grezzo; baseline piatta (`sd=0`) espone `z=null` e
+  `within`. I validator Pydantic del producer e del BFF rifiutano combinazioni
+  disoneste.
+- Lista/dettaglio Wellness e dettaglio Sessione incorporano lo stesso
+  contratto per atleta/data. Un upstream assente o malformato fallisce chiuso
+  in metriche core `Nessun dato`, senza nascondere la risorsa primaria. Le
+  letture di pagina sono deduplicate e limitate a 8 chiamate concorrenti.
+
+### Superficie frontend condivisa
+- Creato un unico `BaselineMetricGroup` per wellness, carico e sprint. Espone
+  sempre icona + testo (`sotto/entro/sopra il suo normale`), mai solo colore e
+  mai lo z-score. Il valore assoluto e il normale personale restano nel
+  `details` accessibile; non appaiono isolati nella superficie.
+- Cold-start: valore grezzo con `Baseline in costruzione`. `current=null`:
+  `Nessun dato`. Il componente e' render-only e non contiene alcun calcolo di
+  baseline o fallback locale.
+- Le liste Wellness/Sessioni e i rispettivi dettagli sono state migrate allo
+  schema unico; rimossi dalla superficie i vecchi assoluti isolati di
+  load/RPE/wellness.
+
+### Verifiche e runtime
+- Test producer mirati: **14 passati**; integrazione PostgreSQL reale del
+  contratto: **1 passata**. Test BFF/platform mirati: **14 passati**, inclusi
+  limite di concorrenza e rifiuto di identita' upstream incoerente.
+- `npm run test:baseline-ui`: OK; TypeScript senza emit: OK. E2E Docker isolato:
+  build production Next.js completa, gate readiness **83 file / 10 consumer**,
+  gate baseline OK e Playwright **11/11 passati**.
+- Il runner ha confermato ID e `StartedAt` invariati per tutti i container di
+  produzione. La Fase 3 e' **verificata ma non deployata**; nessuna migration
+  dati e' richiesta.
+
+### Pendente / prossimo passo
+1. Eseguire rollout coordinato Fase 3 di producer questionari, backend/worker
+   platform e frontend con backup, tag rollback, health-gate e smoke live.
+2. Completare la riconciliazione amministrativa della rosa prima del pilota.
+3. Trattare separatamente le 16 vulnerabilita' npm legacy e il restart loop
+   noto di `minio-init`.
+
 ## SESSIONE 2026-08-10 — Fase 2 deployata e verificata end-to-end
 
 ### Ripresa dopo la caduta di connessione

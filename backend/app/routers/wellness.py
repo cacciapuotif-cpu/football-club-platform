@@ -7,12 +7,13 @@ from typing import Annotated, Iterable
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_session
 from app.dependencies import get_current_user
+from app.models.player import Player
 from app.models.sessions_wellness import (
     Alert,
     AlertStatus,
@@ -24,10 +25,10 @@ from app.models.sessions_wellness import (
     SessionParticipation,
     WellnessPolicy,
 )
-from app.models.player import Player
 from app.models.team import Team
 from app.models.user import User
 from app.models.wellness import WellnessData
+from app.schemas.baseline import MetricVsBaseline
 from app.schemas.sessions_wellness import (
     AthleteContextResponse,
     AthleteHeatmapCell,
@@ -41,6 +42,14 @@ from app.schemas.sessions_wellness import (
     TeamWellnessHeatmap,
     WellnessPolicyCreate,
     WellnessPolicyResponse,
+)
+from app.services.baseline_metrics import (
+    read_metrics_fail_closed,
+    read_metrics_many_fail_closed,
+)
+from app.services.questionnaires_bff import (
+    QuestionnairesBffClient,
+    get_questionnaires_bff_client,
 )
 
 router = APIRouter()
@@ -68,6 +77,8 @@ class WellnessEntryResponse(BaseModel):
     session_duration_min: int | None = None
     training_load: float | None = None
     notes: str | None = None
+    athlete_id: UUID | None = None
+    metrics: list[MetricVsBaseline] = Field(default_factory=list)
 
     class Config:
         from_attributes = True
@@ -126,6 +137,10 @@ async def _fetch_athletes_for_players(
 async def list_wellness_entries(
     current_user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    baseline_client: Annotated[
+        QuestionnairesBffClient,
+        Depends(get_questionnaires_bff_client),
+    ],
     player_id: UUID | None = Query(None),
     team_id: UUID | None = Query(None),
     date_from: date | None = Query(None),
@@ -150,7 +165,48 @@ async def list_wellness_entries(
 
     stmt = stmt.order_by(WellnessData.date.desc()).limit(limit)
     result = await session.execute(stmt)
-    return [WellnessEntryResponse.model_validate(entry) for entry in result.scalars().all()]
+    entries = list(result.scalars().all())
+    athletes = await _fetch_athletes_for_players(
+        session,
+        current_user.organization_id,
+        {entry.player_id for entry in entries},
+    )
+    athlete_by_player = {
+        athlete.player_id: athlete
+        for athlete in athletes
+        if athlete.player_id is not None
+    }
+    metric_keys = {
+        (athlete_by_player[entry.player_id].athlete_id, entry.date)
+        for entry in entries
+        if entry.player_id in athlete_by_player
+    }
+    metric_results = await read_metrics_many_fail_closed(
+        baseline_client,
+        requests=metric_keys,
+        actor_id=current_user.id,
+    )
+    metrics_by_key = {
+        (metric_result.athlete_id, metric_result.as_of): metric_result.metrics
+        for metric_result in metric_results
+    }
+
+    responses: list[WellnessEntryResponse] = []
+    for entry in entries:
+        athlete = athlete_by_player.get(entry.player_id)
+        response = WellnessEntryResponse.model_validate(entry)
+        if athlete is not None:
+            response = response.model_copy(
+                update={
+                    "athlete_id": athlete.athlete_id,
+                    "metrics": metrics_by_key.get(
+                        (athlete.athlete_id, entry.date),
+                        [],
+                    ),
+                }
+            )
+        responses.append(response)
+    return responses
 
 
 @router.post(
@@ -342,6 +398,10 @@ async def get_wellness_entry(
     entry_id: UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    baseline_client: Annotated[
+        QuestionnairesBffClient,
+        Depends(get_questionnaires_bff_client),
+    ],
 ) -> WellnessEntryResponse:
     stmt = select(WellnessData).where(
         WellnessData.id == entry_id,
@@ -350,7 +410,24 @@ async def get_wellness_entry(
     entry = (await session.execute(stmt)).scalar_one_or_none()
     if not entry:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wellness entry not found")
-    return WellnessEntryResponse.model_validate(entry)
+    athletes = await _fetch_athletes_for_players(
+        session,
+        current_user.organization_id,
+        [entry.player_id],
+    )
+    response = WellnessEntryResponse.model_validate(entry)
+    if not athletes:
+        return response
+    athlete = athletes[0]
+    metrics = await read_metrics_fail_closed(
+        baseline_client,
+        athlete_id=athlete.athlete_id,
+        actor_id=current_user.id,
+        as_of=entry.date,
+    )
+    return response.model_copy(
+        update={"athlete_id": athlete.athlete_id, "metrics": metrics.metrics}
+    )
 
 
 @router.patch(

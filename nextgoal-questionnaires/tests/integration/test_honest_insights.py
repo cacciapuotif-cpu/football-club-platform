@@ -176,9 +176,14 @@ async def test_readiness_forecast_and_insight_gate_share_backend_state(resources
     assert readiness.baseline_ready is True
     assert readiness.state in {"amber", "red"}
     assert any(factor.code == "wellness_z" for factor in readiness.factors)
+    metric_by_code = {metric.code: metric for metric in readiness.metrics}
+    assert {"wellness_index", "srpe_load", "sprint_distance", "energy", "fatigue"} <= (
+        metric_by_code.keys()
+    )
+    assert metric_by_code["energy"].baseline_ready is True
+    assert metric_by_code["fatigue"].baseline_ready is True
     assert forecast is not None
     assert forecast.status == "unvalidated"
-    assert forecast.model is None
     assert forecast.points == []
     assert feed.cold_start is False
     assert feed.cards == []

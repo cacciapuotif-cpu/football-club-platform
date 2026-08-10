@@ -17,6 +17,7 @@ from app.models.player import Player
 from app.models.sessions_wellness import Athlete
 from app.models.team import Team
 from app.models.user import User
+from app.schemas.baseline import AthleteBaselineMetrics
 from app.services.athlete_provisioning import provision_player_athlete
 from app.services.questionnaires_bff import (
     QuestionnairesBffClient,
@@ -60,22 +61,6 @@ class ForecastRead(BaseModel):
     status: Literal["validated", "unvalidated", "baseline"]
     days_remaining: int | None
     points: list[ForecastPointRead]
-
-
-class BaselineMetricRead(BaseModel):
-    code: str
-    current: float | None
-    baseline_mean: float | None
-    baseline_sd: float | None
-    z: float | None
-    vs_normal: Literal["below", "normal", "above"] | None
-    baseline_ready: bool
-
-
-class MetricsRead(BaseModel):
-    athlete_id: UUID
-    as_of: date
-    metrics: list[BaselineMetricRead]
 
 
 class InsightOverlayPointRead(BaseModel):
@@ -173,16 +158,17 @@ async def athlete_readiness(
     return ReadinessRead.model_validate(payload)
 
 
-@router.get("/athletes/{athlete_id}/metrics", response_model=MetricsRead)
+@router.get("/athletes/{athlete_id}/metrics", response_model=AthleteBaselineMetrics)
 async def athlete_baseline_metrics(
     athlete_id: UUID,
     current_user: User = Depends(require_staff),
     session: AsyncSession = Depends(get_session),
     client: QuestionnairesBffClient = Depends(get_questionnaires_bff_client),
-) -> MetricsRead:
+    as_of: Annotated[date | None, Query()] = None,
+) -> AthleteBaselineMetrics:
     await _scoped_athlete(session, current_user, athlete_id)
-    payload = await client.metrics(athlete_id, current_user.id)
-    return MetricsRead.model_validate(payload)
+    payload = await client.metrics(athlete_id, current_user.id, as_of=as_of)
+    return AthleteBaselineMetrics.model_validate(payload)
 
 
 @router.get("/athletes/{athlete_id}/forecast", response_model=ForecastRead)

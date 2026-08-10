@@ -29,12 +29,8 @@ INSIGHT_DIVERGENCE_THRESHOLD = Decimal("1.5")
 INSIGHT_MAX_CARDS_PER_ATHLETE = 2
 INSIGHT_MAX_FEED_CARDS = 10
 
-MetricCode = Literal[
-    "wellness_index",
-    "srpe_load",
-    "sprint_distance",
-    "acwr_ewma",
-]
+MetricCode = str
+MetricVsNormal = Literal["below", "within", "above"]
 ForecastTarget = Literal[
     "readiness",
     "wellness_index",
@@ -50,7 +46,7 @@ class MetricSnapshot:
     baseline_mean: float | None
     baseline_sd: float | None
     z: float | None
-    vs_normal: Literal["below", "normal", "above"] | None
+    vs_normal: MetricVsNormal | None
     baseline_ready: bool
 
 
@@ -123,14 +119,14 @@ class DispatchSummaryResult:
     unattributed: int
 
 
-def _direction(z_value: Decimal | None) -> Literal["below", "normal", "above"] | None:
+def _direction(z_value: Decimal | None) -> MetricVsNormal | None:
     if z_value is None:
         return None
     if z_value <= Decimal("-0.5"):
         return "below"
     if z_value >= Decimal("0.5"):
         return "above"
-    return "normal"
+    return "within"
 
 
 def _snapshot(
@@ -158,15 +154,23 @@ def _snapshot(
     baseline_mean = Decimal(str(mean(history)))
     baseline_sd = Decimal(str(pstdev(history)))
     z_value = None
-    if current is not None and baseline_sd != 0:
-        z_value = (current - baseline_mean) / baseline_sd
+    vs_normal: MetricVsNormal | None = None
+    if current is not None:
+        if baseline_sd == 0:
+            # A mature but constant baseline has no meaningful z-score.  It is
+            # still honest to describe the observed value as within that
+            # constant normal instead of inventing dispersion.
+            vs_normal = "within"
+        else:
+            z_value = (current - baseline_mean) / baseline_sd
+            vs_normal = _direction(z_value)
     return MetricSnapshot(
         code=code,
         current=round(float(current), 4) if current is not None else None,
         baseline_mean=round(float(baseline_mean), 4),
         baseline_sd=round(float(baseline_sd), 4),
         z=round(float(z_value), 4) if z_value is not None else None,
-        vs_normal=_direction(z_value),
+        vs_normal=vs_normal,
         baseline_ready=True,
     )
 
@@ -434,12 +438,18 @@ async def metric_snapshots(
     srpe = await _daily_srpe(session, athlete_id, as_of)
     sprint = await _daily_sprint(session, athlete_id, as_of)
     acwr = await _derived_series(session, athlete_id, as_of, "acwr_ewma")
-    return [
+    components = await _daily_wellness_components(session, athlete_id, as_of)
+    core_metrics = [
         _snapshot("wellness_index", wellness, as_of),
         _snapshot("srpe_load", srpe, as_of),
         _snapshot("sprint_distance", sprint, as_of),
         _snapshot("acwr_ewma", acwr, as_of),
     ]
+    component_metrics = [
+        _snapshot(component_code, rows, as_of)
+        for component_code, rows in sorted(components.items())
+    ]
+    return [*core_metrics, *component_metrics]
 
 
 async def readiness_for_athlete(
@@ -496,18 +506,20 @@ async def readiness_for_athlete(
         state = "insufficient_data"
         days_remaining = None
 
+    factor_codes = {"wellness_index", "srpe_load", "sprint_distance", "acwr_ewma"}
     factors = [
         ReadinessFactor(
             code="wellness_z" if metric.code == "wellness_index" else metric.code,
-            direction=metric.vs_normal,
+            direction="normal" if metric.vs_normal == "within" else metric.vs_normal,
             vs_baseline=metric.z,
         )
         for metric in metrics
-        if metric.baseline_ready
+        if metric.code in factor_codes
+        and metric.baseline_ready
         and metric.current is not None
         and metric.z is not None
         and metric.vs_normal is not None
-        and metric.vs_normal != "normal"
+        and metric.vs_normal != "within"
     ]
     return ReadinessResult(
         athlete_id=athlete_id,

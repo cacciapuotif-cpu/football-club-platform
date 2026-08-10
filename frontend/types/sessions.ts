@@ -1,3 +1,5 @@
+import type { MetricVsBaseline } from '@/types/baseline'
+
 export type SessionType = 'training' | 'match' | 'recovery' | 'other'
 
 export type SessionListItem = {
@@ -24,6 +26,7 @@ export type SessionParticipation = {
   rpe?: number | null
   load?: number | null
   status: string
+  metrics: MetricVsBaseline[]
 }
 
 export type SessionDetail = {
@@ -74,4 +77,3 @@ export type TeamOption = {
   id: string
   name: string
 }
-

@@ -31,12 +31,33 @@ Se URL o chiave mancano, il BFF fallisce chiuso con `503`.
 - `GET /api/v1/insights/today?team_id=...`;
 - `GET /api/v1/questionnaires/dispatch-summary?team_id=...&window=7d`.
 
-`/metrics` usa la forma uniforme `current/baseline_mean/baseline_sd/z/
-vs_normal/baseline_ready` per wellness, sRPE, sprint e ACWR EWMA.
+`/metrics` usa `MetricVsBaseline { code, current, baseline_mean, baseline_sd,
+z, vs_normal, baseline_ready }` per indice e componenti wellness, sRPE,
+sprint e ACWR EWMA. `vs_normal` ammette solo `below`, `within`, `above`; lo
+z-score e la direzione sono calcolati esclusivamente dal producer. Il query
+parameter opzionale `as_of=YYYY-MM-DD` rende il confronto storico ripetibile.
+
+Le risposte di lista/dettaglio Wellness e il dettaglio Sessione incorporano la
+stessa forma, risolta per atleta e data della rilevazione/sessione. Le letture
+di pagina hanno concorrenza limitata. Se il producer non risponde o viola il
+contratto — inclusi `athlete_id` o `as_of` diversi dalla richiesta — il BFF
+conserva la risorsa primaria ma restituisce metriche core con `current=null`:
+il frontend non ricostruisce né baseline né valori relativi.
+
+Invarianti del contratto:
+
+- `current=null`: `z` e `vs_normal` sono null;
+- `baseline_ready=false`: si espone al massimo il valore grezzo, senza
+  baseline o direzione inventata;
+- baseline pronta con deviazione standard zero o dati non sufficienti per uno
+  z-score: `z=null` e `vs_normal="within"`;
+- baseline pronta e variabile: la direzione deriva dallo z-score server-side.
 
 ## Gate e stati onesti
 
 - Readiness e fattori sono calcolati nel servizio, mai dal client.
+- Le superfici baseline sono render-only: non calcolano medie, deviazioni,
+  z-score o direzioni nel browser.
 - Il burn-in readiness richiede 28 osservazioni contigue di carico e almeno 14
   osservazioni wellness precedenti.
 - Le card entrano nella response solo con baseline pronta, dati completi,

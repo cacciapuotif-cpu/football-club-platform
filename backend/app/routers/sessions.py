@@ -5,9 +5,9 @@ from typing import Annotated, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel
 
 from app.database import get_session
 from app.dependencies import get_current_user
@@ -24,11 +24,16 @@ from app.schemas.sessions_wellness import (
     SessionDetail,
     SessionListItem,
     SessionParticipationItem,
+    SessionsPage,
     SessionWellnessSnapshot,
     SnapshotAlert,
     SnapshotPrediction,
     WellnessMetricPoint,
-    SessionsPage,
+)
+from app.services.baseline_metrics import read_metrics_many_fail_closed
+from app.services.questionnaires_bff import (
+    QuestionnairesBffClient,
+    get_questionnaires_bff_client,
 )
 
 router = APIRouter()
@@ -200,6 +205,10 @@ async def get_session_detail(
     session_id: UUID,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_session)],
+    baseline_client: Annotated[
+        QuestionnairesBffClient,
+        Depends(get_questionnaires_bff_client),
+    ],
 ) -> SessionDetail:
     session_stmt = select(Session).where(
         Session.session_id == session_id,
@@ -216,9 +225,27 @@ async def get_session_detail(
     )
     participation_rows = (await db.execute(participation_stmt)).scalars().all()
 
+    metric_results = await read_metrics_many_fail_closed(
+        baseline_client,
+        requests=(
+            (row.athlete_id, session_row.start_ts.date())
+            for row in participation_rows
+        ),
+        actor_id=current_user.id,
+    )
+    metrics_by_athlete = {
+        metric_result.athlete_id: metric_result.metrics
+        for metric_result in metric_results
+    }
+
     return SessionDetail(
         session=SessionListItem.model_validate(session_row),
-        participation=[SessionParticipationItem.model_validate(row) for row in participation_rows],
+        participation=[
+            SessionParticipationItem.model_validate(row).model_copy(
+                update={"metrics": metrics_by_athlete.get(row.athlete_id, [])}
+            )
+            for row in participation_rows
+        ],
     )
 
 

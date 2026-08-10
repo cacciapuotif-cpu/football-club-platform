@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +23,7 @@ from services.honest_insight_service import (
 router = APIRouter(tags=["honest-insights"])
 
 
-class MetricRead(BaseModel):
+class MetricVsBaseline(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     code: str
@@ -31,8 +31,23 @@ class MetricRead(BaseModel):
     baseline_mean: float | None
     baseline_sd: float | None
     z: float | None
-    vs_normal: Literal["below", "normal", "above"] | None
+    vs_normal: Literal["below", "within", "above"] | None
     baseline_ready: bool
+
+    @model_validator(mode="after")
+    def validate_honest_state(self) -> MetricVsBaseline:
+        if self.current is None and (self.z is not None or self.vs_normal is not None):
+            raise ValueError("missing current value cannot have a relative state")
+        if not self.baseline_ready and (self.z is not None or self.vs_normal is not None):
+            raise ValueError("an immature baseline cannot have a relative state")
+        if (
+            self.baseline_ready
+            and self.current is not None
+            and self.z is None
+            and self.vs_normal != "within"
+        ):
+            raise ValueError("a mature non-computable z-score must be within normal")
+        return self
 
 
 class FactorRead(BaseModel):
@@ -61,7 +76,7 @@ class ReadinessRead(BaseModel):
 class MetricsRead(BaseModel):
     athlete_id: UUID
     as_of: date
-    metrics: list[MetricRead]
+    metrics: list[MetricVsBaseline]
 
 
 class ForecastPointRead(BaseModel):
@@ -183,8 +198,10 @@ async def read_baseline_metrics(
     athlete_id: UUID,
     staff: Annotated[StaffPrincipal, Depends(require_bff_reader)],
     session: Annotated[AsyncSession, Depends(get_core_session)],
+    as_of: Annotated[date | None, Query()] = None,
 ) -> MetricsRead:
-    readiness = await readiness_for_athlete(session, athlete_id, date.today())
+    requested_date = as_of or date.today()
+    readiness = await readiness_for_athlete(session, athlete_id, requested_date)
     if readiness is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="athlete not found")
     await _audit(
@@ -197,7 +214,7 @@ async def read_baseline_metrics(
     return MetricsRead(
         athlete_id=athlete_id,
         as_of=readiness.as_of,
-        metrics=[MetricRead.model_validate(item) for item in readiness.metrics],
+        metrics=[MetricVsBaseline.model_validate(item) for item in readiness.metrics],
     )
 
 

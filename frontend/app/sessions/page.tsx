@@ -224,22 +224,10 @@ export default function SessionsPage() {
                   </div>
                 </div>
                 <span className={style.badge}>{style.label}</span>
-                <div>
-                  <div className="section-label">Load</div>
-                  <div className="ng-mono" style={{ fontSize: 16, fontWeight: 700, color: 'var(--ng-amber-600)' }}>
-                    {session.load != null ? session.load : 'Nessun dato'}
-                  </div>
-                </div>
                 <div className="session-secondary">
-                  <div className="section-label">RPE</div>
-                  <div className="ng-mono" style={{ fontSize: 16, fontWeight: 700, color: '#185FA5' }}>
-                    {session.rpe_avg != null ? session.rpe_avg : 'Nessun dato'}
-                  </div>
-                </div>
-                <div className="session-secondary">
-                  <div className="section-label">Atleti</div>
-                  <div className="ng-mono" style={{ fontSize: 16, color: 'var(--ng-gray-600)' }}>
-                    Nessun dato
+                  <div className="section-label">Metriche individuali</div>
+                  <div style={{ marginTop: 4, maxWidth: 320, fontSize: 12, color: 'var(--ng-gray-600)' }}>
+                    Carico e sprint si leggono rispetto al normale dell’atleta nel dettaglio.
                   </div>
                 </div>
                 <div style={{ marginLeft: 'auto' }}>

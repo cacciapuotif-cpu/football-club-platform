@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Grid2X2, LayoutList, Shield } from 'lucide-react'
 import { API_URL } from '@/lib/api'
 import { AthleteReadinessSurface } from '@/components/readiness/AthleteReadinessSurface'
+import { BaselineMetricGroup } from '@/components/baseline/BaselineMetricGroup'
+import type { MetricVsBaseline } from '@/types/baseline'
 
 type PlayerRecord = {
   id: string
@@ -30,6 +32,8 @@ type WellnessEntry = {
   mood_rating: number | null
   hydration_rating: number | null
   training_load: number | null
+  athlete_id: string | null
+  metrics: MetricVsBaseline[]
 }
 
 type WellnessRow = {
@@ -39,9 +43,7 @@ type WellnessRow = {
   role: string
   date: string
   readiness: null
-  wellness: null
-  sleep: number | null
-  load: number | null
+  metrics: MetricVsBaseline[]
   status: 'neutral'
 }
 
@@ -72,9 +74,7 @@ function toRow(entry: WellnessEntry, player?: PlayerRecord): WellnessRow {
     role: roleLabels[player?.role_primary || ''] || (player?.role_primary || '-'),
     date: entry.date,
     readiness: null,
-    wellness: null,
-    sleep: entry.sleep_hours,
-    load: entry.training_load,
+    metrics: Array.isArray(entry.metrics) ? entry.metrics : [],
     status: 'neutral',
   }
 }
@@ -323,27 +323,12 @@ export default function WellnessPage() {
                   </div>
                 </div>
                 <AthleteReadinessSurface playerId={row.playerId} compact className="mt-4" />
-                <div
-                  className="ng-player-metrics-row"
-                  style={{
-                    marginTop: 16,
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                    gap: 10,
-                    textAlign: 'center',
-                  }}
-                >
-                  {[
-                    ['Wellness', 'Nessun dato'],
-                    ['Sonno', row.sleep != null ? `${row.sleep.toFixed(1)}h` : 'Nessun dato'],
-                    ['Load', row.load != null ? row.load.toString() : 'Nessun dato'],
-                  ].map(([label, value]) => (
-                    <div key={label}>
-                      <div style={{ fontSize: 10, color: 'var(--ng-gray-400)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>{label}</div>
-                      <div className="ng-mono" style={{ marginTop: 6, fontSize: 15, fontWeight: 500 }}>{value}</div>
-                    </div>
-                  ))}
-                </div>
+                <BaselineMetricGroup
+                  family="wellness"
+                  metrics={row.metrics}
+                  drillDownHref={`/wellness/${row.id}`}
+                  className="mt-4"
+                />
                 <Link
                   href={`/wellness/${row.id}`}
                   style={{
@@ -382,7 +367,7 @@ export default function WellnessPage() {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: '#F8F7F4', textAlign: 'left' }}>
-                {['Data', 'Atleta', 'Readiness', 'Wellness', 'Sonno', 'Load', ''].map((label) => (
+                {['Data', 'Atleta', 'Readiness', 'Metriche vs normale', ''].map((label) => (
                   <th key={label} style={{ padding: '14px 16px', fontSize: 11, color: 'var(--ng-gray-400)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                     {label}
                   </th>
@@ -400,14 +385,12 @@ export default function WellnessPage() {
                   <td style={{ padding: '16px' }} className="ng-mono">
                     <AthleteReadinessSurface playerId={row.playerId} compact />
                   </td>
-                  <td style={{ padding: '16px' }} className="ng-mono">
-                    Nessun dato
-                  </td>
-                  <td style={{ padding: '16px' }} className="ng-mono">
-                    {row.sleep != null ? `${row.sleep.toFixed(1)}h` : 'Nessun dato'}
-                  </td>
-                  <td style={{ padding: '16px' }} className="ng-mono">
-                    {row.load != null ? row.load : 'Nessun dato'}
+                  <td style={{ padding: '16px', minWidth: 260 }}>
+                    <BaselineMetricGroup
+                      family="wellness"
+                      metrics={row.metrics}
+                      drillDownHref={`/wellness/${row.id}`}
+                    />
                   </td>
                   <td style={{ padding: '16px' }}>
                     <Link href={`/wellness/${row.id}`} className="ng-table-action" style={{ textDecoration: 'none' }}>

@@ -153,6 +153,70 @@ def test_forecast_never_exposes_points_without_validated_registry(
     }
 
 
+def test_metrics_uses_requested_date_and_preserves_uniform_contract(
+    settings,
+    healthy_resources,
+    monkeypatch,
+) -> None:
+    athlete_id = uuid4()
+    requested_date = date(2026, 8, 4)
+    session = AuditSession()
+
+    async def fake_readiness(_session, requested_id, as_of):
+        assert requested_id == athlete_id
+        assert as_of == requested_date
+        return ReadinessResult(
+            athlete_id=athlete_id,
+            as_of=as_of,
+            state="baseline",
+            baseline_ready=False,
+            days_remaining=7,
+            factors=[],
+            metrics=[
+                MetricSnapshot(
+                    "sprint_distance",
+                    120,
+                    120,
+                    0,
+                    None,
+                    "within",
+                    True,
+                ),
+                MetricSnapshot("energy", 4, None, None, None, None, False),
+            ],
+        )
+
+    monkeypatch.setattr(insights_api, "readiness_for_athlete", fake_readiness)
+
+    with _client(settings, healthy_resources, session) as client:
+        response = client.get(
+            f"/athletes/{athlete_id}/metrics?as_of={requested_date.isoformat()}",
+            headers=_headers(),
+        )
+
+    assert response.status_code == 200
+    assert response.json()["metrics"] == [
+        {
+            "code": "sprint_distance",
+            "current": 120.0,
+            "baseline_mean": 120.0,
+            "baseline_sd": 0.0,
+            "z": None,
+            "vs_normal": "within",
+            "baseline_ready": True,
+        },
+        {
+            "code": "energy",
+            "current": 4.0,
+            "baseline_mean": None,
+            "baseline_sd": None,
+            "z": None,
+            "vs_normal": None,
+            "baseline_ready": False,
+        },
+    ]
+
+
 def test_insight_feed_returns_only_service_admitted_cards(
     settings,
     healthy_resources,

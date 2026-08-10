@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -99,8 +100,18 @@ class QuestionnairesBffClient:
     async def readiness(self, athlete_id: UUID, actor_id: UUID) -> dict[str, Any]:
         return await self._get(f"/athletes/{athlete_id}/readiness", actor_id=actor_id)
 
-    async def metrics(self, athlete_id: UUID, actor_id: UUID) -> dict[str, Any]:
-        return await self._get(f"/athletes/{athlete_id}/metrics", actor_id=actor_id)
+    async def metrics(
+        self,
+        athlete_id: UUID,
+        actor_id: UUID,
+        *,
+        as_of: date | None = None,
+    ) -> dict[str, Any]:
+        return await self._get(
+            f"/athletes/{athlete_id}/metrics",
+            actor_id=actor_id,
+            params={"as_of": as_of.isoformat()} if as_of is not None else None,
+        )
 
     async def forecast(
         self,
