@@ -1,5 +1,863 @@
 # Football Club Platform — Status & Development Context
-_Ultimo aggiornamento: 2026-07-13_
+_Ultimo aggiornamento: 2026-08-10_
+
+## SESSIONE 2026-08-10 — Fase 2 deployata e verificata end-to-end
+
+### Ripresa dopo la caduta di connessione
+- Alla ripresa, il runtime era gia' avanzato oltre il punto ancora riportato
+  nello status del 9 agosto: backup, tag rollback, build e rollout Fase 2 erano
+  stati completati prima della disconnessione. Non sono state ripetute
+  operazioni live gia' concluse; sono stati ricostruiti e verificati i passaggi
+  tramite artefatti, digest immagini, metadati e health dei container.
+- Backup pre-deploy presenti in `backups/predeploy-20260810-phase2/`:
+  `platform.dump` SHA-256
+  `42af7bfd6cade241574138cba3914e99060d4ce9335ec32f97b6095c06587de3`
+  e `questionnaires.dump` SHA-256
+  `9a7a80e1bdcda14c3ebb4ad4f1f3548226f53957da6966c222b1e89cc781be65`.
+  Entrambi sono stati validati con `pg_restore --list` in un container
+  PostgreSQL: rispettivamente 673 e 132 righe di catalogo.
+- Tag rollback pre-Fase 2 presenti per app/worker questionari e
+  backend/worker/frontend platform:
+  `rollback-20260810-pre-phase2`. I tag immutabili Fase 2 sono presenti come
+  `phase2-20260810`.
+
+### Runtime Fase 2
+- Producer questionari app/worker live sulle immagini Fase 2; app healthy e
+  worker RQ registrato, idle, con zero job falliti.
+- Backend BFF e worker platform live sulle build Fase 2 e healthy. Il frontend
+  usa l'overlay immutabile `docker-compose.phase2.yml` e l'immagine
+  `football-club-platform-frontend:phase2-20260810`; e' healthy sulla porta
+  3000.
+- Health reali verdi: producer `/health`, platform `/healthz` e frontend HTTP.
+  Nessuna migration aggiuntiva era richiesta dalla Fase 2.
+- Controllo log dal rollout su producer app/worker, platform backend/worker e
+  frontend: nessun `ERROR`, `CRITICAL`, traceback o errore non gestito.
+
+### Gate post-deploy
+- Eseguito `./scripts/run_nextgoal_e2e.sh` con stack Docker completamente
+  isolato `nextgoal-e2e`. La build production Next.js ha compilato, eseguito
+  lint/type-check e generato 26 pagine.
+- Gate statico readiness: **OK**, 82 file scansionati e 10 consumer verificati.
+- Playwright combinato: **9/9 passati** — 5 scenari home insight-first Fase 2 e
+  4 scenari readiness/forecast Fase 1.
+- Il runner ha confrontato ID e `StartedAt` di tutti i container di produzione
+  prima e dopo gli E2E: nessun container live e' stato ricreato o riavviato.
+  Lo stack, la rete e i volumi E2E sono stati rimossi al termine.
+- Smoke read-only sul flusso live producer -> BFF con staff e atleta reali,
+  senza stampare token o PII: feed HTTP 200, `cold_start=true`,
+  `days_remaining=28`, zero card; readiness HTTP 200 e
+  `state=insufficient_data`; forecast HTTP 200, `status=baseline`,
+  `days_remaining=28`, zero punti. Confermato che nessun output viene
+  fabbricato in assenza di baseline.
+
+### Decisioni e pendente
+- La Fase 2 e' ora **deployata e chiusa**; la home insight-first puo' restare
+  live mantenendo i gate conservativi server-side e il fallback fail-closed.
+- Non tarare soglie su dati sintetici o durante il cold-start. Rivalutarle solo
+  dopo sufficiente accumulo Crema, preservando baseline individuale,
+  persistenza 3/5, cap per atleta e linguaggio associativo.
+- Prima del pilota completo resta la riconciliazione amministrativa della rosa:
+  il runtime contiene ancora il solo Athlete pseudonimo creato per lo smoke.
+- Restano separati dal deploy: triage delle 16 vulnerabilita' npm legacy e
+  consolidamento/commit del worktree Fasi 1-2, attualmente intenzionalmente
+  non committato salvo il commit precedente gia' presente.
+- Il container one-off legacy `minio-init` continua il restart loop gia' noto;
+  MinIO e gli altri servizi sono healthy e il difetto non ha bloccato il
+  rollout, ma va corretto in manutenzione separata.
+
+## SESSIONE 2026-08-09 — Fase 2 home insight-first implementata e verificata, deploy pendente
+
+### Fatto
+- Sostituito il gate insight monogiornaliero abbozzato in
+  `nextgoal-questionnaires/services/honest_insight_service.py` con un motore
+  backend-only individualizzato. Valuta: carico esterno alto con wellness in
+  calo, singole componenti wellness sotto il normale, divergenza sRPE/carico
+  esterno e ACWR in salita con wellness in calo.
+- Le soglie iniziali sono esplicite e tarabili: finestra 14 giorni, almeno 10
+  coppie osservate, effetto `|z| >= 1.0` (divergenza >= 1.5), persistenza in
+  almeno 3 degli ultimi 5 giorni, massimo 2 card per atleta e top 10 globale.
+  Wellness/componenti richiedono almeno 14 osservazioni precedenti; carico,
+  sRPE, carico esterno e ACWR almeno 28. ACWR usa ora il baseline individuale,
+  non un riferimento fisso.
+- Tutti gli z-score, l'ammissione, la magnitudine e il ranking sono prodotti
+  server-side. Le headline usano solo linguaggio associativo (`si accompagna
+  a`, `mentre`, `vale un check`) e non contengono formulazioni causali.
+- L'overlay è stato reso un contratto tipizzato source/BFF: unità `z_score`,
+  esattamente due serie, label e punti datati. Il BFF rifiuta payload malformati
+  e anche un feed `cold_start=true` che contenga card.
+- Il BFF continua a risolvere il nome solo nel tenant autorizzato, abbrevia il
+  nome e scarta card cross-tenant; nessun telefono o log grezzo entra nel
+  contratto.
+- Trasformata la home in `Oggi / Da notare`: card in ordine ricevuto, headline,
+  mini-overlay SVG accessibile, tabella screen-reader e link al drill-down
+  atleta. Rimossi dalla superficie primaria KPI/menu/alert che rendevano la
+  home un indice di moduli; i moduli esistenti e il dettaglio atleta non sono
+  stati riscritti.
+- Stati onesti gestiti senza fallback: `Nulla di rilevante oggi`, cold-start
+  con `days_remaining`, BFF non disponibile senza card e assenza di squadra
+  autorizzata senza fabbricare un feed. Il frontend non applica `filter`,
+  `slice`, ranking o calcoli di ammissione alle card ricevute.
+
+### Verifiche
+- PostgreSQL Compose reale con dati sintetici:
+  `tests/integration/test_honest_insights.py` **9/9 passati**. Coperti burn-in,
+  nessuna card per deviazione singola, persistenza oltre soglia, overlay a due
+  serie, headline non causale, baseline obbligatorio, ranking e cap <=2.
+- API producer: **6/6 passati**; BFF platform: **9/9 passati**, incluso nome
+  tenant-safe e rifiuto di card durante cold-start.
+- Ruff producer/BFF: OK. `npx tsc --noEmit --incremental false`: OK.
+  `git diff --check`: OK. Build production Next.js: compilazione, lint,
+  type-check e 26 pagine generate.
+- Playwright nell'immagine ufficiale pinnata
+  `mcr.microsoft.com/playwright:v1.56.1-noble`: **5/5 passati** contro un
+  container del build Fase 2 isolato. Coperti numero esatto di card ricevute,
+  due serie, drill-down, empty, cold-start/mobile, BFF fail-closed e nessuna
+  richiesta/fabbricazione di feed senza squadra autorizzata.
+
+### Stato runtime e deploy
+- La Fase 2 **non è stata deployata**. Il frontend live è stato esplicitamente
+  riportato al tag `football-club-platform-frontend:rollback-20260809-phase1`
+  ed è healthy; smoke ZimaOS su porta 3000 passato. Il container temporaneo
+  Fase 2 usato dagli E2E è stato arrestato e rimosso.
+- Durante il primo E2E, `docker compose run e2e` ha seguito `depends_on` e ha
+  ricreato il frontend perché il tag `latest` era cambiato. L'operazione è
+  stata interrotta e il frontend Phase 1 ripristinato dal tag rollback. Per i
+  test del candidate usare direttamente `docker run` sulla rete Compose, non
+  il servizio `e2e` con `depends_on`.
+- L'immagine `football-club-platform-frontend:latest` contiene il candidate
+  Fase 2 finale. Le immagini runtime questionari app/worker non sono state
+  ricostruite né ridistribuite; esiste solo l'immagine one-off
+  `nextgoal-questionnaires-test` usata per lint/integrazione. Nessuna migration
+  è stata aggiunta o eseguita per la Fase 2.
+- Il backend platform è bind-mounted con reload nel Compose di sviluppo: il
+  controllo BFF più stretto può essere già ricaricato, ma la home Phase 1 live
+  non consuma il feed insight. Fare comunque il rollout Fase 2 coordinato prima
+  di esporre la nuova home.
+
+### Pendente / prossimo passo
+1. Prima del deploy Fase 2, taggare nuovamente le immagini runtime correnti,
+   eseguire backup DB disciplinare e costruire in modo coordinato questionari
+   app/worker, platform backend e frontend.
+2. Rollout con health-gate: questionari app + worker prima, quindi BFF/platform,
+   infine frontend. Non avviare la home nuova contro il producer Phase 1.
+3. Eseguire post-deploy sia i 5 E2E home insight-first sia i 4 E2E readiness
+   Phase 1; smoke manuale su atleta reale e conferma empty/cold-start.
+4. Tarare le soglie solo dopo avere abbastanza dati Crema, preservando
+   baseline, 3/5, cap e linguaggio associativo come invarianti conservative.
+
+## SESSIONE 2026-08-09 — Fase 1 chiusa: E2E Docker e deploy coordinato verde
+
+### Fatto
+- Aggiunto il servizio Compose one-off `e2e` sulla rete
+  `football_club_platform_network`, con immagine ufficiale
+  `mcr.microsoft.com/playwright:v1.56.1-noble` pinnata alla versione esatta di
+  `@playwright/test` nel lockfile. Le dipendenze npm vivono nel volume
+  `e2e_node_modules`: nessun browser, pacchetto nativo o `install-deps` è stato
+  installato sull'host e non è stato usato `sudo`.
+- Playwright usa `PLAYWRIGHT_BASE_URL=http://frontend:3000` e non avvia un
+  secondo `next dev` quando riceve una base esterna. Il frontend ha ora un
+  health-check Compose; `e2e` parte solo dopo frontend e BFF sani.
+- La spec prepara una sessione staff autorizzata isolata e copre i quattro
+  casi Phase 1: forecast validato con banda crescente, baseline con conteggio,
+  modello non validato senza punti e BFF 503 con fail-closed `Nessun dato`.
+  Il comando e2e esegue prima anche la scansione di tutti i 10 consumer.
+- Eseguito pre-deploy secret check senza stampare valori: entrambi i `.env`
+  ignorati da Git, permessi `600`, token minimi presenti e token ritirato
+  assente dal codice.
+- Prima di migration/build sono stati creati tag rollback per platform
+  backend/worker/frontend e questionari app/worker. Creato backup PostgreSQL
+  custom-format di entrambi i DB in `backups/predeploy-20260809-phase1/`,
+  validato con `pg_restore --list` e checksum SHA-256.
+- Migration eseguite in finestra e confermate all'head: platform
+  `2026_07_14_pdf_view`, questionari `0007_identity_forecast_registry`.
+- Rollout eseguito in ordine: PostgreSQL/Redis -> API questionari/worker RQ ->
+  platform BFF/worker -> frontend Next.js. Ogni passaggio ha superato il
+  proprio health-gate. Il worker questionari è visibile in Redis e i job
+  notturni scoring/retention sono entrambi registrati.
+- Lo smoke reale ha rilevato intersezione UUID runtime inizialmente zero. È
+  stato provisionato tramite il canale pseudonimo dedicato un solo Athlete
+  platform (`8eafd3f8-af0d-54a6-ae94-8bca756e972a`), senza PII, consenso o
+  risposte, per verificare il BFF live in una vista staff autorizzata.
+- Lo smoke ha scoperto `forecast.status=baseline` con
+  `days_remaining=null` per un atleta senza dati. Corretto nel producer
+  server-side: i giorni mancanti sono ora derivati dalle osservazioni reali
+  richieste (28 carichi contigui, 14 osservazioni wellness; 14 per gli altri
+  target), mai calcolati dal browser. La micro-release app/worker è stata
+  taggata separatamente per rollback e ridistribuita con health-gate.
+
+### Verifiche finali
+- `docker compose --profile e2e run --rm e2e`: **4/4 Playwright passati**
+  contro il frontend deployato; gate statico **OK**, 81 file e 10 consumer.
+- Smoke atleta live via BFF autenticato: nome presente solo nella vista staff,
+  readiness `insufficient_data`, perché esplicito, forecast `baseline`,
+  `days_remaining=28`, zero punti, nessun telefono/log/campo rischio.
+- Test API locali interessati: 8 passati. Test PostgreSQL mirato
+  `test_missing_data_returns_honest_empty_states`: passato nel container.
+- Health finali: platform DB, Redis, backend/BFF, worker e frontend `healthy`;
+  questionari PostgreSQL, Redis e API `healthy`; worker RQ idle e registrato.
+- Revisioni finali e health endpoint: entrambe all'head, `/healthz` e
+  `/health` restituiscono `ok`. `git diff --check` e TypeScript: OK.
+
+### Backup e rollback
+- Platform dump: `platform.dump`, 15,614,165 byte, SHA-256
+  `f2477dc6ba684c6cd1855777e9d8890c29af03fd46157e5c376370c8b2766629`.
+- Questionari dump: `questionnaires.dump`, 86,228 byte, SHA-256
+  `85788800b2721c24d9e1d1b6da97567885b7dbce1d739fa23c593729f37382ce`.
+- Tag rollback iniziali: `football-club-platform-{backend,worker,frontend}:rollback-20260809-phase1`
+  e `nextgoal-questionnaires-{app,worker}:rollback-20260809-phase1`.
+- Rollback della micro-release: `nextgoal-questionnaires-{app,worker}:rollback-pre-days-remaining-20260809`.
+- In caso di regressione applicativa ridistribuire i tag; in caso di danno dati
+  fermare i writer e ripristinare i dump custom con `pg_restore`. I dump sono
+  la rete di sicurezza primaria, non il downgrade Alembic.
+
+### Pendente / prossimo passo
+1. Fase 2 implementata e verificata nella sessione successiva sopra; resta il
+   rollout coordinato prima di renderla live.
+2. Prima del pilota dati, eseguire la riconciliazione amministrativa delle rose
+   complete; in questo deploy è stato provisionato intenzionalmente un solo
+   atleta per lo smoke.
+3. Pianificare il triage delle 16 vulnerabilità npm segnalate dalla build
+   legacy (2 moderate, 13 high, 1 critical), separatamente dalla Phase 1.
+
+## SESSIONE 2026-08-09 — Fase 1 UI readiness onesto completata
+
+### Fatto
+- Sostituite tutte le superfici legacy che rendevano percentuali o livelli di
+  rischio con una superficie condivisa `AthleteReadinessSurface`, collegata
+  esclusivamente ai BFF `readiness` e `forecast`. Consumer migrati: ML
+  predictive, monitoring, wellness grid/tabella, heatmap, Athlete 360, scheda
+  atleta/ML tab, dashboard standard e alternativa, progress e card metriche.
+- Ogni superficie mostra stato readiness con icona + testo, sezione `Perché`
+  con fattori e direzione rispetto al baseline individuale, e proiezione. Se il
+  BFF non risponde o manca il mapping Athlete, fallisce chiuso su `Nessun dato`
+  senza fallback numerici.
+- Implementato mini-grafico SVG accessibile per forecast validati: linea,
+  banda lower-upper, whisker per orizzonte, descrizione screen reader e tabella
+  nascosta. Gli stati `unvalidated` e `baseline` non mostrano punti; baseline
+  espone i giorni mancanti. Etichetta sempre presente: `Proiezione, non
+  predizione certa`.
+- Esteso in modo coordinato il contratto forecast source/BFF con
+  `days_remaining`, derivato server-side dalla readiness. Nessun calcolo
+  readiness o adattamento della banda viene eseguito nel browser.
+- Aggiunta risoluzione tenant-safe Player -> Athlete tramite endpoint già
+  predisposto e cache in-memory delle Promise per evitare richieste duplicate
+  nelle viste roster. I nomi arrivano solo dalle API piattaforma autorizzate;
+  telefono e log grezzi non entrano nei componenti.
+- Conservati drill-down e moduli esistenti. Aggiornate le guide e la home per
+  eliminare il linguaggio legacy; monitoring conserva i consigli e il
+  confronto squadra dietro espansione.
+- Aggiunto gate `npm run test:readiness-ui`: scansione ricorsiva degli output
+  vietati/calcoli client, verifica della presenza del componente condiviso in
+  10 consumer e dei requisiti forecast/accessibilità. Riscritta la spec
+  Playwright ML con casi validated, unvalidated, baseline e BFF unavailable.
+
+### Verifiche
+- `npm run test:readiness-ui`: OK, 81 file scansionati e 10 consumer verificati.
+- `npx tsc --noEmit`, `git diff --check`: OK.
+- Build Next.js 14 completa: compilazione, lint/type-check integrati e 26 pagine
+  statiche generate.
+- Test BFF platform: 8 passati.
+- Test API servizio questionari in Compose: 6 passati.
+- Test PostgreSQL mirato `test_missing_data_returns_honest_empty_states`:
+  passato; conferma forecast baseline senza punti e `days_remaining=28`.
+- Playwright spec presente ma non eseguita su questo host: Chromium e headless
+  shell sono stati scaricati, ma ZimaOS non include le librerie native richieste
+  e `sudo playwright install-deps` richiede password. Il fallimento avviene al
+  launch del browser, prima dei test applicativi.
+
+### Decisioni
+- Il frontend tratta readiness e forecast come read model opachi: coordina il
+  rendering, non ricostruisce soglie, stati, punti o intervalli.
+- Una banda non conforme non viene corretta o allargata artificialmente lato
+  client; il producer validato resta responsabile dei valori lower/upper.
+- `validated` senza punti degrada a `Nessun dato`, non a una linea sintetica.
+
+### Pendente / prossimo passo
+1. Chiuso dalla sessione successiva riportata sopra: E2E Docker e deploy sono
+   verdi; la Fase 2 può procedere mantenendo i moduli in progressive disclosure.
+
+## SESSIONE 2026-08-09 — Prerequisiti NextGoal 2.0 pre-Fase 1 chiusi
+
+### Fatto
+- Confermato che gli Athlete della platform usano UUID: lo stesso
+  `athlete_id` viene ora propagato al servizio questionari, senza tabella di
+  mapping. `PUT /internal/provisioning/athletes/{id}` fa upsert idempotente dei
+  soli `athlete_id`, `team_id`, `birth_year`, `active`; PII e consenso non
+  fanno parte del payload.
+- Le mutazioni Player create/update/profile/deactivate aggiornano l'Athlete
+  locale e tentano il provisioning. La rimozione imposta `active=false`, senza
+  delete. `POST /api/v1/questionnaires/provisioning/teams/{team_id}` è il retry
+  amministrativo idempotente per riconciliare un'intera rosa.
+- Aggiunta migration `0007_identity_forecast_registry`: storico append-only
+  `core.forecast_backtest`, punti con banda in `core.forecast_point`, indici e
+  view `core.forecast_validation` sull'ultimo esito per target/modello.
+- L'API forecast usa l'esito più recente del target: `passed=true` rende i
+  punti; un backtest successivo fallito li fa sparire automaticamente con
+  `status=unvalidated, points=[]`. In burn-in resta `baseline`.
+- Separato il vecchio secret condiviso: `BFF_READ_API_KEY` autorizza solo le
+  letture aggregate/auditate; `PROVISIONING_API_KEY` solo l'upsert pseudonimo.
+  Il token staff non è più presente nella platform e viene respinto sugli
+  endpoint BFF.
+- Ruotati i token applicativi e le password dei ruoli PostgreSQL. I valori sono
+  persistiti nei due `.env` ZimaOS/Compose ignorati da Git, permessi `600`, e
+  non sono stati mostrati. Aggiunti script di rotazione/verifica e procedura in
+  `docs/nextgoal-2.0/05-prerequisites-and-secret-rotation.md`.
+
+### Verifiche e runtime
+- Suite locale servizio questionari: 35 test passati, 54 integrazioni DB
+  ignorate fuori Compose. Suite PostgreSQL completa: 54 passati, coverage 79%.
+- Test BFF platform: 8 passati. Ruff sui file questionari e del BFF,
+  `git diff --check`, shell syntax: OK.
+- Verificati su runtime: health source/platform 200; migration DB
+  `0007_identity_forecast_registry`; token read valido -> 404 su UUID assente;
+  token staff sul canale read -> 401; richieste senza token a forecast e
+  provisioning -> 401.
+- App/worker/scheduler questionari e backend platform ricostruiti o ricreati
+  dopo la rotazione; token presenti nei rispettivi scope e coppie coincidenti.
+
+### Decisioni
+- Provisioning e consenso restano transazioni e responsabilità separate. Il
+  trigger DB continua a rifiutare risposte senza consenso art. 9; il dispatch
+  senza opt-in non crea token né contatta il provider.
+- Il producer P0 deve inserire ogni backtest, inclusi i fallimenti: il registry
+  non conserva il concetto pericoloso di “passato almeno una volta”.
+
+### Pendente / prossimo passo
+1. Avviare Fase 1 UI su tutti i consumer legacy di “Rischio %”, usando solo i
+   contratti readiness/forecast ora protetti e senza output non validati.
+2. Poi Fase 2 home insight-first; le Fasi 3 e 4 restano progressive disclosure,
+   non una riscrittura dei moduli funzionanti.
+
+## SESSIONE 2026-08-08 — Contratto backend/BFF NextGoal 2.0 pre-Fase 1
+
+### Fatto
+- Implementato nel servizio pseudonimo `nextgoal-questionnaires` il contratto
+  backend per readiness, metriche individuali vs baseline, forecast e feed
+  insight. Readiness, fattori e gate sono calcolati server-side; il client non
+  puo' inventare stati o allentare soglie.
+- Nuovi endpoint source: `GET /athletes/{id}/readiness`, `/metrics`,
+  `/forecast`, `GET /insights/today` e
+  `GET /questionnaires/dispatch-summary`.
+- Il burn-in readiness richiede 28 carichi contigui e almeno 14 osservazioni
+  wellness precedenti. Le card richiedono baseline pronta, dati completi,
+  readiness amber/red, wellness z <= -1 e ACWR fuori 0.8-1.3; testo sempre non
+  causale con “vale un check”.
+- Non esiste ancora un registry P0 con backtest passato: il forecast restituisce
+  onestamente `baseline`/`unvalidated`, `model=null` e sempre `points=[]`.
+- Aggiunta migration `0006_dispatch_target_identity`: il log append-only salva
+  `session_date`/`session_id`; retry e reissue vengono aggregati una volta per
+  `(athlete_id, questionnaire_id, session_date, session_id)`. Le righe legacy
+  sono escluse dal denominatore. `delivered=null` finche' non esiste callback
+  provider verificato.
+- `DispatchService` persiste il target senza aggiungere telefoni o PII. Il BFF
+  inoltra l'UUID utente via `X-Staff-Actor-ID`; readiness, metriche, forecast e
+  insight producono audit art. 9 per atleta.
+- Implementato BFF tenant/role-gated nel backend principale sotto gli endpoint
+  esatti `/api/v1/...`. I nomi abbreviati vengono aggiunti solo dopo il join
+  tenant-safe con Player; telefoni e log raw non entrano nelle response.
+- Il client server-to-server usa timeout, errori sanitizzati e fallisce chiuso
+  con 503 se URL/secret mancano. Configurati Compose dev/prod e collegamento dev
+  `host.docker.internal:8080` con `host-gateway`.
+- Corretto `RoleChecker`: con le postponed annotations FastAPI interpretava
+  `current_user` come query e produceva 422; ora tutte le route staff tornano a
+  dipendere realmente da `get_current_user` (smoke senza bearer: 401).
+- Rimossi i fallback fittizi emersi dalla discovery: load 520, RPE 6.4, conteggi
+  atleta sintetici, readiness calcolata nel browser e percentuali/30-60-90d ML
+  inventate. In loro assenza la UI mostra “Nessun dato” o “In validazione”.
+- Documentato il contratto in
+  `docs/nextgoal-2.0/04-backend-bff-contract.md` e nel README del servizio.
+
+### Verifiche e runtime
+- Suite unit servizio questionari: 32 passed; nuovi test API: 5 passed.
+- Suite PostgreSQL completa: 52 passed; test mirati contratto aggiornato:
+  4 passed, coverage 91% sul servizio honest insight.
+- Test BFF/RBAC/tenant/errori: 6 passed.
+- Build Next.js 14 completa: compilazione, lint, type-check e 26 pagine statiche
+  completati senza errori.
+- Ruff sui file del contratto (piu' `dependencies.py` ignorando i tre warning
+  modernize preesistenti UP007/UP038) e `git diff --check`: OK.
+- Round-trip finale Alembic base/head eseguito dopo i test. Stato DB finale:
+  revision `0006_dispatch_target_identity`, atleta/response/audit/dispatch tutti
+  a zero; nessun fixture sintetico residuo.
+- App e worker questionari ricostruiti/riavviati; `/health` 200. Backend
+  principale ricreato con BFF attivo; collegamento server-to-server verificato
+  (richiesta autenticata a UUID inesistente -> 404 source sanitizzato).
+
+### Decisioni
+- `athlete_id` e' la chiave canonica condivisa tra piattaforma e servizio
+  questionari; il servizio resta privo di nomi/contatti.
+- Nessun output forecast viene promosso per riusare la versione della pipeline
+  readiness: il campo model resta null finche' esiste un vero modello forecast
+  registrato e validato.
+- Il frontend non filtra le Insight Card: rende esattamente le card gia' ammesse
+  dal backend.
+
+### Pendente / prossimo passo
+1. Persistenza deploy: valorizzare `QUESTIONNAIRE_SERVICE_URL` e i token
+   inter-servizio dedicati nel secret store/.env reale; il container dev
+   corrente e' configurato, `.env.example` documenta i valori richiesti.
+2. Garantire nel processo di provisioning/sync che ogni Athlete piattaforma sia
+   creato nel servizio questionari con lo stesso UUID e `team_id`, prima del
+   pilot dati.
+3. Implementare il registry P0 dei forecast e backtest; solo record `passed`
+   potranno produrre punti con banda d'incertezza.
+4. Procedere con Fase 1 UI su tutti i consumer legacy di “Rischio %”, poi Fase 2
+   home insight-first. La pulizia dei numeri finti e' fatta, il redesign completo
+   dei consumer non e' stato anticipato.
+
+## SESSIONE 2026-08-08 — Prompt 8 frontend e operazioni GDPR
+
+### Fatto
+- Creato `nextgoal-questionnaires/frontend/` come app React 19/Vite
+  mobile-first per `/{token}`: GET/POST same-origin, scale likert5/CR10 rapide,
+  numeric/choice accessibili, validazione inline e stati neutrali
+  201/409/403/422. Nessuna PII, analytics o logging client.
+- Sicurezza frontend: `Referrer-Policy: no-referrer`, CSP restrittiva con
+  `upgrade-insecure-requests`, HSTS/header statici, redirect HTTPS fuori da
+  localhost e credenziali browser omesse dalle fetch.
+- Aggiunto `STAFF_ACTOR_ID` stabile/pseudonimo e API staff
+  `GET /athletes/{id}/responses`; ogni risposta letta produce una riga
+  append-only in `audit.data_access_log`, con `response_id` nullo solo per
+  risultati vuoti. Nessuna PII viene restituita o auditata.
+- Implementato `DELETE /athletes/{id}`: elimina la sola identita' restricted
+  tramite `identity_service_role`, poi registra `erasure_identity` nell'audit.
+  `?full=true` aggiunge la cascata da `core.athlete` e registra
+  `erasure_full`; l'audit pseudonimo resta intenzionalmente fuori dalla cascata.
+- Aggiunta revision `0005_identity_erasure_privilege`: concede soltanto
+  `DELETE` su `restricted.athlete_identity` a `identity_service_role`.
+  `app_role` resta senza accesso allo schema restricted e non owner.
+- Implementato job RQ idempotente `jobs.retention.run_retention`: elimina
+  risposte scadute secondo `RETENTION_DAYS` e relativi item in cascata;
+  `derived_score` usa la policy separata `DERIVED_SCORE_RETENTION_DAYS`.
+  Scheduler giornaliero separato a `RETENTION_NIGHTLY_HOUR_UTC`.
+- Verificato controllo consenso senza cache: withdraw `art9_special` blocca il
+  submit successivo con 403; withdraw `whatsapp_optin` blocca il dispatch con
+  `opted_out` prima di lookup PII/token/provider.
+- Aggiornati Compose, `.env.example`, README e ignore frontend. Nessuna nuova
+  tabella introdotta.
+
+### Verifiche
+- Frontend: 6 test Vitest passati e build Vite/TypeScript di produzione OK;
+  npm audit: 0 vulnerabilita' rilevate.
+- Locale backend: 27 passed, 48 test PostgreSQL skipped fuori Compose.
+- PostgreSQL 14 Compose: 48 passed, coverage totale 77%; retention 96%, scoring
+  97%. Coperti erasure default/full, confini ruoli, audit append-only, retention
+  e withdraw immediato.
+- `ruff check .`, compile Python, Compose config e `git diff --check`: OK.
+- Round-trip finale Alembic base/head completato; database pulito con
+  `athlete=0`, `questionnaire_response=0`, `audit.data_access_log=0` e revision
+  `0005_identity_erasure_privilege`.
+- Backend `/health` 200 con ruoli reali corretti; app healthy e worker RQ
+  attivo. Job `nextgoal-retention-2026-08-09` verificato `scheduled`.
+
+### Prima del go-live
+- Pubblicare il build frontend esclusivamente dietro TLS con fallback SPA e
+  gli header di `frontend/public/_headers`.
+- Popolare gli strumenti reali: cinque item daily wellness e item sRPE, con
+  licenze verificate.
+- Completare DPIA e sign-off DPO per dati art. 9 su minori.
+- Collegare `core.wearable_session` a
+  `CanonicalSessionLoad -> training_load` per alimentare lo scoring del pilota.
+
+## SESSIONE 2026-08-08 — Job RQ derived scores e recupero notturno
+
+### Fatto
+- Implementato `jobs/scoring.py` con job sincrono RQ
+  `compute_derived_scores(athlete_id, date, pipeline_version)` che usa
+  esclusivamente `app_role` e dati pseudonimizzati del core.
+- `srpe_load`: somma per sessione di risposta sRPE CR10 per `duration_min`;
+  sessioni prive di uno dei due input non producono la riga.
+- `wellness_z`: indice medio con reverse scoring applicato solo al calcolo;
+  baseline individuale sulle ultime 28 osservazioni precedenti, minimo 14,
+  deviazione standard della popolazione. Prima del baseline la riga conserva
+  l'indice osservato con `baseline_ready=false`; SD zero produce null.
+- `acwr_ewma`: EWMA 7/28 sulla sequenza giornaliera contigua osservata. I
+  buchi non sono riempiti con zero e non comprimono il tempo. Denominatore zero
+  produce null.
+- Il payload include sempre `ACWR_DISCLAIMER` e
+  `interpretation=load_trend_monitoring`; nessun campo di rischio infortunio.
+- `readiness_flag`: `baseline` prima di 28 osservazioni contigue; dopo il
+  burn-in usa la regola green/amber/red richiesta. Se wellness o ACWR manca,
+  resta null invece di inventare green.
+- Upsert atomico e idempotente su PK `(athlete_id,date,code)` con aggiornamento
+  di valore, readiness, baseline, `pipeline_version` e `computed_at`.
+- Aggiunto hook `enqueue_wearable_session_scoring` per il post-commit upload e
+  recupero notturno sugli ultimi `SCORING_RECOVERY_DAYS`, unendo date wearable
+  e risposte per intercettare submission tardive sulla data originale.
+- Aggiunti worker Compose `rq worker --with-scheduler` e bootstrap idempotente
+  `scheduler-init`; orario configurabile con `SCORING_NIGHTLY_HOUR_UTC`.
+
+### Verifiche
+- Suite locale: 26 passed, 41 test PostgreSQL skipped fuori Compose.
+- Suite PostgreSQL 14 Compose: 41 passed, coverage totale 77%; modulo scoring
+  97%.
+- Otto test sintetici coprono somma multi-sessione/missing, baseline wellness,
+  SD zero, reverse grezzo, EWMA e cronico zero, burn-in e tutti i colori,
+  idempotenza/versionamento, wellness mancante e submission tardiva.
+- `ruff check .`, `git diff --check` e configurazione Compose: OK.
+- Round-trip finale Alembic base/head: OK; database a
+  `0004_whatsapp_optin_consent` con zero dati sintetici.
+- App healthy, worker RQ attivo, `scheduler-init` exit 0 e job
+  `nextgoal-scoring-recovery-2026-08-09` in stato `scheduled`.
+
+### Prossimo passo
+- Prompt 8: frontend form e operazioni GDPR/retention/audit letture.
+
+## SESSIONE 2026-08-08 — Dispatch WhatsApp con opt-in separato
+
+### Fatto
+- Aggiunta revision `0004_whatsapp_optin_consent` che estende
+  `core.consent_type` con `whatsapp_optin` usando
+  `op.get_context().autocommit_block()` e `ADD VALUE IF NOT EXISTS`.
+- Downgrade `0004 -> 0003` intenzionalmente no-op: PostgreSQL non supporta la
+  rimozione diretta di un valore enum. Re-upgrade idempotente verificato.
+- Esteso il model `ConsentType` senza modificare `status`, `require_consent` o
+  il trigger: opt-in contatto e consenso al trattamento restano separati.
+- Creato package provider-agnostico `services/whatsapp` con protocollo e
+  `ProviderResult`, adapter 360dialog, Twilio, factory da `WHATSAPP_PROVIDER` e
+  MockProvider. Gli adapter usano solo template approvati e una variabile link.
+- Implementato `IdentityService`: legge il telefono solo da
+  `restricted.athlete_identity` e verifica a runtime
+  `current_user = identity_service_role`; nessun fallback core.
+- Implementato `DispatchService.dispatch_questionnaire`: opt-in prima di ogni
+  altra operazione, lookup identita', issue/reissue token, link neutro,
+  chiamata template e insert append-only in `core.whatsapp_dispatch_log`.
+- Stato senza opt-in `opted_out` senza lookup, token o invio. Errori provider
+  registrati come `failed`; il retry genera un nuovo token e invalida il vecchio.
+- Log applicativi limitati a UUID pseudonimo, provider, stato e suffix. Telefono,
+  token completo e contenuto messaggio non vengono registrati ne' persistiti.
+- Aggiunta configurazione provider/template/sender; `httpx` spostato tra le
+  dipendenze runtime. Nessun provider reale e' stato contattato nei test.
+
+### Verifiche
+- Suite locale: `24 passed`, 33 test PostgreSQL skipped fuori Compose, coverage
+  68%.
+- Suite PostgreSQL 14 Compose completa: `33 passed`, coverage totale 75%.
+- Sei test dispatch reali coprono invio neutro, ruolo identita', opted-out,
+  fallimento/retry, igiene log/dispatch table, withdrawal e separazione da
+  `require_consent`.
+- Test migration verifica downgrade no-op e doppio re-upgrade senza duplicare
+  `whatsapp_optin`.
+- Test factory verifica selezione 360dialog/Twilio/Mock e configurazione
+  incompleta.
+- `ruff check .` e `git diff --check`: OK.
+- Round-trip finale `alembic downgrade base` + `alembic upgrade head`: OK;
+  database ripulito dai dati sintetici e riportato a
+  `0004_whatsapp_optin_consent` con un solo valore enum `whatsapp_optin`.
+- App ricostruita e riavviata; `/health` risponde 200 e verifica sia
+  `app_role` sia `identity_service_role`.
+
+### Prossimo passo
+- Prompt 7: job RQ idempotente per `core.derived_score`, senza estendere lo
+  schema core.
+
+## SESSIONE 2026-08-08 — API pubblica form e submit atomico
+
+### Fatto
+- Implementato `api/form.py` e registrato il router pubblico, senza auth staff:
+  il magic-link e' la credenziale.
+- `GET /form/{token}` valida il token e restituisce solo definizione del
+  questionario e domande ordinate per `ord` (`code`, testo, scala, min/max),
+  senza atleta, sessione o PII. Token inesistente/scaduto/usato restituiscono lo
+  stesso errore generico.
+- `POST /form/{token}` esegue nello stesso scope transazionale: consume atomico,
+  rilettura del contesto dal token, `require_consent`, caricamento definizione,
+  validazione completa, insert response e insert item.
+- Il client invia soltanto `{answers: [{code, value}]}` con campi extra vietati;
+  atleta, questionario, data e sessione sono sempre derivati dal token.
+- Validazione server-side: presenza esatta di tutte le domande, niente codici
+  ignoti/duplicati, coerenza numerico/testo per la scala, valori finiti e range
+  inclusivo min/max. Errori restituiscono 422 e de-consumano il token via
+  rollback.
+- `questionnaire_response.version` proviene dal questionario, channel e'
+  `whatsapp`; `response_item` conserva `value_num`/`value_text` grezzi. Nessun
+  reverse scoring in scrittura.
+- Violazioni `uq_resp_daily`/`uq_resp_session` sono mappate a 409 e causano il
+  rollback del consumo, consentendo un retry legittimo quando appropriato.
+- Disabilitato l'access log Uvicorn (`--no-access-log`) per impedire che il token
+  completo presente nel path venga scritto nei log; restano suffix logging e
+  parametri SQL oscurati.
+
+### Verifiche
+- Suite locale: `20 passed`, 26 test PostgreSQL skipped fuori Compose, coverage
+  71%.
+- Suite PostgreSQL 14 Compose completa: `26 passed`, coverage totale 80%.
+- Otto test form reali coprono GET ordinato/PII-free e messaggio generico, submit
+  completo, rollback 422, doppio submit, consenso 403, reverse grezzo,
+  concorrenza `201/409` e rollback su violazione dell'indice unico.
+- `ruff check .` e `git diff --check`: OK.
+- Round-trip finale `downgrade base` + `upgrade head`: OK; database ripulito dai
+  dati sintetici e riportato a `0003_conservative_minor_boundary`.
+- App ricostruita e riavviata con router form e access log HTTP disabilitato.
+
+### Prossimo passo
+- Prompt 6: adapter WhatsApp provider-agnostic e dispatch tramite identity
+  service, usando solo link neutro e `core.whatsapp_dispatch_log`.
+
+## SESSIONE 2026-08-08 — Service magic-link atomico
+
+### Fatto
+- Implementato `services/token_service.py` con `TokenContext` e i metodi
+  `issue`, `validate` e `consume` sulla tabella esistente
+  `core.magic_link_token`; nessuna modifica allo schema.
+- `issue` genera 256 bit tramite `secrets.token_hex(32)`, calcola la scadenza da
+  `TOKEN_TTL_HOURS`, invalida i token aperti dello stesso target e serializza i
+  reissue concorrenti tramite lock della riga atleta, garantendo un solo link
+  vivo anche senza un nuovo indice.
+- `validate` e' un pre-check read-only e restituisce soltanto il contesto
+  pseudonimizzato per token aperti e non scaduti.
+- `consume` usa un unico statement atomico
+  `UPDATE ... WHERE used_at IS NULL RETURNING token`; nessun pattern
+  SELECT-poi-UPDATE.
+- I log del servizio contengono solo `token_suffix`, mai il token completo.
+  Aggiunto anche `hide_parameters=True` a entrambi gli engine SQLAlchemy per
+  impedire leakage dei parametri sensibili nei log/errori SQL.
+- Aggiunti cinque test PostgreSQL reali per TTL/contesto, consumo singolo,
+  concorrenza su due connessioni/transazioni, invalidazione al reissue e igiene
+  dei log.
+
+### Verifiche
+- Suite locale: `20 passed`, 18 test PostgreSQL skipped fuori Compose, coverage
+  84%.
+- Suite PostgreSQL 14 Compose: `18 passed`; `TokenService` coverage 100%.
+- Concorrenza reale: risultati esattamente `[False, True]` sui due consume.
+- `ruff check .` e `git diff --check`: OK.
+- Round-trip finale `downgrade base` + `upgrade head`: OK; dati sintetici
+  rimossi e database riportato a `0003_conservative_minor_boundary`.
+- Immagine app ricostruita con il nuovo service e runtime riavviato.
+
+### Prossimo passo
+- Prompt 5: collegare `consume` e insert risposta nella stessa transazione,
+  esponendo un errore generico per token invalido/scaduto/usato.
+
+## SESSIONE 2026-08-08 — Confine minore conservativo
+
+### Fatto
+- Aggiunta revision manuale `0003_conservative_minor_boundary`, dipendente da
+  `0002_audit_dispatch_logs`.
+- L'upgrade usa `CREATE OR REPLACE FUNCTION core.enforce_consent()` e cambia
+  esclusivamente il confronto del `birth_year` da `>` a `>=`; il trigger
+  `trg_enforce_consent` resta invariato. Il downgrade ripristina `>`.
+- Allineato `ConsentService.is_minor` allo stesso predicato conservativo:
+  `birth_year >= extract(year from now())::int - 18`.
+- Aggiornato il test di confine: la coorte `anno corrente - 18` e' minore e
+  richiede `minor_guardian` sia nell'app sia nel trigger; la coorte
+  `anno corrente - 19` e' maggiorenne per entrambi.
+- Il test migration controlla anche che l'OID del trigger non cambi durante il
+  round-trip `0003 -> 0002 -> 0003`.
+- Aggiornata la documentazione del predicato; la decisione precedente sul
+  confine dei 18 anni e' quindi superata da questa revision conservativa.
+
+### Verifiche
+- Suite locale: `20 passed`, 13 test PostgreSQL skipped fuori Compose, coverage
+  89%.
+- Suite PostgreSQL 14 Compose: `13 passed`.
+- `ruff check .` e `git diff --check`: OK.
+- Round-trip completo reale `downgrade base` + `upgrade head`: OK; database
+  ripulito dai dati sintetici e riportato a
+  `0003_conservative_minor_boundary`.
+- Immagine app ricostruita e runtime riavviato con il predicato `>=`.
+
+### Prossimo passo
+- Prompt 4: implementare magic-link atomico usando la tabella esistente
+  `core.magic_link_token`.
+
+## SESSIONE 2026-08-08 — Dominio consenso questionari
+
+### Fatto
+- Implementato il model SQLAlchemy 2.0 `Consent`, mappato senza modifiche di
+  schema su `core.consent`, con enum PostgreSQL preesistente
+  `core.consent_type` e tutti i campi/constraint del DDL autorevole.
+- Implementato `ConsentService`: grant atomico e idempotente tramite
+  `ON CONFLICT DO NOTHING`, withdrawal non distruttivo, status dei soli
+  consensi attivi, controllo minore e `require_consent`.
+- Una versione gia' ritirata resta immutabile per audit: un nuovo grant della
+  stessa tripletta restituisce 409 e richiede una nuova versione, evitando di
+  cancellare o riattivare la traccia storica.
+- Implementati endpoint staff-only per grant, withdrawal e status. Tutti
+  richiedono Bearer `STAFF_API_KEY`; lo status espone soltanto i tre flag e
+  nessuna PII.
+- Il predicato applicativo dello stato di minore replica letteralmente quello
+  del trigger: `birth_year > extract(year from now())::int - 18`. Di
+  conseguenza, una persona nata nell'anno corrente meno 18 e' maggiorenne per
+  entrambi i livelli. Questa e' la sola interpretazione compatibile con il DDL;
+  la frase del criterio che la definiva minore e' contraddittoria.
+- Nessuna migration o modifica a tabelle/colonne/enum core/audit introdotta.
+
+### Verifiche
+- Suite locale: `20 passed`, 12 test PostgreSQL skipped fuori Compose, coverage
+  89%.
+- Suite PostgreSQL 14 Compose: `12 passed`, inclusi adulto, minore con guardian,
+  withdrawal auditabile, grant duplicato e confronto reale app/trigger al
+  confine dei 18 anni.
+- `ruff check .`: OK.
+- Round-trip finale reale `alembic downgrade base` + `alembic upgrade head`:
+  OK; database ripulito dai dati sintetici e riportato a
+  `0002_audit_dispatch_logs`.
+
+### Prossimo passo
+- Prompt 4: implementare magic-link atomico usando la tabella esistente
+  `core.magic_link_token`, senza estendere lo schema.
+
+## SESSIONE 2026-08-08 — Migration audit e dispatch append-only
+
+### Fatto
+- Aggiunta revision manuale `0002_audit_dispatch_logs`, dipendente da
+  `0001_initial_schema`, senza modificare alcuna tabella/colonna/enum esistente.
+- Upgrade: schema `audit`, tabella `audit.data_access_log` con identity bigint,
+  enum `core.dispatch_status`, tabella `core.whatsapp_dispatch_log`, indice
+  `ix_dispatch_athlete` e grant esatti richiesti.
+- Downgrade completo inverso: revoke grant, indice, tabella dispatch, enum,
+  tabella audit e schema audit.
+- Entrambi i log sono append-only per `app_role`: solo `INSERT` e `SELECT`,
+  nessun `UPDATE`/`DELETE`. Tabelle owned da `migration_owner`.
+- Estesa la suite PostgreSQL con round-trip specifico `0002 -> 0001 -> 0002`,
+  insert reali come `app_role` e tentativi di update/delete negati su entrambe
+  le tabelle.
+- Corretto il comando documentato del profilo test con `--build`, per impedire
+  l'uso di un'immagine test cacheata che non conosca revision appena aggiunte.
+
+### Verifiche
+- Migration reale applicata: `0001_initial_schema -> 0002_audit_dispatch_logs`.
+- Suite integration Compose aggiornata: `7 passed`.
+- Suite locale: `15 passed`, 7 integration skipped fuori Compose, coverage 97%.
+- `ruff check .`, compile Python e `git diff --check`: OK.
+- Dopo la suite, downgrade completo e upgrade a head ripetuti per eliminare i
+  dati sintetici. Stato finale: revision `0002_audit_dispatch_logs`, entrambi i
+  nuovi log vuoti, app health 200.
+- Matrice grant finale verificata su entrambe le tabelle: INSERT=true,
+  SELECT=true, UPDATE=false, DELETE=false.
+
+### Coordinamento Prompt 3-8
+- Contratto SQL ora completo con Prompt 2 + 2b. I Prompt 3-8 devono usare solo
+  le tabelle esistenti; non creare o alterare altri oggetti core/audit.
+
+## SESSIONE 2026-08-08 — Migration iniziale consenso/token
+
+### Fatto
+- Ricevuto il DDL autorevole e creata a mano, senza autogenerate, la revision
+  Alembic `0001_initial_schema` in
+  `nextgoal-questionnaires/migrations/versions/0001_initial_schema.py`.
+- Upgrade implementato nell'ordine richiesto: `pgcrypto`, schemi, sei enum,
+  `restricted.athlete_identity`, tutte le tabelle `core`, funzione e trigger
+  `enforce_consent`, sei indici (inclusi i due unique parziali) e grant.
+- Downgrade completo in ordine inverso: indici, trigger, funzione, tabelle nel
+  rispetto delle FK, enum, schemi ed estensione.
+- Alembic unificato in `alembic.ini` + `migrations/env.py`; rimossi i due stream
+  provvisori core/restricted, incompatibili con una singola revision atomica che
+  governa entrambi gli schemi.
+- Introdotto ruolo separato `migration_owner`: crea ed e' owner di schemi e
+  tabelle. `app_role` non e' owner e non riceve la credenziale migration, quindi
+  non puo' bypassare/disabilitare il trigger.
+- Compose ora include servizio one-shot `migrate`; `app` parte soltanto dopo
+  `alembic upgrade head` concluso con successo. Aggiunto profilo `test` per i
+  test PostgreSQL reali.
+- Implementati 5 test d'integrazione: doppio downgrade/upgrade idempotente,
+  owner migration, denial SELECT restricted per app, trigger consenso adulto e
+  minore, indici daily/session, assenza colonne PII in core e tipi temporali.
+- Aggiornati Dockerfile, bootstrap ruoli, `.env.example`, README e pyproject.
+
+### Verifiche
+- Database ricreato da volume vuoto; il vecchio volume di prova dello scaffold
+  e' stato eliminato definitivamente (conteneva solo dati test, nessun dato
+  applicativo).
+- Compose build/up OK: migration container `Exited (0)`, PostgreSQL/Redis/app
+  healthy, `/health` 200 con ruoli reali `app_role` e
+  `identity_service_role`.
+- Suite PostgreSQL Compose: `5 passed`; include due `downgrade base`, due
+  `upgrade head`, trigger e vincoli richiesti.
+- Suite locale: `15 passed`, 5 integration skipped fuori Compose, coverage 97%.
+- `ruff check .`, compile Python, `bash -n`, Compose config e
+  `git diff --check`: OK.
+- Dopo i test eseguito un ulteriore downgrade/upgrade per eliminare i record
+  sintetici. Stato finale: revision `0001_initial_schema`, `core.athlete=0`,
+  `core.questionnaire_response=0`, health 200.
+
+### Prossimo passo
+- Implementare Prompt 3, dominio consenso, usando `core.consent` e il trigger DB
+  ora verificati.
+
+## SESSIONE 2026-08-08 — Scaffold backend `nextgoal-questionnaires`
+
+### Fatto
+- Creato servizio autonomo `nextgoal-questionnaires/` su Python 3.12/FastAPI con
+  package separati `app`, `db`, `models`, `services`, `api`, `jobs` e `tests`.
+- Configurazione Pydantic Settings da env per `DATABASE_URL`,
+  `RESTRICTED_DATABASE_URL`, `TOKEN_TTL_HOURS` (default 48),
+  `WHATSAPP_PROVIDER`, `WHATSAPP_API_KEY`, `PIPELINE_VERSION`, oltre al wiring
+  Redis/RQ; configurazione invalidata se i due URL database coincidono.
+- Implementati due engine SQLAlchemy async e due session factory distinti:
+  `core` usa `app_role`, `identity` usa `identity_service_role`.
+- Creati due `DeclarativeBase` e due stream Alembic separati per gli schemi
+  `core` e `restricted`; nessun modello di dominio inventato in assenza della
+  fonte schema indicata.
+- Implementato `GET /health`: interroga in parallelo entrambi gli engine con
+  `SELECT current_user, current_database()`, risponde 200 solo se entrambi sono
+  disponibili e 503 sanitizzato in caso contrario.
+- Aggiunto wiring RQ con Redis e job deterministico di probe.
+- Aggiunti Dockerfile e Compose self-hosted con PostgreSQL 14, Redis 7 e app;
+  bootstrap PostgreSQL crea `pgcrypto`, ruoli e schemi, revoca a `app_role`
+  ogni accesso a `restricted` e non introduce storage cloud.
+- Aggiunti README, `.env.example`, `.gitignore`, `.dockerignore`, pyproject e
+  test per configurazione, engine/session, model boundary, health service/API e
+  RQ.
+
+### Verifiche
+- `pytest`: 15 test passati, coverage totale 97%.
+- `ruff check .`: OK sul nuovo servizio.
+- `git diff --check -- nextgoal-questionnaires`: OK.
+- Compose 2.32.4: configurazione valida, build immagine completata e container
+  `postgres`, `redis`, `app` tutti healthy.
+- Smoke reale `GET http://127.0.0.1:8080/health`: 200 con ruoli effettivi
+  `app_role` e `identity_service_role`.
+- Verifica DB combinata: `pgcrypto=true`, privilege USAGE di `app_role` su
+  `restricted=false`, privilege di `identity_service_role=true`.
+- Entrambi i canali Alembic (`core` e `restricted`) connettono correttamente al
+  database reale.
+
+### Vincolo iniziale, poi risolto
+- In questa fase il documento schema non era ancora disponibile e non erano
+  state create tabelle. Il DDL autorevole e' stato fornito successivamente e la
+  migration e' ora implementata e verificata nella sessione sopra.
+- Ricevuto anche il perimetro funzionale dei Prompt 3-8: consenso con doppio
+  enforcement, magic-link atomico, API form/submit, adapter WhatsApp,
+  `derived_score` RQ, frontend Vite e operazioni GDPR. Il prerequisito schema e'
+  ora risolto; questi moduli restano i prossimi blocchi applicativi.
+- I container dello scaffold restano avviati su `http://localhost:8080`.
+
+## SESSIONE 2026-08-08 — Kickoff NextGoal 2.0 tracking autonomo
+
+### Fatto
+- Completato audit architetturale del repository, modelli dati, 238 combinazioni metodo/route FastAPI, Compose dev/prod e flusso Playermaker.
+- Creati i documenti di kickoff in `docs/nextgoal-2.0/`:
+  - `01-current-state-audit.md` — stack, schema, API, import Playermaker e gap;
+  - `02-autonomous-tracking-architecture.md` — Core Pod, Foot Nodes, edge gateway, ingestion, storage, metric engine e conformita';
+  - `03-roadmap.md` — milestone MVP, pilot squadra, parallel run, industrializzazione e gate di dismissione;
+  - `README.md` — indice e decisione sintetica.
+- Verificato il file reale Playermaker senza modificarlo: 33,037,419 byte, header alla riga 1 con 188 colonne dichiarate, 31,056 righe lette dal parser source-agnostic; dry-run esistente con 7,271 carichi selezionati e 23,648 sottofasi scartate.
+- Identificate tre implementazioni Playermaker. La pipeline permanente `backend/app/importers/playermaker.py` produce `CanonicalSessionLoad` e scrive `training_load`; e' la seam da preservare. La pipeline Data Hub legacy usa un header fisso alla riga 8 e sul file reale restituisce zero righe; lo script storico usa indici colonna fissi.
+- Confermato che `sensor_data` e' solo un modello generico senza router/provisioning/quality/versioning e non e' adatto al raw IMU ad alto volume.
+- Ricerca hardware aggiornata su fonti ufficiali: ESP32-S3, u-blox NEO-M9N fino a 25 Hz, BMI270, Polar H10, Catapult/Statsports e requisiti FIFA EPTS/UE.
+
+### Decisioni
+- Architettura edge-first: raw sempre registrato localmente e sync post-sessione; real-time opzionale e mai fonte unica.
+- MVP con `NextGoal Core Pod` dorsale (GNSS 10-25 Hz + IMU 100 Hz + storage + BLE/Wi-Fi).
+- Per sostituzione completa Playermaker servono `Foot Nodes` left/right o computer vision: un solo pod dorsale non puo' ricostruire in modo affidabile tocchi, rilasci, piede, possesso e biomeccanica presenti tra le 93 metriche legacy.
+- Nuovo bounded context `tracking`; raw in MinIO, metadata/metriche/tracce ridotte in PostgreSQL/PostGIS, processing RQ riproducibile e versionato.
+- `tracking_metric_sets` sara' autorevole; projector compatibile verso `CanonicalSessionLoad` e `training_load` con `session_source=nextgoal_tracker`.
+- Non estendere il formato Excel e non usare `sensor_data.raw_data` come raw store 2.0.
+
+### Limiti audit
+- SSH a `Francesco@100.100.49.54:22` in timeout; audit eseguito sul filesystem locale ZimaOS gia' disponibile.
+- Docker socket non accessibile all'utente corrente e `sudo -n` richiede password. Le sonde HTTP sono risultate intermittenti; lo stato stabile dei container sul device `192.168.2.41` resta da verificare con accesso operativo.
+- File Excel Playermaker preesistente e untracked preservato.
+
+### Pendente / prossimo passo
+1. M0: workshop con preparatore/analista per classificare le 93 metriche `must keep / retire / experimental`.
+2. Creare metric dictionary v1, raw frame/manifest v1 e ADR del bounded context `tracking`.
+3. Acquistare componenti per due Core Pod di test, non uno, per misurare reliability tra unita'.
+4. Consolidare il Data Hub Playermaker sul parser source-agnostic prima di implementare il nuovo ingest.
+5. Implementare M1 firmware recorder/decoder e M2 backend verticale solo dopo approvazione delle definizioni metriche e dei criteri di accettazione.
 
 ## SESSIONE 2026-07-13 - Ripristino modello ML WellnessNet
 

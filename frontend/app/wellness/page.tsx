@@ -2,8 +2,9 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Grid2X2, LayoutList, Moon, Shield } from 'lucide-react'
+import { Grid2X2, LayoutList, Shield } from 'lucide-react'
 import { API_URL } from '@/lib/api'
+import { AthleteReadinessSurface } from '@/components/readiness/AthleteReadinessSurface'
 
 type PlayerRecord = {
   id: string
@@ -33,20 +34,19 @@ type WellnessEntry = {
 
 type WellnessRow = {
   id: string
+  playerId: string
   athlete: string
   role: string
   date: string
-  readiness: number
-  wellness: number
-  sleep: number
-  load: number
-  status: 'optimal' | 'caution' | 'danger'
+  readiness: null
+  wellness: null
+  sleep: number | null
+  load: number | null
+  status: 'neutral'
 }
 
 const statusConfig = {
-  optimal: { label: 'Ottimale', accent: '#3B6D11', border: '#C0DD97', bg: '#EAF3DE' },
-  caution: { label: 'Attenzione', accent: '#854F0B', border: '#FAC775', bg: '#FAEEDA' },
-  danger: { label: 'Rischio', accent: '#A32D2D', border: '#F7C1C1', bg: '#FCEBEB' },
+  neutral: { label: 'Nessun dato', accent: '#5F5E5A', border: '#D3D1C7', bg: '#F1EFE8' },
 } as const
 
 const roleLabels: Record<string, string> = {
@@ -54,10 +54,6 @@ const roleLabels: Record<string, string> = {
   DF: 'DIF',
   MF: 'CEN',
   FW: 'ATT',
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value))
 }
 
 function formatDate(value: string) {
@@ -69,45 +65,17 @@ function formatDate(value: string) {
 }
 
 function toRow(entry: WellnessEntry, player?: PlayerRecord): WellnessRow {
-  const sleepQuality = entry.sleep_quality ?? 3
-  const fatigue = entry.fatigue_rating ?? 3
-  const stress = entry.stress_rating ?? 3
-  const mood = entry.mood_rating ?? 3
-  const hydration = entry.hydration_rating ?? 3
-  const sleepHours = entry.sleep_hours ?? 0
-  const trainingLoad = entry.training_load ?? 0
-
-  const readiness = clamp(
-    Math.round(
-      55 +
-        sleepQuality * 8 +
-        mood * 4 +
-        hydration * 3 -
-        fatigue * 7 -
-        stress * 5 +
-        Math.min(sleepHours, 8.5) * 2
-    ),
-    35,
-    98
-  )
-  const wellness = clamp(
-    Number((((sleepQuality + mood + hydration) / 3) * 2).toFixed(1)),
-    1,
-    10
-  )
-  const status: WellnessRow['status'] =
-    readiness >= 80 ? 'optimal' : readiness >= 65 ? 'caution' : 'danger'
-
   return {
     id: entry.id,
+    playerId: entry.player_id,
     athlete: player ? `${player.first_name} ${player.last_name}` : 'Atleta',
     role: roleLabels[player?.role_primary || ''] || (player?.role_primary || '-'),
     date: entry.date,
-    readiness,
-    wellness,
-    sleep: Number((sleepHours || 0).toFixed(1)),
-    load: Math.round(trainingLoad),
-    status,
+    readiness: null,
+    wellness: null,
+    sleep: entry.sleep_hours,
+    load: entry.training_load,
+    status: 'neutral',
   }
 }
 
@@ -190,9 +158,7 @@ export default function WellnessPage() {
 
   const summary = useMemo(() => {
     return {
-      optimal: rows.filter((row) => row.status === 'optimal').length,
-      caution: rows.filter((row) => row.status === 'caution').length,
-      danger: rows.filter((row) => row.status === 'danger').length,
+      unavailable: rows.filter((row) => row.readiness === null).length,
     }
   }, [rows])
 
@@ -278,11 +244,9 @@ export default function WellnessPage() {
 
       <section className="ng-wellness-grid" style={{ marginBottom: 24 }}>
         {[
-          { key: 'optimal', label: 'Ottimali', icon: <Shield size={18} />, value: summary.optimal },
-          { key: 'caution', label: 'Attenzione', icon: <Moon size={18} />, value: summary.caution },
-          { key: 'danger', label: 'Rischio', icon: <AlertTriangle size={18} />, value: summary.danger },
+          { key: 'neutral', label: 'Readiness non calcolata', icon: <Shield size={18} />, value: summary.unavailable },
         ].map((item) => {
-          const conf = statusConfig[item.key as keyof typeof statusConfig]
+          const conf = statusConfig.neutral
           return (
             <article
               key={item.key}
@@ -357,28 +321,8 @@ export default function WellnessPage() {
                       {row.role} · {formatDate(row.date)}
                     </div>
                   </div>
-                  <div className="ng-mono" style={{ fontSize: 22, fontWeight: 600, color: conf.accent }}>
-                    {row.readiness}
-                  </div>
                 </div>
-                <div
-                  style={{
-                    height: 4,
-                    background: 'var(--ng-gray-100)',
-                    borderRadius: 99,
-                    marginTop: 16,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: `${row.readiness}%`,
-                      height: '100%',
-                      background: conf.accent,
-                      transition: 'width 0.5s ease',
-                    }}
-                  />
-                </div>
+                <AthleteReadinessSurface playerId={row.playerId} compact className="mt-4" />
                 <div
                   className="ng-player-metrics-row"
                   style={{
@@ -390,9 +334,9 @@ export default function WellnessPage() {
                   }}
                 >
                   {[
-                    ['Wellness', `${row.wellness.toFixed(1)}/10`],
-                    ['Sonno', `${row.sleep.toFixed(1)}h`],
-                    ['Load', row.load > 0 ? row.load.toString() : '-'],
+                    ['Wellness', 'Nessun dato'],
+                    ['Sonno', row.sleep != null ? `${row.sleep.toFixed(1)}h` : 'Nessun dato'],
+                    ['Load', row.load != null ? row.load.toString() : 'Nessun dato'],
                   ].map(([label, value]) => (
                     <div key={label}>
                       <div style={{ fontSize: 10, color: 'var(--ng-gray-400)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>{label}</div>
@@ -454,16 +398,16 @@ export default function WellnessPage() {
                     <div style={{ fontSize: 11, color: 'var(--ng-gray-400)' }}>{row.role}</div>
                   </td>
                   <td style={{ padding: '16px' }} className="ng-mono">
-                    {row.readiness}
+                    <AthleteReadinessSurface playerId={row.playerId} compact />
                   </td>
                   <td style={{ padding: '16px' }} className="ng-mono">
-                    {row.wellness.toFixed(1)}
+                    Nessun dato
                   </td>
                   <td style={{ padding: '16px' }} className="ng-mono">
-                    {row.sleep.toFixed(1)}h
+                    {row.sleep != null ? `${row.sleep.toFixed(1)}h` : 'Nessun dato'}
                   </td>
                   <td style={{ padding: '16px' }} className="ng-mono">
-                    {row.load > 0 ? row.load : '-'}
+                    {row.load != null ? row.load : 'Nessun dato'}
                   </td>
                   <td style={{ padding: '16px' }}>
                     <Link href={`/wellness/${row.id}`} className="ng-table-action" style={{ textDecoration: 'none' }}>

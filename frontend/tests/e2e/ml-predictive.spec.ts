@@ -1,165 +1,136 @@
-import { test, expect } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
-test.describe('ML Predictive Page', () => {
+const playerId = '11111111-1111-4111-8111-111111111111'
+const athleteId = '22222222-2222-4222-8222-222222222222'
+
+const readiness = {
+  athlete_id: athleteId,
+  as_of: '2026-08-09',
+  state: 'amber',
+  baseline_ready: true,
+  days_remaining: null,
+  factors: [
+    { code: 'wellness_z', direction: 'below', vs_baseline: -1.2 },
+    { code: 'srpe_load', direction: 'above', vs_baseline: 0.8 },
+  ],
+}
+
+async function routeRoster(page: Page) {
+  await page.route('**/api/v1/players?**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([
+      { id: playerId, first_name: 'Luca', last_name: 'Bianchi', role_primary: 'MF' },
+    ]),
+  }))
+  await page.route(`**/api/v1/players/${playerId}/athlete-id`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ athlete_id: athleteId }),
+  }))
+}
+
+async function authorizeStaffView(page: Page) {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('nextgoal_refresh_token', 'e2e-refresh-token')
+  })
+  await page.route('**/api/v1/auth/refresh', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      access_token: 'e2e-access-token',
+      refresh_token: 'e2e-refresh-token',
+      token_type: 'bearer',
+      user_id: 'e2e-authorized-staff',
+      role: 'coach',
+    }),
+  }))
+}
+
+test.describe('Honest readiness surface', () => {
   test.beforeEach(async ({ page }) => {
-    // Navigate to ML Predictive page
-    await page.goto('http://localhost:3000/ml-predictive')
+    await authorizeStaffView(page)
+    await routeRoster(page)
   })
 
-  test('should display page title and description', async ({ page }) => {
-    await expect(page.locator('h1')).toContainText('ML Predittivo')
-    await expect(page.locator('text=Analisi predittive basate su Machine Learning')).toBeVisible()
+  test('renders state, icon, individualized factors and widening uncertainty band', async ({ page }) => {
+    await page.route(`**/api/v1/athletes/${athleteId}/readiness`, (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(readiness),
+    }))
+    await page.route(`**/api/v1/athletes/${athleteId}/forecast**`, (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        target: 'readiness',
+        model: 'readiness-v2',
+        status: 'validated',
+        days_remaining: null,
+        points: [
+          { horizon_date: '2026-08-10', point: 0.7, lower: 0.64, upper: 0.76 },
+          { horizon_date: '2026-08-12', point: 0.68, lower: 0.56, upper: 0.8 },
+          { horizon_date: '2026-08-16', point: 0.65, lower: 0.45, upper: 0.85 },
+        ],
+      }),
+    }))
+
+    await page.goto('/ml-predictive')
+
+    await expect(page.getByRole('article').getByText('Luca Bianchi')).toBeVisible()
+    await expect(page.getByText('Readiness ambra')).toBeVisible()
+    await expect(page.getByText('Wellness sotto il suo normale')).toBeVisible()
+    await expect(page.getByText('Carico in aumento rispetto al suo normale')).toBeVisible()
+    await expect(page.getByRole('img', { name: /intervallo di incertezza/i })).toBeVisible()
+    await expect(page.locator('polygon')).toBeVisible()
+    await expect(page.getByText('Proiezione, non predizione certa.')).toBeVisible()
+    await expect(page.getByText(/Rischio\s*%/i)).toHaveCount(0)
+    await expect(page.getByText(/rischio infortunio/i)).toHaveCount(0)
   })
 
-  test('should display model info card', async ({ page }) => {
-    // Wait for model card to load (may be loading or error state)
-    const modelCard = page.locator('text=Model Info').or(page.locator('text=Nessun modello ML caricato'))
-    await expect(modelCard.first()).toBeVisible({ timeout: 10000 })
+  test('shows validation and baseline states without publishing points', async ({ page }) => {
+    await page.route(`**/api/v1/athletes/${athleteId}/readiness`, (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...readiness, state: 'baseline', baseline_ready: false, days_remaining: 9, factors: [] }),
+    }))
+    await page.route(`**/api/v1/athletes/${athleteId}/forecast**`, (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ target: 'readiness', model: null, status: 'baseline', days_remaining: 9, points: [] }),
+    }))
+
+    await page.goto('/ml-predictive')
+    await expect(page.getByText('Baseline in costruzione')).toBeVisible()
+    await expect(page.getByText('Sto costruendo il baseline — mancano 9 giorni.')).toBeVisible()
+    await expect(page.locator('polygon')).toHaveCount(0)
   })
 
-  test('should show player selection dropdown', async ({ page }) => {
-    const select = page.locator('select')
-    await expect(select).toBeVisible()
-    await expect(select).toContainText('-- Seleziona un giocatore --')
+  test('shows the validation message and no points for an unvalidated model', async ({ page }) => {
+    await page.route(`**/api/v1/athletes/${athleteId}/readiness`, (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(readiness),
+    }))
+    await page.route(`**/api/v1/athletes/${athleteId}/forecast**`, (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ target: 'readiness', model: null, status: 'unvalidated', days_remaining: null, points: [] }),
+    }))
+
+    await page.goto('/ml-predictive')
+    await expect(page.getByText('Proiezione in validazione.')).toBeVisible()
+    await expect(page.locator('polygon')).toHaveCount(0)
   })
 
-  test('should load players list', async ({ page }) => {
-    // Wait for players to load
-    await page.waitForTimeout(2000)
-    
-    const select = page.locator('select')
-    const options = await select.locator('option').count()
-    
-    // Should have at least the placeholder option
-    expect(options).toBeGreaterThan(0)
-  })
+  test('fails closed to no data when the BFF is unavailable', async ({ page }) => {
+    await page.route(`**/api/v1/athletes/${athleteId}/readiness`, (route) => route.fulfill({ status: 503 }))
+    await page.route(`**/api/v1/athletes/${athleteId}/forecast**`, (route) => route.fulfill({ status: 503 }))
 
-  test('should display progress scores when player is selected', async ({ page }) => {
-    // Wait for players to load
-    await page.waitForTimeout(2000)
-    
-    const select = page.locator('select')
-    const options = await select.locator('option').all()
-    
-    // Skip if no players available
-    if (options.length <= 1) {
-      test.skip()
-      return
-    }
-    
-    // Select first real player (skip placeholder)
-    await select.selectOption({ index: 1 })
-    
-    // Wait for progress data to load
-    await page.waitForTimeout(3000)
-    
-    // Check for progress scores (30/60/90 days)
-    const progressSection = page.locator('text=Progressi Tecnico-Tattici')
-    await expect(progressSection).toBeVisible({ timeout: 10000 })
-    
-    // Check for at least one progress card
-    const progressCards = page.locator('text=/\\d+ giorni/')
-    const count = await progressCards.count()
-    expect(count).toBeGreaterThan(0)
-  })
-
-  test('should display radar chart when progress data is available', async ({ page }) => {
-    // Wait for players to load
-    await page.waitForTimeout(2000)
-    
-    const select = page.locator('select')
-    const options = await select.locator('option').all()
-    
-    if (options.length <= 1) {
-      test.skip()
-      return
-    }
-    
-    await select.selectOption({ index: 1 })
-    await page.waitForTimeout(3000)
-    
-    // Check for radar chart section
-    const radarSection = page.locator('text=Analisi Multidimensionale')
-    await expect(radarSection).toBeVisible({ timeout: 10000 }).catch(() => {
-      // Radar may not be visible if explainability data is missing
-      test.skip()
-    })
-  })
-
-  test('should display sparkline chart when progress data is available', async ({ page }) => {
-    // Wait for players to load
-    await page.waitForTimeout(2000)
-    
-    const select = page.locator('select')
-    const options = await select.locator('option').all()
-    
-    if (options.length <= 1) {
-      test.skip()
-      return
-    }
-    
-    await select.selectOption({ index: 1 })
-    await page.waitForTimeout(3000)
-    
-    // Check for sparkline section
-    const sparklineSection = page.locator('text=Trend Progressi')
-    await expect(sparklineSection).toBeVisible({ timeout: 10000 }).catch(() => {
-      test.skip()
-    })
-  })
-
-  test('should display injury risk when available', async ({ page }) => {
-    // Wait for players to load
-    await page.waitForTimeout(2000)
-    
-    const select = page.locator('select')
-    const options = await select.locator('option').all()
-    
-    if (options.length <= 1) {
-      test.skip()
-      return
-    }
-    
-    await select.selectOption({ index: 1 })
-    await page.waitForTimeout(3000)
-    
-    // Check for injury risk section (may not always be present)
-    const injurySection = page.locator('text=Injury Risk')
-    await expect(injurySection).toBeVisible({ timeout: 10000 }).catch(() => {
-      // Injury risk may not be available for all players
-      test.skip()
-    })
-  })
-
-  test('should handle empty state when no player is selected', async ({ page }) => {
-    // Should show empty state message
-    const emptyState = page.locator('text=Seleziona un giocatore')
-    await expect(emptyState).toBeVisible()
-  })
-
-  test('should handle error state for insufficient data', async ({ page }) => {
-    // Wait for players to load
-    await page.waitForTimeout(2000)
-    
-    const select = page.locator('select')
-    const options = await select.locator('option').all()
-    
-    if (options.length <= 1) {
-      test.skip()
-      return
-    }
-    
-    await select.selectOption({ index: 1 })
-    await page.waitForTimeout(3000)
-    
-    // Check for error message if data is insufficient
-    const errorMessage = page.locator('text=Dati insufficienti').or(page.locator('text=Errore'))
-    const errorVisible = await errorMessage.first().isVisible({ timeout: 5000 }).catch(() => false)
-    
-    // If error is shown, it should be informative
-    if (errorVisible) {
-      await expect(errorMessage.first()).toContainText(/dati|insufficienti|errore/i)
-    }
+    await page.goto('/ml-predictive')
+    await expect(page.getByText('Nessun dato').first()).toBeVisible()
+    await expect(page.getByText('Nessun dato sufficiente per descrivere i fattori.')).toBeVisible()
+    await expect(page.getByText(/Rischio\s*%/i)).toHaveCount(0)
+    await expect(page.locator('text=0%')).toHaveCount(0)
   })
 })
-

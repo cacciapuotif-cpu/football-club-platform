@@ -24,17 +24,16 @@ import {
   getPlayerProgress,
   getPlayerTrainingLoad,
   getPlayerMatchSummary,
-  getPlayerReadiness,
   getPlayerAlerts,
   type PlayerOverview,
   type ProgressResponse,
   type TrainingLoadResponse,
   type MatchSummaryResponse,
-  type ReadinessResponse,
   type AlertsResponse,
 } from '@/lib/api/player-progress'
 import { PlayerBasic as Player } from '@/types/player'
 import { API_URL } from '@/lib/api'
+import { AthleteReadinessSurface } from '@/components/readiness/AthleteReadinessSurface'
 
 import { getAccessToken } from '@/lib/auth/session'
 const WELLNESS_METRICS = [
@@ -90,7 +89,6 @@ export default function PlayerDashboard() {
   const [wellnessProgress, setWellnessProgress] = useState<ProgressResponse | null>(null)
   const [trainingLoad, setTrainingLoad] = useState<TrainingLoadResponse | null>(null)
   const [matchSummary, setMatchSummary] = useState<MatchSummaryResponse | null>(null)
-  const [readiness, setReadiness] = useState<ReadinessResponse | null>(null)
   const [alerts, setAlerts] = useState<AlertsResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -145,14 +143,13 @@ export default function PlayerDashboard() {
       const overviewData = await getPlayerOverview(playerId, '28d')
       setOverview(overviewData)
 
-      // Fetch readiness, alerts, and training load (for Overview tab)
+      // Fetch operational alerts and training load (for Overview tab).
+      // Honest readiness is loaded independently by the BFF-backed surface.
       if (activeTab === 'overview') {
-        const [readinessData, alertsData, loadData] = await Promise.all([
-          getPlayerReadiness(playerId, { date_from: dateFrom, date_to: dateTo }),
+        const [alertsData, loadData] = await Promise.all([
           getPlayerAlerts(playerId, { date_from: dateFrom, date_to: dateTo }),
           getPlayerTrainingLoad(playerId, { window_short: 7, window_long: 28 }),
         ])
-        setReadiness(readinessData)
         setAlerts(alertsData)
         setTrainingLoad(loadData)
       }
@@ -385,18 +382,12 @@ export default function PlayerDashboard() {
           ) : (
             <>
               {/* KPI Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-                {/* Readiness Latest */}
-                <div className="bg-white rounded-lg shadow p-4">
-                  <h3 className="text-sm font-medium text-gray-500 mb-1">Readiness</h3>
-                  <p className="text-2xl font-bold text-gray-800">
-                    {readiness?.latest_value?.toFixed(1) || '-'}
-                  </p>
-                  <p className="text-xs text-gray-600 mt-1">
-                    Media 7d: {readiness?.avg_7d?.toFixed(1) || '-'}
-                  </p>
-                </div>
-
+              <AthleteReadinessSurface
+                playerId={playerId}
+                athleteName={player ? `${player.first_name} ${player.last_name}` : undefined}
+                className="mb-6"
+              />
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 {/* ACWR Latest */}
                 <div className="bg-white rounded-lg shadow p-4">
                   <h3 className="text-sm font-medium text-gray-500 mb-1">ACWR</h3>
@@ -463,24 +454,6 @@ export default function PlayerDashboard() {
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
-
-              {/* Overview Charts */}
-              {readiness && readiness.series.length > 0 && (
-                <div className="bg-white rounded-lg shadow p-6 mb-6">
-                  <h2 className="text-xl font-bold text-gray-800 mb-4">Readiness Index</h2>
-                  <ResponsiveContainer width="100%" height={300}>
-                    <LineChart data={readiness.series}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="date" tickFormatter={(v) => new Date(v).toLocaleDateString('it-IT', { month: 'short', day: 'numeric' })} />
-                      <YAxis domain={[0, 100]} />
-                      <Tooltip />
-                      <Legend />
-                      <ReferenceLine y={50} stroke="#9ca3af" strokeDasharray="3 3" label="Baseline" />
-                      <Line type="monotone" dataKey="readiness" stroke="#3b82f6" strokeWidth={2} name="Readiness" />
-                    </LineChart>
-                  </ResponsiveContainer>
                 </div>
               )}
 

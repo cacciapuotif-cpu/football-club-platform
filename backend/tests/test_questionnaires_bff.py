@@ -1,0 +1,344 @@
+from datetime import date
+from types import SimpleNamespace
+from uuid import uuid4
+
+import app.services.questionnaires_bff as bff_module
+import httpx
+import pytest
+from app.dependencies import get_current_user
+from app.models.sessions_wellness import AthleteStatus
+from app.routers.honest_insights import athlete_forecast, today_insights
+from app.routers.honest_insights import router as honest_insights_router
+from app.services.athlete_provisioning import provision_player_athlete
+from app.services.questionnaires_bff import QuestionnairesBffClient
+from fastapi import FastAPI, HTTPException
+
+
+class FakeHttpResponse:
+    def __init__(self, status_code: int, payload) -> None:
+        self.status_code = status_code
+        self._payload = payload
+
+    def json(self):
+        if isinstance(self._payload, ValueError):
+            raise self._payload
+        return self._payload
+
+
+class FakeAsyncClient:
+    response = FakeHttpResponse(200, {})
+    last_request = None
+
+    def __init__(self, **_kwargs) -> None:
+        pass
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_args) -> None:
+        return None
+
+    async def request(self, method, path, *, params, json, headers):
+        type(self).last_request = (method, path, params, json, headers)
+        return type(self).response
+
+
+class FakeResult:
+    def __init__(self, *, scalar=None, rows=None) -> None:
+        self.scalar = scalar
+        self.rows = rows or []
+
+    def scalar_one_or_none(self):
+        return self.scalar
+
+    def all(self):
+        return self.rows
+
+
+class FakeSession:
+    def __init__(self, *results: FakeResult) -> None:
+        self.results = list(results)
+
+    async def execute(self, _statement):
+        return self.results.pop(0)
+
+
+class FakeBff:
+    def __init__(self, payload) -> None:
+        self.payload = payload
+
+    async def forecast(self, *_args):
+        return self.payload
+
+    async def insights(self, *_args):
+        return self.payload
+
+
+def test_bff_routes_require_auth_instead_of_treating_user_as_query_parameter() -> None:
+    app = FastAPI()
+    app.include_router(honest_insights_router)
+    route = next(
+        route
+        for route in app.routes
+        if getattr(route, "path", "") == "/athletes/{athlete_id}/readiness"
+    )
+    role_dependency = next(
+        dependency
+        for dependency in route.dependant.dependencies
+        if dependency.name == "current_user"
+    )
+
+    assert role_dependency.query_params == []
+    assert [dependency.call for dependency in role_dependency.dependencies] == [
+        get_current_user
+    ]
+
+
+@pytest.mark.asyncio
+async def test_bff_forwards_server_secret_and_real_staff_actor(monkeypatch) -> None:
+    monkeypatch.setattr(bff_module.httpx, "AsyncClient", FakeAsyncClient)
+    athlete_id = uuid4()
+    actor_id = uuid4()
+    FakeAsyncClient.response = FakeHttpResponse(
+        200,
+        {
+            "athlete_id": str(athlete_id),
+            "state": "baseline",
+        },
+    )
+    client = QuestionnairesBffClient("http://questionnaires:8080/", "secret", 5)
+
+    payload = await client.readiness(athlete_id, actor_id)
+
+    assert payload["state"] == "baseline"
+    assert FakeAsyncClient.last_request == (
+        "GET",
+        f"/athletes/{athlete_id}/readiness",
+        None,
+        None,
+        {
+            "Authorization": "Bearer secret",
+            "X-Staff-Actor-ID": str(actor_id),
+        },
+    )
+
+
+@pytest.mark.asyncio
+async def test_bff_fails_closed_when_service_is_not_configured() -> None:
+    client = QuestionnairesBffClient(None, None, 5)
+
+    with pytest.raises(HTTPException) as error:
+        await client.readiness(uuid4(), uuid4())
+
+    assert error.value.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_bff_sanitizes_upstream_network_failures(monkeypatch) -> None:
+    class FailingClient(FakeAsyncClient):
+        async def request(self, method, path, *, params, json, headers):
+            request = httpx.Request("GET", f"http://questionnaires{path}")
+            raise httpx.ConnectError("private upstream detail", request=request)
+
+    monkeypatch.setattr(bff_module.httpx, "AsyncClient", FailingClient)
+    client = QuestionnairesBffClient("http://questionnaires", "secret", 5)
+
+    with pytest.raises(HTTPException) as error:
+        await client.readiness(uuid4(), uuid4())
+
+    assert error.value.status_code == 503
+    assert error.value.detail == "questionnaire scoring service is unavailable"
+    assert "private" not in error.value.detail
+
+
+@pytest.mark.asyncio
+async def test_router_rejects_unvalidated_forecast_points() -> None:
+    organization_id = uuid4()
+    athlete_id = uuid4()
+    current_user = SimpleNamespace(id=uuid4(), organization_id=organization_id)
+    session = FakeSession(
+        FakeResult(
+            scalar=SimpleNamespace(
+                athlete_id=athlete_id,
+                tenant_id=organization_id,
+            )
+        )
+    )
+    upstream = FakeBff(
+        {
+            "target": "readiness",
+            "model": "unvalidated-v1",
+            "status": "unvalidated",
+            "days_remaining": None,
+            "points": [
+                {
+                    "horizon_date": "2026-08-15",
+                    "point": 0.7,
+                    "lower": 0.5,
+                    "upper": 0.9,
+                }
+            ],
+        }
+    )
+
+    with pytest.raises(HTTPException) as error:
+        await athlete_forecast(
+            athlete_id,
+            current_user,
+            session,
+            upstream,
+            "readiness",
+        )
+
+    assert error.value.status_code == 502
+
+
+@pytest.mark.asyncio
+async def test_authorized_insight_view_adds_name_but_never_phone() -> None:
+    organization_id = uuid4()
+    team_id = uuid4()
+    athlete_id = uuid4()
+    current_user = SimpleNamespace(id=uuid4(), organization_id=organization_id)
+    athlete = SimpleNamespace(athlete_id=athlete_id, tenant_id=organization_id)
+    player = SimpleNamespace(
+        first_name="Mario",
+        last_name="Rossi",
+        phone="+393331234567",
+    )
+    session = FakeSession(
+        FakeResult(scalar=SimpleNamespace(id=team_id, organization_id=organization_id)),
+        FakeResult(rows=[(athlete, player)]),
+    )
+    upstream = FakeBff(
+        {
+            "cold_start": False,
+            "days_remaining": None,
+            "cards": [
+                {
+                    "athlete_id": str(athlete_id),
+                    "headline": "Wellness sotto il suo normale — vale un check",
+                    "overlay": {
+                        "unit": "z_score",
+                        "series": [
+                            {
+                                "code": "external_load_z",
+                                "label": "Carico esterno",
+                                "points": [{"date": "2026-08-09", "value": 1.4}],
+                            },
+                            {
+                                "code": "wellness_z",
+                                "label": "Wellness",
+                                "points": [{"date": "2026-08-09", "value": -1.2}],
+                            },
+                        ],
+                    },
+                }
+            ],
+        }
+    )
+
+    response = await today_insights(team_id, current_user, session, upstream)
+
+    assert response.cards[0].athlete_name == "M. Rossi"
+    assert "+393331234567" not in response.model_dump_json()
+
+
+@pytest.mark.asyncio
+async def test_bff_rejects_cards_in_a_cold_start_feed() -> None:
+    organization_id = uuid4()
+    team_id = uuid4()
+    current_user = SimpleNamespace(id=uuid4(), organization_id=organization_id)
+    session = FakeSession(
+        FakeResult(scalar=SimpleNamespace(id=team_id, organization_id=organization_id)),
+    )
+    upstream = FakeBff(
+        {
+            "cold_start": True,
+            "days_remaining": 8,
+            "cards": [{"athlete_id": str(uuid4())}],
+        }
+    )
+
+    with pytest.raises(HTTPException) as error:
+        await today_insights(team_id, current_user, session, upstream)
+
+    assert error.value.status_code == 502
+    assert error.value.detail == "cold-start insight feed contained cards"
+
+
+@pytest.mark.asyncio
+async def test_provisioning_uses_dedicated_secret_and_minimum_pseudonymous_payload(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(bff_module.httpx, "AsyncClient", FakeAsyncClient)
+    athlete_id = uuid4()
+    team_id = uuid4()
+    FakeAsyncClient.response = FakeHttpResponse(
+        200,
+        {
+            "athlete_id": str(athlete_id),
+            "team_id": str(team_id),
+            "birth_year": 2004,
+            "active": True,
+        },
+    )
+    client = QuestionnairesBffClient(
+        "http://questionnaires",
+        "read-only-secret",
+        5,
+        "provisioning-secret",
+    )
+
+    await client.provision_athlete(
+        athlete_id=athlete_id,
+        team_id=team_id,
+        birth_year=2004,
+        active=True,
+    )
+
+    method, path, params, body, headers = FakeAsyncClient.last_request
+    assert method == "PUT"
+    assert path == f"/internal/provisioning/athletes/{athlete_id}"
+    assert params is None
+    assert body == {
+        "athlete_id": str(athlete_id),
+        "team_id": str(team_id),
+        "birth_year": 2004,
+        "active": True,
+    }
+    assert headers == {"Authorization": "Bearer provisioning-secret"}
+    assert not ({"name", "phone", "consent"} & body.keys())
+
+
+@pytest.mark.asyncio
+async def test_platform_soft_removal_provisions_active_false() -> None:
+    class CapturingProvisioner:
+        payload = None
+
+        async def provision_athlete(self, **payload):
+            self.payload = payload
+            return payload
+
+    provisioner = CapturingProvisioner()
+    athlete_id = uuid4()
+    team_id = uuid4()
+
+    await provision_player_athlete(
+        provisioner,
+        SimpleNamespace(
+            team_id=team_id,
+            date_of_birth=date(2004, 6, 1),
+            is_active=False,
+        ),
+        SimpleNamespace(
+            athlete_id=athlete_id,
+            status=AthleteStatus.INACTIVE,
+        ),
+    )
+
+    assert provisioner.payload == {
+        "athlete_id": athlete_id,
+        "team_id": team_id,
+        "birth_year": 2004,
+        "active": False,
+    }

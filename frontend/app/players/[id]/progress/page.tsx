@@ -1,11 +1,8 @@
 import React from "react";
+import { AthleteReadinessSurface } from "@/components/readiness/AthleteReadinessSurface";
 
 type ProgressSnapshot = {
   player_id: string | number;
-  injury: {
-    probability: number;
-    level: string;
-  };
   technical: {
     class: string;
     probabilities: number[];
@@ -22,7 +19,6 @@ type ProgressSnapshot = {
 
 type ProgressHistoryPoint = {
   date: string;
-  injury_probability: number;
   technical_index: number;
   tactical_index: number;
   psychological_index: number;
@@ -57,19 +53,6 @@ async function fetchHistory(playerId: string): Promise<ProgressHistory> {
     throw new Error("Failed to fetch history");
   }
   return res.json();
-}
-
-function levelColor(level: string): string {
-  switch (level) {
-    case "green":
-      return "bg-green-500 text-white";
-    case "yellow":
-      return "bg-yellow-400 text-black";
-    case "red":
-      return "bg-red-500 text-white";
-    default:
-      return "bg-gray-300 text-gray-900";
-  }
 }
 
 function trendColor(trend: string): string {
@@ -178,7 +161,7 @@ export default async function PlayerProgressPage({ params }: PageProps) {
             Player {snapshot.player_id} — Progress Dashboard
           </h1>
           <p className="text-sm text-gray-500">
-            Injury risk + technical, tactical and psychological progress
+            Readiness individuale e progresso tecnico, tattico e psicologico
           </p>
         </div>
         {history.history.length > 0 ? (
@@ -188,18 +171,9 @@ export default async function PlayerProgressPage({ params }: PageProps) {
         ) : null}
       </header>
 
-      <section className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="border rounded-xl p-4 bg-white shadow-sm">
-          <h2 className="text-sm font-semibold mb-2">Injury risk</h2>
-          <div
-            className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${levelColor(snapshot.injury.level)}`}
-          >
-            {snapshot.injury.level.toUpperCase()}
-          </div>
-          <p className="mt-2 text-sm text-gray-600">
-            Probability: {(snapshot.injury.probability * 100).toFixed(1)}%
-          </p>
-        </div>
+      <AthleteReadinessSurface playerId={playerId} />
+
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {[
           { title: "Technical", data: snapshot.technical },
           { title: "Tactical", data: snapshot.tactical },
@@ -253,4 +227,3 @@ export default async function PlayerProgressPage({ params }: PageProps) {
     </div>
   );
 }
-

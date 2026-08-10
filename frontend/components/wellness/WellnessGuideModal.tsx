@@ -35,16 +35,14 @@ export default function WellnessGuideModal({ open, onClose }: WellnessGuideModal
           <section className="rounded-xl border border-[#C8DDF4] bg-[#E6F1FB] p-4">
             <h3 className="font-semibold text-[#0C447C]">1. Readiness</h3>
             <p className="mt-2 text-sm text-[#0C447C]">
-              Punteggio 0-100 che combina sonno, fatica, stress, umore e recupero muscolare. Più è alto,
-              più l&apos;atleta è pronto.
+              Stato server-side con etichetta e icona. I fattori spiegano gli scostamenti dal baseline individuale.
             </p>
           </section>
 
           <section className="rounded-xl border border-[#F0D7A5] bg-[#FAEEDA] p-4">
-            <h3 className="font-semibold text-[#633806]">2. Variazioni (Δ)</h3>
+            <h3 className="font-semibold text-[#633806]">2. Fattori</h3>
             <p className="mt-2 text-sm text-[#633806]">
-              Mostra la differenza rispetto al giorno precedente. Un valore positivo indica miglioramento,
-              negativo un calo.
+              Mostrano la direzione dei segnali rispetto al normale personale dell&apos;atleta.
             </p>
           </section>
 
@@ -57,20 +55,11 @@ export default function WellnessGuideModal({ open, onClose }: WellnessGuideModal
           </section>
 
           <section className="rounded-xl border border-[#CFE1BA] bg-[#EAF3DE] p-4">
-            <h3 className="font-semibold text-[#27500A]">4. Livello di Rischio</h3>
+            <h3 className="font-semibold text-[#27500A]">4. Proiezione</h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[#27500A]">
-              <li>
-                <strong>LOW:</strong> atleta in condizioni ottimali
-              </li>
-              <li>
-                <strong>MEDIUM:</strong> monitorare con attenzione
-              </li>
-              <li>
-                <strong>HIGH:</strong> considerare riduzione del carico
-              </li>
-              <li>
-                <strong>CRITICAL:</strong> richiede intervento immediato
-              </li>
+              <li>Con modello validato: linea e banda d&apos;incertezza.</li>
+              <li>Durante il baseline: giorni ancora necessari.</li>
+              <li>Senza validazione: nessun punto viene mostrato.</li>
             </ul>
           </section>
 

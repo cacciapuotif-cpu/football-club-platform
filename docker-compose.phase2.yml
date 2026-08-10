@@ -1,0 +1,9 @@
+# Immutable production overlay for the validated NextGoal 2.0 Phase 2 frontend.
+# Keep the development Compose file as the service baseline, but never bind-mount
+# source or rebuild inside the live frontend container.
+services:
+  frontend:
+    image: football-club-platform-frontend:phase2-20260810
+    build: !reset null
+    volumes: !reset []
+    command: !reset null

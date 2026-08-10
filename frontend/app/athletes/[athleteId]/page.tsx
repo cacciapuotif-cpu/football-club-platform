@@ -1,13 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { format } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { acknowledgeAlert, fetchAthleteContext } from '@/lib/api/wellness'
-import type { AthleteContextResponse, ReadinessTrendPoint } from '@/types/wellness'
+import type { AthleteContextResponse } from '@/types/wellness'
 import { useI18n } from '@/lib/i18n/I18nProvider'
-import { useTheme } from '@/lib/theme/ThemeProvider'
+import { AthleteReadinessSurface } from '@/components/readiness/AthleteReadinessSurface'
 
 type Props = {
   params: { athleteId: string }
@@ -24,21 +24,6 @@ const severityClass: Record<string, string> = {
 
 const formatTimestamp = (value: string) => format(new Date(value), "d MMM yyyy 'alle' HH:mm", { locale: it })
 
-const buildTrendPolyline = (points: ReadinessTrendPoint[]): string => {
-  if (!points.length) return ''
-  const scores = points.map((point) => point.readiness_score ?? 0)
-  const max = Math.max(...scores)
-  const min = Math.min(...scores)
-  const range = max - min || 1
-  return points
-    .map((point, index) => {
-      const x = (index / Math.max(points.length - 1, 1)) * 100
-      const y = 100 - (((point.readiness_score ?? 0) - min) / range) * 100
-      return `${x},${y}`
-    })
-    .join(' ')
-}
-
 export default function AthletePage({ params }: Props) {
   const [context, setContext] = useState<AthleteContextResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -47,8 +32,6 @@ export default function AthletePage({ params }: Props) {
   const [ackPending, setAckPending] = useState<string | null>(null)
 
   const { t } = useI18n()
-  const { accentColor } = useTheme()
-
   const loadContext = useCallback(async () => {
     try {
       setLoading(true)
@@ -80,11 +63,6 @@ export default function AthletePage({ params }: Props) {
       setAckPending(null)
     }
   }
-
-  const readinessPolyline = useMemo(
-    () => (context ? buildTrendPolyline(context.readiness_trend) : ''),
-    [context]
-  )
 
   if (loading && !context) {
     return (
@@ -171,42 +149,10 @@ export default function AthletePage({ params }: Props) {
 
       {tab === 'wellness' && (
         <div className="space-y-6">
-          <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
-            <header className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: accentColor }}>
-                  Readiness Trend
-                </h2>
-                <p className="text-xs text-gray-500">
-                  Valori readiness (0-100) • ultimi {context.readiness_trend.length} punti
-                </p>
-              </div>
-            </header>
-            {context.readiness_trend.length ? (
-              <div className="relative h-40 w-full">
-                <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full text-blue-500">
-                  <polyline
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    points={readinessPolyline}
-                  />
-                </svg>
-                <div className="absolute bottom-0 left-0 right-0 flex justify-between text-xs text-gray-500">
-                  <span>{format(new Date(context.readiness_trend[0].event_ts), 'd MMM', { locale: it })}</span>
-                  <span>
-                    {format(
-                      new Date(context.readiness_trend[context.readiness_trend.length - 1].event_ts),
-                      'd MMM',
-                      { locale: it }
-                    )}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <p className="text-sm text-gray-500">Nessun dato readiness disponibile.</p>
-            )}
-          </section>
+          <AthleteReadinessSurface
+            athleteId={params.athleteId}
+            athleteName={context.player.full_name ?? undefined}
+          />
 
           <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
             <header className="mb-4">
@@ -357,4 +303,3 @@ export default function AthletePage({ params }: Props) {
     </div>
   )
 }
-

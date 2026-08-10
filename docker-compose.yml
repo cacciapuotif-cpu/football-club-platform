@@ -159,8 +159,14 @@ services:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       SENTRY_DSN: ${SENTRY_DSN:-}
       JWT_SECRET: ${JWT_SECRET}
+      QUESTIONNAIRE_SERVICE_URL: ${QUESTIONNAIRE_SERVICE_URL:-}
+      QUESTIONNAIRE_BFF_READ_API_KEY: ${QUESTIONNAIRE_BFF_READ_API_KEY:-}
+      QUESTIONNAIRE_PROVISIONING_API_KEY: ${QUESTIONNAIRE_PROVISIONING_API_KEY:-}
+      QUESTIONNAIRE_SERVICE_TIMEOUT_SEC: ${QUESTIONNAIRE_SERVICE_TIMEOUT_SEC:-5}
     ports:
       - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./backend:/app
       - backend_storage:/data/storage
@@ -277,8 +283,21 @@ services:
       - ./frontend:/app
       - /app/node_modules
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     command: sh -lc "rm -rf .next && npm run build && npm run start"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
     restart: unless-stopped
 
   # ============================================
@@ -402,7 +421,6 @@ volumes:
     driver: local
   tempo_data:
     driver: local
-
 # ============================================
 # NETWORKS
 # ============================================

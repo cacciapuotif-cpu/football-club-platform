@@ -12,9 +12,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { API_URL, resolveApiUrl } from '@/lib/api'
+import { API_URL } from '@/lib/api'
 import type { Player } from '@/types/player'
 import type { TrainingSession } from '@/types/training'
+import { AthleteReadinessSurface } from '@/components/readiness/AthleteReadinessSurface'
 import {
   getPlayerOverview,
   getPlayerProgress,
@@ -26,16 +27,6 @@ import {
 
 import { getAccessToken } from '@/lib/auth/session'
 type TabKey = 'profile' | 'wellness' | 'ml' | 'sessions' | 'injuries'
-
-type MlPredictionResponse = {
-  expected_performance?: number
-  confidence_lower?: number
-  confidence_upper?: number
-  threshold?: string
-  overload_probability?: number
-  overload_risk_level?: string
-  feature_importances?: Record<string, number>
-}
 
 type InjuryItem = {
   id: string
@@ -53,26 +44,6 @@ const tabs: Array<{ key: TabKey; label: string }> = [
   { key: 'sessions', label: 'Sessioni' },
   { key: 'injuries', label: 'Infortuni' },
 ]
-
-const mlFeatureLabels: Record<string, string> = {
-  sleep_hours: 'Ore sonno',
-  sleep_quality: 'Qualità sonno',
-  soreness: 'Dolori muscolari',
-  muscle_soreness: 'Dolori muscolari',
-  stress: 'Stress',
-  fatigue: 'Fatica',
-  hrv_ms: 'HRV',
-  resting_hr_bpm: 'FC riposo',
-  acwr: 'ACWR',
-  readiness: 'Readiness',
-}
-
-const fallbackMlFeatures = {
-  acwr: 0.74,
-  sleep_hours: -0.42,
-  soreness: 0.31,
-  hrv_ms: -0.27,
-}
 
 function getRoleName(role?: string | null) {
   return (
@@ -174,7 +145,6 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
   const [overview, setOverview] = useState<PlayerOverview | null>(null)
   const [trainingLoad, setTrainingLoad] = useState<TrainingLoadResponse | null>(null)
   const [wellnessProgress, setWellnessProgress] = useState<ProgressResponse | null>(null)
-  const [mlPrediction, setMlPrediction] = useState<MlPredictionResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [tabLoading, setTabLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -261,19 +231,7 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
       }
 
       if (tab === 'ml') {
-        const [loadData, predictionRes] = await Promise.all([
-          getPlayerTrainingLoad(params.id, { window_short: 7, window_long: 28 }),
-          fetch(resolveApiUrl(`/ml/wellness/${params.id}`)).catch(() => null),
-        ])
-
-        setTrainingLoad(loadData)
-
-        if (predictionRes && predictionRes.ok) {
-          const predictionData = await predictionRes.json()
-          setMlPrediction(predictionData)
-        } else {
-          setMlPrediction(null)
-        }
+        // The readiness surface owns its BFF request and renders no local fallback.
       }
     } catch (err) {
       console.error(`Error loading ${tab} data`, err)
@@ -315,18 +273,6 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
       hrv_ms: Number(point.hrv_ms || 0),
     }))
   }, [wellnessProgress])
-
-  const mlFeatures = useMemo(() => {
-    const source = mlPrediction?.feature_importances || fallbackMlFeatures
-    return Object.entries(source)
-      .slice(0, 5)
-      .map(([key, value]) => ({
-        key,
-        label: mlFeatureLabels[key] || key.replaceAll('_', ' '),
-        value: Math.abs(Number(value)),
-        direction: Number(value) >= 0 ? 'risk' : 'protective',
-      }))
-  }, [mlPrediction])
 
   const injuryTimeline = useMemo<InjuryItem[]>(() => {
     if (!player?.is_injured) return []
@@ -624,73 +570,10 @@ export default function PlayerDetailPage({ params }: { params: { id: string } })
 
       {activeTab === 'ml' ? (
         <section style={{ display: 'grid', gap: 16 }}>
-          <div className="ng-card" style={{ padding: 18 }}>
-            <div className="section-label" style={{ marginBottom: 8 }}>
-              Risk gauge
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div className="ng-mono" style={{ fontSize: 28, fontWeight: 700, color: '#A32D2D' }}>
-                {Math.round((mlPrediction?.overload_probability || 0.22) * 100)}%
-              </div>
-              <span
-                className={mlPrediction?.overload_risk_level === 'high' ? 'ng-badge-danger' : mlPrediction?.overload_risk_level === 'medium' ? 'ng-badge-caution' : 'ng-badge-optimal'}
-              >
-                {(mlPrediction?.overload_risk_level || 'low').toUpperCase()}
-              </span>
-            </div>
-            <div style={{ height: 8, background: '#F1EFE8', borderRadius: 999, overflow: 'hidden' }}>
-              <div
-                style={{
-                  width: `${Math.round((mlPrediction?.overload_probability || 0.22) * 100)}%`,
-                  height: '100%',
-                  background: mlPrediction?.overload_risk_level === 'high' ? '#E24B4A' : mlPrediction?.overload_risk_level === 'medium' ? '#EF9F27' : '#3B6D11',
-                  borderRadius: 999,
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="ng-card" style={{ padding: 18 }}>
-            <div className="section-label" style={{ marginBottom: 12 }}>
-              Feature importance
-            </div>
-            <div style={{ display: 'grid', gap: 10 }}>
-              {mlFeatures.map((feature) => (
-                <div key={feature.key} style={{ display: 'grid', gridTemplateColumns: '140px 1fr 44px', gap: 10, alignItems: 'center' }}>
-                  <div style={{ fontSize: 11, color: 'var(--ng-gray-600)' }}>{feature.label}</div>
-                  <div style={{ height: 6, background: '#F1EFE8', borderRadius: 999, overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        width: `${Math.min(100, feature.value * 100)}%`,
-                        height: '100%',
-                        background: feature.direction === 'risk' ? '#E24B4A' : '#3B6D11',
-                      }}
-                    />
-                  </div>
-                  <div className="ng-mono" style={{ fontSize: 11, color: 'var(--ng-gray-600)', textAlign: 'right' }}>
-                    {feature.value.toFixed(2)}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
-            {[
-              { label: '30 giorni', value: Math.round((mlPrediction?.expected_performance || 68) - 8) },
-              { label: '60 giorni', value: Math.round(mlPrediction?.expected_performance || 68) },
-              { label: '90 giorni', value: Math.round((mlPrediction?.expected_performance || 68) + 6) },
-            ].map((item) => (
-              <div key={item.label} className="ng-card" style={{ padding: 16 }}>
-                <div className="section-label" style={{ marginBottom: 4 }}>
-                  {item.label}
-                </div>
-                <div className="ng-mono" style={{ fontSize: 24, fontWeight: 600, color: 'var(--ng-gray-900)' }}>
-                  {item.value}
-                </div>
-              </div>
-            ))}
-          </div>
+          <AthleteReadinessSurface
+            playerId={params.id}
+            athleteName={`${player.first_name} ${player.last_name}`}
+          />
         </section>
       ) : null}
 

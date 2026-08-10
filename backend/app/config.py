@@ -7,7 +7,7 @@ import json
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import AliasChoices, Field, field_validator, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -170,6 +170,12 @@ class Settings(BaseSettings):
 
     # Frontend URL for notifications
     FRONTEND_URL: str = "http://localhost:3000"
+
+    # Pseudonymous questionnaire/scoring service (server-to-server only)
+    QUESTIONNAIRE_SERVICE_URL: str | None = None
+    QUESTIONNAIRE_BFF_READ_API_KEY: SecretStr | None = None
+    QUESTIONNAIRE_PROVISIONING_API_KEY: SecretStr | None = None
+    QUESTIONNAIRE_SERVICE_TIMEOUT_SEC: float = Field(default=5.0, gt=0, le=30)
 
     # Cron / Scheduled Jobs
     CRON_WEEKLY_STAFF_BRIEF: str = "0 8 * * 1"

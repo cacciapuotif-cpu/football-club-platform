@@ -4,15 +4,14 @@ import { use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { API_URL } from '@/lib/api'
+import { AthleteReadinessSurface } from '@/components/readiness/AthleteReadinessSurface'
 import {
   getPlayerMatchSummary,
   getPlayerOverview,
   getPlayerProgress,
-  getPlayerReadiness,
   type MatchSummaryResponse,
   type PlayerOverview,
   type ProgressResponse,
-  type ReadinessResponse,
 } from '@/lib/api/player-progress'
 
 interface TrendData {
@@ -24,20 +23,6 @@ interface TrendData {
   sprints_over_25kmh: number | null
   rpe: number | null
   coach_rating: number | null
-}
-
-interface MLPrediction {
-  expected_performance: number
-  confidence_lower: number
-  confidence_upper: number
-  threshold: string
-  overload_risk: {
-    level: string
-    probability: number
-  }
-  explanation: {
-    natural_language: string
-  }
 }
 
 interface SummaryData {
@@ -65,7 +50,6 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
   const [error, setError] = useState<string | null>(null)
   const [summary, setSummary] = useState<SummaryData | null>(null)
   const [trendData, setTrendData] = useState<TrendData[]>([])
-  const [mlPrediction, setMlPrediction] = useState<MLPrediction | null>(null)
 
   useEffect(() => {
     loadDashboardData()
@@ -76,7 +60,7 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
       setLoading(true)
       setError(null)
 
-      const [playerRes, overviewData, trainingProgress, readinessData, matchData] = await Promise.all([
+      const [playerRes, overviewData, trainingProgress, matchData] = await Promise.all([
         fetch(`${API_URL}/players/${resolvedParams.id}`),
         getPlayerOverview(resolvedParams.id, '28d'),
         getPlayerProgress(resolvedParams.id, {
@@ -85,10 +69,6 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
           families: 'training',
           metrics: 'total_distance,sprint_count,rpe_post',
           grouping: 'day',
-        }),
-        getPlayerReadiness(resolvedParams.id, {
-          date_from: new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10),
-          date_to: new Date().toISOString().slice(0, 10),
         }),
         getPlayerMatchSummary(resolvedParams.id, {
           date_from: new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10),
@@ -102,9 +82,6 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
         playerName = `${playerData.first_name || ''} ${playerData.last_name || ''}`.trim() || resolvedParams.id
       }
 
-      const readinessByDate = new Map(
-        (readinessData?.series || []).map((item) => [item.date, item.readiness ?? null])
-      )
       const passAccuracyByDate = new Map(
         (matchData?.matches || []).map((item) => [item.match_date, item.pass_accuracy ?? null])
       )
@@ -112,10 +89,10 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
       const trendRows: TrendData[] = (trainingProgress.series || [])
         .map((row, index, list) => {
           const sessionDate = String(row.bucket_start)
-          const performanceIndex = Number(readinessByDate.get(sessionDate) ?? 0)
+          const performanceIndex = Number(passAccuracyByDate.get(sessionDate) ?? 0)
           const rollingWindow = list
             .slice(Math.max(0, index - 6), index + 1)
-            .map((candidate) => Number(readinessByDate.get(String(candidate.bucket_start)) ?? 0))
+            .map((candidate) => Number(passAccuracyByDate.get(String(candidate.bucket_start)) ?? 0))
           const progressRolling = average(rollingWindow)
 
           return {
@@ -146,7 +123,7 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
         player_id: resolvedParams.id,
         player_name: playerName,
         total_sessions: overviewData.training_sessions + overviewData.matches,
-        avg_performance_index: Number((readinessData.avg_7d ?? average(performanceValues)).toFixed(1)),
+        avg_performance_index: Number(average(performanceValues).toFixed(1)),
         max_performance_index: Number((Math.max(...performanceValues, 0)).toFixed(1)),
         min_performance_index: Number((Math.min(...performanceValues, 0)).toFixed(1)),
         training_stats: {
@@ -160,30 +137,6 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
       }
 
       setSummary(normalizedSummary)
-
-      // Load ML wellness prediction (real versioned endpoint)
-      const mlRes = await fetch(`${API_URL}/ml/wellness/${resolvedParams.id}`)
-      if (mlRes.ok) {
-        const prediction = await mlRes.json()
-        setMlPrediction({
-          expected_performance: prediction.expected_performance,
-          confidence_lower: prediction.confidence_lower,
-          confidence_upper: prediction.confidence_upper,
-          threshold: prediction.threshold,
-          overload_risk: {
-            level: prediction.overload_risk_level,
-            probability: prediction.overload_probability,
-          },
-          explanation: {
-            natural_language: `Top feature: ${Object.entries(prediction.feature_importances || {})
-              .slice(0, 3)
-              .map(([key, value]) => `${key} (${Number(value).toFixed(2)})`)
-              .join(', ') || 'n/d'}`,
-          },
-        })
-      } else {
-        setMlPrediction(null)
-      }
 
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Errore nel caricamento dati')
@@ -217,19 +170,6 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
   const performanceValues = trendData.map(d => d.performance_index)
   const avgPerformance = performanceValues.reduce((a, b) => a + b, 0) / performanceValues.length
   const maxPerformance = Math.max(...performanceValues)
-
-  // Threshold colors
-  const thresholdColor = {
-    'attenzione': 'red',
-    'neutro': 'yellow',
-    'in_crescita': 'green'
-  }[mlPrediction?.threshold || 'neutro']
-
-  const riskColor = {
-    'low': 'green',
-    'medium': 'yellow',
-    'high': 'red'
-  }[mlPrediction?.overload_risk.level || 'low']
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl">
@@ -276,95 +216,11 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
         </div>
       </div>
 
-      {/* ML Prediction Card */}
-      {mlPrediction && (
-        <div className="bg-gradient-to-r from-purple-50 to-blue-50 rounded-lg shadow-lg p-6 mb-8">
-          <h2 className="text-2xl font-bold text-gray-800 mb-4">🤖 Predizione Machine Learning</h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Performance Prediction */}
-            <div>
-              <div className="bg-white rounded-lg p-4">
-                <div className="text-sm font-medium text-gray-600 mb-2">Performance Attesa</div>
-                <div className="flex items-baseline gap-3 mb-3">
-                  <div className="text-4xl font-bold text-blue-600">
-                    {mlPrediction.expected_performance.toFixed(1)}
-                  </div>
-                  <div className="text-sm text-gray-500">
-                    [{mlPrediction.confidence_lower.toFixed(1)} - {mlPrediction.confidence_upper.toFixed(1)}]
-                  </div>
-                </div>
-
-                {/* Threshold indicator */}
-                <div className={`inline-block px-3 py-1 rounded-full text-sm font-semibold
-                  ${mlPrediction.threshold === 'in_crescita' ? 'bg-green-100 text-green-800' :
-                    mlPrediction.threshold === 'attenzione' ? 'bg-red-100 text-red-800' :
-                    'bg-yellow-100 text-yellow-800'}`}>
-                  {mlPrediction.threshold === 'in_crescita' ? '↗ In Crescita' :
-                   mlPrediction.threshold === 'attenzione' ? '⚠ Attenzione' :
-                   '→ Neutro'}
-                </div>
-
-                {/* Progress bar */}
-                <div className="mt-4 w-full bg-gray-200 rounded-full h-3">
-                  <div
-                    className={`h-3 rounded-full transition-all ${
-                      mlPrediction.threshold === 'in_crescita' ? 'bg-green-500' :
-                      mlPrediction.threshold === 'attenzione' ? 'bg-red-500' :
-                      'bg-yellow-500'
-                    }`}
-                    style={{ width: `${mlPrediction.expected_performance}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Overload Risk */}
-            <div>
-              <div className="bg-white rounded-lg p-4">
-                <div className="text-sm font-medium text-gray-600 mb-2">Rischio Sovraccarico</div>
-                <div className="flex items-baseline gap-3 mb-3">
-                  <div className={`text-4xl font-bold ${
-                    mlPrediction.overload_risk.level === 'low' ? 'text-green-600' :
-                    mlPrediction.overload_risk.level === 'medium' ? 'text-yellow-600' :
-                    'text-red-600'
-                  }`}>
-                    {(mlPrediction.overload_risk.probability * 100).toFixed(0)}%
-                  </div>
-                </div>
-
-                {/* Risk level badge */}
-                <div className={`inline-block px-3 py-1 rounded-full text-sm font-semibold
-                  ${mlPrediction.overload_risk.level === 'low' ? 'bg-green-100 text-green-800' :
-                    mlPrediction.overload_risk.level === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                    'bg-red-100 text-red-800'}`}>
-                  {mlPrediction.overload_risk.level === 'low' ? '✓ Basso' :
-                   mlPrediction.overload_risk.level === 'medium' ? '⚠ Medio' :
-                   '⛔ Alto'}
-                </div>
-
-                {/* Risk bar */}
-                <div className="mt-4 w-full bg-gray-200 rounded-full h-3">
-                  <div
-                    className={`h-3 rounded-full transition-all ${
-                      mlPrediction.overload_risk.level === 'low' ? 'bg-green-500' :
-                      mlPrediction.overload_risk.level === 'medium' ? 'bg-yellow-500' :
-                      'bg-red-500'
-                    }`}
-                    style={{ width: `${mlPrediction.overload_risk.probability * 100}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Explanation */}
-          <div className="mt-4 bg-white rounded-lg p-4">
-            <div className="text-sm font-medium text-gray-600 mb-2">📊 Spiegazione</div>
-            <p className="text-gray-800">{mlPrediction.explanation.natural_language}</p>
-          </div>
-        </div>
-      )}
+      <AthleteReadinessSurface
+        playerId={resolvedParams.id}
+        athleteName={summary.player_name}
+        className="mb-8"
+      />
 
       {/* Performance Trend Chart (Simple ASCII/Text visualization) */}
       <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
@@ -474,17 +330,9 @@ export default function PlayerDashboardEnhanced({ params }: { params: Promise<{ 
         <div className="bg-white rounded-lg shadow-lg p-6">
           <h3 className="text-lg font-semibold text-gray-800 mb-4">Azioni Raccomandate</h3>
           <div className="space-y-2">
-            {mlPrediction && mlPrediction.overload_risk.level === 'high' && (
-              <div className="text-sm bg-red-50 text-red-800 p-2 rounded">
-                ⚠️ Ridurre carico allenamento
-              </div>
-            )}
-            {mlPrediction && mlPrediction.threshold === 'in_crescita' && (
-              <div className="text-sm bg-green-50 text-green-800 p-2 rounded">
-                ✓ Momento positivo - mantenere programma
-              </div>
-            )}
-            {/* Baseline Z-score indicator temporaneamente rimosso - proprietà non disponibile */}
+            <div className="text-sm bg-gray-50 text-gray-700 p-2 rounded">
+              Le azioni restano una decisione dello staff dopo il check individuale.
+            </div>
           </div>
         </div>
       </div>

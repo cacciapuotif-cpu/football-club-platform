@@ -197,7 +197,7 @@ export default function SessionsPage() {
 
       {!loading && viewMode === 'list' ? (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {sessions.map((session, index) => {
+          {sessions.map((session) => {
             const style = sessionTypeStyles[session.type] || sessionTypeStyles.other
             const start = formatSessionDate(session.start_ts)
             return (
@@ -220,26 +220,26 @@ export default function SessionsPage() {
                     {start.date} · {start.time}
                   </div>
                   <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ng-gray-900)' }}>
-                    {session.notes || `Sessione ${index + 1}`}
+                    {session.notes || 'Sessione senza note'}
                   </div>
                 </div>
                 <span className={style.badge}>{style.label}</span>
                 <div>
                   <div className="section-label">Load</div>
                   <div className="ng-mono" style={{ fontSize: 16, fontWeight: 700, color: 'var(--ng-amber-600)' }}>
-                    {session.load ?? 520}
+                    {session.load != null ? session.load : 'Nessun dato'}
                   </div>
                 </div>
                 <div className="session-secondary">
                   <div className="section-label">RPE</div>
                   <div className="ng-mono" style={{ fontSize: 16, fontWeight: 700, color: '#185FA5' }}>
-                    {session.rpe_avg ?? 6.4}
+                    {session.rpe_avg != null ? session.rpe_avg : 'Nessun dato'}
                   </div>
                 </div>
                 <div className="session-secondary">
                   <div className="section-label">Atleti</div>
                   <div className="ng-mono" style={{ fontSize: 16, color: 'var(--ng-gray-600)' }}>
-                    {18 + (index % 8)}
+                    Nessun dato
                   </div>
                 </div>
                 <div style={{ marginLeft: 'auto' }}>

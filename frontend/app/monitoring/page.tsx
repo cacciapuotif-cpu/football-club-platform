@@ -1,25 +1,19 @@
 'use client'
 
 /**
- * Monitoring & advice board: team risk overview from the heuristic engine,
- * with per-player actionable recommendations and team comparison.
+ * Monitoring & advice board backed by honest readiness, with the existing
+ * recommendation drill-down preserved as progressive disclosure.
  */
 
 import { useCallback, useEffect, useState } from 'react'
 import {
   getPlayerRecommendations,
-  getTeamRisk,
   type PlayerRecommendations,
-  type PlayerRisk,
-  type TeamRiskOverview,
 } from '@/lib/api/monitoring'
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Info, Lightbulb } from 'lucide-react'
-
-const LEVEL_STYLES: Record<string, { badge: string; label: string }> = {
-  high: { badge: 'bg-red-600 text-white', label: 'Alto' },
-  caution: { badge: 'bg-yellow-500 text-white', label: 'Attenzione' },
-  ok: { badge: 'bg-green-600 text-white', label: 'Ok' },
-}
+import { ChevronDown, ChevronUp, Info, Lightbulb } from 'lucide-react'
+import { http } from '@/lib/http'
+import type { PlayerBasic } from '@/types/player'
+import { AthleteReadinessSurface } from '@/components/readiness/AthleteReadinessSurface'
 
 const PRIORITY_STYLES: Record<string, string> = {
   high: 'border-red-300 bg-red-50',
@@ -37,36 +31,35 @@ const METRIC_LABELS: Record<string, string> = {
 }
 
 export default function MonitoringPage() {
-  const [overview, setOverview] = useState<TeamRiskOverview | null>(null)
+  const [players, setPlayers] = useState<PlayerBasic[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [recommendations, setRecommendations] = useState<Record<string, PlayerRecommendations>>({})
   const [recLoading, setRecLoading] = useState<string | null>(null)
-  const [onlyFlagged, setOnlyFlagged] = useState(true)
 
   useEffect(() => {
-    getTeamRisk()
-      .then(setOverview)
+    http.get<PlayerBasic[]>('/players', { params: { limit: 300, is_active: true } })
+      .then((response) => setPlayers(response.data))
       .catch((err) => {
-        console.error('Error loading team risk:', err)
+        console.error('Error loading roster:', err)
         setError('Errore nel caricamento del monitoraggio')
       })
       .finally(() => setLoading(false))
   }, [])
 
   const toggle = useCallback(
-    async (player: PlayerRisk) => {
-      if (expanded === player.player_id) {
+    async (player: PlayerBasic) => {
+      if (expanded === player.id) {
         setExpanded(null)
         return
       }
-      setExpanded(player.player_id)
-      if (!recommendations[player.player_id]) {
-        setRecLoading(player.player_id)
+      setExpanded(player.id)
+      if (!recommendations[player.id]) {
+        setRecLoading(player.id)
         try {
-          const recs = await getPlayerRecommendations(player.player_id)
-          setRecommendations((current) => ({ ...current, [player.player_id]: recs }))
+          const recs = await getPlayerRecommendations(player.id)
+          setRecommendations((current) => ({ ...current, [player.id]: recs }))
         } catch (err) {
           console.error('Error loading recommendations:', err)
         } finally {
@@ -80,13 +73,9 @@ export default function MonitoringPage() {
   if (loading) {
     return <div className="p-8 text-gray-500">Caricamento monitoraggio…</div>
   }
-  if (error || !overview) {
+  if (error) {
     return <div className="p-8 text-red-600">{error ?? 'Nessun dato'}</div>
   }
-
-  const players = onlyFlagged
-    ? overview.players.filter((p) => p.level !== 'ok')
-    : overview.players
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
@@ -94,56 +83,32 @@ export default function MonitoringPage() {
         <Lightbulb className="w-7 h-7 text-yellow-500" />
         <h1 className="text-2xl font-bold">Consigli & Monitoraggio</h1>
       </div>
-      <p className="text-sm text-gray-500 mb-4">{overview.disclaimer}</p>
-
-      <div className="flex items-center gap-4 mb-6">
-        <div className="flex gap-3">
-          <span className="px-3 py-1 rounded-full bg-red-100 text-red-800 text-sm font-medium">
-            Alto: {overview.high}
-          </span>
-          <span className="px-3 py-1 rounded-full bg-yellow-100 text-yellow-800 text-sm font-medium">
-            Attenzione: {overview.caution}
-          </span>
-          <span className="px-3 py-1 rounded-full bg-gray-100 text-gray-700 text-sm font-medium">
-            Valutati: {overview.players_assessed}
-          </span>
-        </div>
-        <label className="ml-auto flex items-center gap-2 text-sm text-gray-600">
-          <input
-            type="checkbox"
-            checked={onlyFlagged}
-            onChange={(e) => setOnlyFlagged(e.target.checked)}
-          />
-          Solo giocatori con segnali
-        </label>
-      </div>
+      <p className="text-sm text-gray-500 mb-6">
+        Stato e fattori arrivano dal BFF; i consigli restano disponibili nel dettaglio.
+      </p>
 
       {players.length === 0 && (
-        <div className="flex items-center gap-2 p-4 rounded-lg border border-green-200 bg-green-50 text-green-800">
-          <CheckCircle2 className="w-5 h-5" />
-          Nessun giocatore con segnali di attenzione.
+        <div className="p-4 rounded-lg border border-gray-200 bg-gray-50 text-gray-700">
+          Nessun atleta disponibile.
         </div>
       )}
 
       <div className="space-y-3">
         {players.map((player) => {
-          const style = LEVEL_STYLES[player.level] ?? LEVEL_STYLES.ok
-          const isOpen = expanded === player.player_id
-          const recs = recommendations[player.player_id]
+          const isOpen = expanded === player.id
+          const recs = recommendations[player.id]
           return (
-            <div key={player.player_id} className="border rounded-lg bg-white shadow-sm">
+            <div key={player.id} className="border rounded-lg bg-white p-4 shadow-sm">
+              <AthleteReadinessSurface
+                playerId={player.id}
+                athleteName={`${player.first_name} ${player.last_name}`}
+              />
               <button
                 onClick={() => toggle(player)}
-                className="w-full flex items-center gap-3 p-4 text-left"
+                className="mt-3 w-full flex items-center gap-3 rounded-lg border border-gray-200 p-3 text-left focus:outline-none focus:ring-2 focus:ring-blue-600"
+                aria-expanded={isOpen}
               >
-                <span className={`px-2 py-0.5 rounded text-xs font-semibold ${style.badge}`}>
-                  {style.label}
-                </span>
-                <span className="font-semibold">{player.player_name}</span>
-                <span className="text-sm text-gray-500">
-                  score {player.score} · {player.data_sessions} sessioni
-                  {player.last_data_date ? ` · ultimo dato ${player.last_data_date}` : ''}
-                </span>
+                <span className="font-semibold">Consigli e confronto squadra</span>
                 <span className="ml-auto">
                   {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                 </span>
@@ -151,7 +116,7 @@ export default function MonitoringPage() {
 
               {isOpen && (
                 <div className="border-t px-4 py-4 space-y-4">
-                  {recLoading === player.player_id && (
+                  {recLoading === player.id && (
                     <div className="text-sm text-gray-500">Caricamento consigli…</div>
                   )}
 
@@ -215,20 +180,6 @@ export default function MonitoringPage() {
                     </>
                   )}
 
-                  {player.rules.some((r) => r.triggered) && (
-                    <div>
-                      <h3 className="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-1">
-                        <AlertTriangle className="w-4 h-4 text-yellow-600" /> Regole attivate
-                      </h3>
-                      <ul className="space-y-1 text-sm text-gray-700">
-                        {player.rules.filter((r) => r.triggered).map((r) => (
-                          <li key={r.rule}>
-                            <span className="font-medium">{r.description}:</span> {r.detail}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
                 </div>
               )}
             </div>

@@ -15,21 +15,23 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.models.player import Player
-from app.models.session import TrainingSession, SessionType as TrainingSessionType
-from app.models.wellness import WellnessData
+from app.models.session import SessionType as TrainingSessionType
+from app.models.session import TrainingSession
 from app.models.sessions_wellness import (
     Athlete,
     AthleteStatus,
     Session,
-    SessionType as AnalyticsSessionType,
-    WellnessReading,
     SessionParticipation,
     SessionParticipationStatus,
+    WellnessReading,
 )
+from app.models.sessions_wellness import (
+    SessionType as AnalyticsSessionType,
+)
+from app.models.wellness import WellnessData
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class SyncService:
@@ -64,9 +66,12 @@ class SyncService:
         result = await db.execute(stmt)
         athlete = result.scalar_one_or_none()
 
+        desired_status = (
+            AthleteStatus.ACTIVE if player.is_active else AthleteStatus.INACTIVE
+        )
         if athlete:
             # Update existing athlete
-            athlete.status = AthleteStatus.ACTIVE
+            athlete.status = desired_status
             if pii_token:
                 athlete.pii_token = pii_token
         else:
@@ -75,7 +80,7 @@ class SyncService:
                 tenant_id=tenant_id,
                 player_id=player.id,
                 pii_token=pii_token or f"pii_{player.id}",
-                status=AthleteStatus.ACTIVE,
+                status=desired_status,
             )
             db.add(athlete)
 

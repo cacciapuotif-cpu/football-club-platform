@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { getPlayerMetricsLatest } from '@/lib/api/metrics'
 import type { PlayerMetricsLatest } from '@/types/metrics'
+import { AthleteReadinessSurface } from '@/components/readiness/AthleteReadinessSurface'
 
 interface PlayerMetricsSummaryCardProps {
   playerId: string
@@ -48,8 +49,11 @@ export default function PlayerMetricsSummaryCard({ playerId }: PlayerMetricsSumm
 
   if (error || !data) {
     return (
-      <div className="bg-white rounded-lg shadow p-6">
-        <div className="text-center py-8 text-gray-500">{error}</div>
+      <div className="space-y-4">
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="text-center py-4 text-gray-500">{error}</div>
+        </div>
+        <AthleteReadinessSurface playerId={playerId} />
       </div>
     )
   }
@@ -73,7 +77,7 @@ export default function PlayerMetricsSummaryCard({ playerId }: PlayerMetricsSumm
         </span>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* ACWR */}
         <div className="bg-gray-50 rounded-lg p-4">
           <div className="text-sm text-gray-600 mb-2">ACWR</div>
@@ -103,23 +107,14 @@ export default function PlayerMetricsSummaryCard({ playerId }: PlayerMetricsSumm
           <span className="text-xs text-gray-500 mt-2">unità di carico</span>
         </div>
 
-        {/* Readiness */}
-        <div className="bg-gradient-to-br from-blue-50 to-purple-50 rounded-lg p-4">
-          <div className="text-sm text-gray-600 mb-2">Readiness</div>
-          <div className="text-2xl font-bold text-blue-600">
-            {data.readiness !== null ? Math.round(data.readiness) : 'N/A'}
-          </div>
-          <span className="text-xs text-gray-500 mt-2">
-            {data.readiness !== null && '/100'}
-          </span>
-        </div>
       </div>
+
+      <AthleteReadinessSurface playerId={playerId} className="mt-4" />
 
       {/* Info tooltip */}
       <div className="mt-4 p-3 bg-blue-50 rounded text-xs text-blue-800">
         <strong>ACWR ottimale:</strong> 0.8-1.3 |
-        <strong className="ml-2">Monotonia bassa:</strong> &lt;2.0 |
-        <strong className="ml-2">Readiness:</strong> 0-100 (più alto = meglio)
+        <strong className="ml-2">Monotonia bassa:</strong> &lt;2.0
       </div>
     </div>
   )

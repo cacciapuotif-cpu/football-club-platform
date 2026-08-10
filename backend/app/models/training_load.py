@@ -19,7 +19,6 @@ class TrainingLoad(SQLModel, table=True):
         CheckConstraint("srpe_load = duration_min * rpe", name="ck_training_load_srpe_calculated"),
         CheckConstraint("session_source <> ''", name="ck_training_load_session_source"),
         Index("ix_training_load_org_player_date", "org_id", "player_id", "date"),
-        Index("ix_training_load_external_session_id", "external_session_id"),
         Index("ix_training_load_session_source", "session_source"),
         Index(
             "uq_training_load_player_date_external_session",

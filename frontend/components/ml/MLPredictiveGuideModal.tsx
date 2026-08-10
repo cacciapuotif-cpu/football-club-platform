@@ -19,7 +19,7 @@ export default function MLPredictiveGuideModal({ open, onClose }: MLPredictiveGu
           <div>
             <h2 className="text-2xl font-semibold text-gray-900">Guida al ML Predittivo</h2>
             <p className="mt-1 text-sm text-gray-500">
-              Comprendi le analisi predittive basate su Machine Learning per progressi e rischi infortuni
+              Comprendi readiness, fattori individuali e proiezioni con incertezza esplicita
             </p>
           </div>
           <button
@@ -54,17 +54,15 @@ export default function MLPredictiveGuideModal({ open, onClose }: MLPredictiveGu
           </section>
 
           <section className="rounded-xl border border-gray-200 bg-red-50/60 p-4">
-            <h3 className="font-semibold text-red-900">3. Monitoraggio Rischio (euristico)</h3>
+            <h3 className="font-semibold text-red-900">3. Readiness individuale</h3>
             <p className="mt-2 text-sm text-red-900">
-              Il sistema segnala situazioni di attenzione con regole trasparenti (ACWR, simmetria
-              PlayerMaker, picchi di carico, wellness). Non è una predizione ML di infortunio:
-              il modello predittivo verrà attivato quando saranno registrati abbastanza eventi
-              infortunio reali.
+              Il sistema rende lo stato calcolato dal servizio e i fattori rispetto al baseline personale.
+              Il browser non ricalcola né sostituisce dati mancanti.
             </p>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-red-800">
-              <li><strong>Ok (score &lt;15):</strong> Nessun segnale di attenzione</li>
-              <li><strong>Attenzione (15-39):</strong> Almeno una regola attivata, monitorare</li>
-              <li><strong>Alto (&ge;40):</strong> Più segnali concordanti, valutare riduzione carico</li>
+              <li><strong>Verde, ambra, rosso:</strong> stato accompagnato da icona e testo</li>
+              <li><strong>Baseline:</strong> giorni ancora necessari espliciti</li>
+              <li><strong>Dati insufficienti:</strong> nessun valore inventato</li>
             </ul>
           </section>
 
@@ -89,7 +87,7 @@ export default function MLPredictiveGuideModal({ open, onClose }: MLPredictiveGu
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-gray-700">
               <li>Seleziona un giocatore dal dropdown per visualizzare le predizioni</li>
               <li>Confronta le finestre temporali per capire se il progresso è sostenibile</li>
-              <li>Monitora injury risk settimanalmente per prevenire infortuni</li>
+              <li>Leggi sempre stato e fattori insieme prima del check individuale</li>
               <li>Usa explainability per personalizzare piani di allenamento e recupero</li>
             </ul>
           </section>

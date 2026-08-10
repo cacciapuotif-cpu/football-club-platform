@@ -268,6 +268,7 @@ from app.routers import (
     analytics,
     auth,
     data_ingestion,  # NEW: Data Hub - CSV import & job tracking
+    honest_insights,
     injuries,
     matches,
     metrics,
@@ -320,6 +321,7 @@ app.include_router(sessions.router, prefix=f"{api_prefix}/sessions", tags=["Trai
 app.include_router(training.router, prefix=f"{api_prefix}/training", tags=["Training & RPE"], dependencies=protected_dependencies)
 app.include_router(training_loads.router, prefix=f"{api_prefix}/training-load", tags=["Training Load"], dependencies=protected_dependencies)
 app.include_router(injuries.router, prefix=f"{api_prefix}/injuries", tags=["Injury Events"], dependencies=protected_dependencies)
+app.include_router(honest_insights.router, prefix=api_prefix, tags=["Honest Readiness & Insights"])
 app.include_router(metrics.router, prefix=f"{api_prefix}/metrics", tags=["Metrics & Readiness"], dependencies=protected_dependencies)
 app.include_router(monitoring.router, prefix=f"{api_prefix}/monitoring", tags=["Risk Monitoring"], dependencies=protected_dependencies)
 app.include_router(alerts.router, prefix=f"{api_prefix}/alerts", tags=["Alerts & Notifications"], dependencies=protected_dependencies)
