@@ -31,6 +31,7 @@ type AuthContextValue = {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
+const skipAuth = process.env.NEXT_PUBLIC_SKIP_AUTH === 'true'
 
 const isPublicRoute = (pathname: string) =>
   pathname === '/login' || pathname.startsWith('/q/') || pathname.startsWith('/forms/')
@@ -62,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     removeLegacyAccessToken()
 
     const unregister = registerUnauthorizedHandler(() => {
+      if (skipAuth) return
       clearSessionStorage()
       setUser(null)
       setStatus('anonymous')
@@ -78,6 +80,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true
 
     const restore = async () => {
+      if (skipAuth) {
+        if (active) setStatus('authenticated')
+        return
+      }
       if (!getStoredRefreshToken()) {
         if (active) setStatus('anonymous')
         return
@@ -172,4 +178,3 @@ export function useIsPublicRoute() {
   const pathname = usePathname()
   return isPublicRoute(pathname)
 }
-

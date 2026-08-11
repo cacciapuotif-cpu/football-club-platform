@@ -68,6 +68,7 @@ async def test_upstream_failure_becomes_explicit_no_data_metrics() -> None:
     assert {metric.code for metric in result.metrics} == {
         "wellness_index",
         "srpe_load",
+        "external_load_distance",
         "sprint_distance",
     }
     assert all(metric.current is None for metric in result.metrics)

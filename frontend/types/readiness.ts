@@ -32,7 +32,7 @@ export interface ForecastPoint {
 }
 
 export interface AthleteForecast {
-  target: 'readiness' | 'wellness_index' | 'srpe_load' | 'acwr_ewma'
+  target: 'readiness' | 'wellness_index' | 'srpe_load' | 'acwr_ewma' | 'external_load_distance'
   model: string | null
   status: ForecastStatus
   days_remaining: number | null
@@ -42,4 +42,5 @@ export interface AthleteForecast {
 export interface AthleteReadinessBundle {
   readiness: AthleteReadiness
   forecast: AthleteForecast
+  externalLoadForecast: AthleteForecast
 }

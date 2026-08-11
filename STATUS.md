@@ -1,6 +1,66 @@
 # Football Club Platform — Status & Development Context
 _Ultimo aggiornamento: 2026-08-11_
 
+## SESSIONE 2026-08-11 — Playermaker staging E2E completato e distrutto
+
+### Import privacy-safe e mapping oggettivo
+- Aggiunto un adapter staging dedicato all'export Playermaker: i campi identità
+  vengono usati solo transitoriamente come input HMAC e non compaiono negli
+  oggetti restituiti, nei report o nei database. Atleti e sessioni ricevono UUID
+  stabili e codici sintetici `STG-*`; nessun nome, contatto, data di nascita o
+  identificativo sorgente reale viene persistito.
+- Il file Excel resta locale e non tracciato; `.gitignore` esclude
+  `/imports/playermaker/*.xlsx`. Il runner rifiuta l'avvio se il workbook risulta
+  tracciato e ne verifica l'hash prima/dopo.
+- Preflight sull'export reale: 31.056 righe lette, 7.271 sessioni selezionate,
+  268 pseudonimi, zero righe respinte, periodo 2025-10-01/2026-06-24. Il
+  catalogo M0 contiene 93 metriche; 65 colonne erano presenti nell'export e
+  hanno prodotto 301.913 valori tecnici validi.
+- Il carico canonico oggettivo è ora `external_load_distance`, derivato da
+  `total_distance`. `player_load`, RPE e sRPE non vengono fabbricati: restano
+  null quando la sorgente non li fornisce. Le metriche tecniche aggiuntive sono
+  conservate in `metrics_extra` dopo controllo dei range fisici.
+
+### Pipeline e superfici oneste
+- Il loader provisiona la sola coorte pseudonima in entrambi i DB throwaway e
+  scrive le sessioni nel producer `core.wearable_session` e nella piattaforma,
+  senza questionari o consenso artificiale.
+- Scoring e baseline usano il carico esterno misurato. La UI Sessioni mostra
+  valori reali e `vs il suo normale` quando ci sono almeno 14 osservazioni;
+  per storico insufficiente mostra `baseline in costruzione`. Il vecchio 520
+  sintetico non compare.
+- Aggiunti migration, job e contratto per il forecast
+  `external_load_distance`. Il backtest rolling median su 14 osservazioni è
+  realmente eseguito, ma resta `in validazione` e non emette punti futuri:
+  manca un calendario futuro delle sessioni, quindi inventare date sportive
+  sarebbe scorretto.
+- Readiness, wellness, sRPE e feed insight restano `Nessun dato`/cold start,
+  come atteso in assenza di questionari. L'assistente ancorato risponde
+  `Nessun dato.` e non ricava claim psicologici dai dati Playermaker.
+
+### Isolamento, E2E e teardown
+- Aggiunti compose e runner dedicati al progetto Docker
+  `nextgoal-playermaker-staging`, con PostgreSQL platform/producer, Redis,
+  loader, scoring, backend, frontend e Playwright separati dalla produzione.
+  Il workbook è montato read-only soltanto nel loader e il report è aggregato.
+- E2E live superato: **1/1 Playwright**, includendo import, scoring, API,
+  baseline mature/in costruzione, forecast oggettivo non validato e gate vuoti
+  del lato questionari. Suite mirata backend: **16/16**; producer/forecast:
+  **16/16**; gate TypeScript, baseline, readiness e Fase 4: OK.
+- Teardown completato con `down -v --remove-orphans`: nessun container, volume
+  o network staging residuo. Il runner ha confrontato ID e `StartedAt` dei
+  container di produzione prima/dopo: invariati. Anche hash e stato non
+  tracciato del workbook sono invariati.
+
+### Decisioni e prossimo passo
+- Questo è solo un harness ripetibile di staging: non è stato deployato e non
+  ha scritto nulla nei dataset del pilota o di produzione.
+- Prima di usare nuovi export reali resta necessaria la valutazione giuridica
+  applicabile; pseudonimizzazione e assenza di identificatori diretti non
+  sostituiscono DPIA, DPO e base giuridica.
+- Il prossimo blocco resta quello del pilota: riconciliazione completa rose,
+  DPIA/sign-off DPO, consensi espliciti e genitoriali, RFQ device e triage npm.
+
 ## SESSIONE 2026-08-11 — Fase 4 completata e verificata, deploy pendente
 
 ### Prerequisito Fase 3

@@ -32,15 +32,24 @@ export async function getAthleteForecast(athleteId: string, signal?: AbortSignal
   return response.data
 }
 
+export async function getAthleteExternalLoadForecast(athleteId: string, signal?: AbortSignal) {
+  const response = await http.get<AthleteForecast>(`/athletes/${athleteId}/forecast`, {
+    params: { target: 'external_load_distance' },
+    signal,
+  })
+  return response.data
+}
+
 export async function getAthleteReadinessBundle(
   athleteId: string,
   signal?: AbortSignal,
 ): Promise<AthleteReadinessBundle> {
-  const [readiness, forecast] = await Promise.all([
+  const [readiness, forecast, externalLoadForecast] = await Promise.all([
     getAthleteReadiness(athleteId, signal),
     getAthleteForecast(athleteId, signal),
+    getAthleteExternalLoadForecast(athleteId, signal),
   ])
-  return { readiness, forecast }
+  return { readiness, forecast, externalLoadForecast }
 }
 
 export function resolveAthleteIdCached(playerId: string) {

@@ -1,0 +1,217 @@
+# Throwaway end-to-end stack for the untracked Playermaker export.
+# Never merge this file into a production compose project.
+services:
+  platform-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: playermaker_staging
+      POSTGRES_PASSWORD: playermaker_staging_only
+      POSTGRES_DB: playermaker_staging
+    volumes:
+      - playermaker_platform_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U playermaker_staging -d playermaker_staging"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: "no"
+
+  producer-db:
+    image: postgres:14-alpine
+    environment:
+      POSTGRES_DB: nextgoal_questionnaires
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: producer_staging_superuser
+      MIGRATION_DB_PASSWORD: producer_staging_migration
+      APP_DB_PASSWORD: producer_staging_app
+      IDENTITY_DB_PASSWORD: producer_staging_identity
+    volumes:
+      - playermaker_producer_db:/var/lib/postgresql/data
+      - ./nextgoal-questionnaires/docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nextgoal_questionnaires"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: "no"
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly no --save ""
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: "no"
+
+  producer-migrate:
+    build: ./nextgoal-questionnaires
+    image: nextgoal-playermaker-producer:staging
+    command: alembic upgrade head
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+psycopg://migration_owner:producer_staging_migration@producer-db:5432/nextgoal_questionnaires
+    depends_on:
+      producer-db:
+        condition: service_healthy
+    restart: "no"
+
+  questionnaire:
+    image: nextgoal-playermaker-producer:staging
+    environment:
+      DATABASE_URL: postgresql+asyncpg://app_role:producer_staging_app@producer-db:5432/nextgoal_questionnaires
+      RESTRICTED_DATABASE_URL: postgresql+asyncpg://identity_service_role:producer_staging_identity@producer-db:5432/nextgoal_questionnaires
+      WHATSAPP_PROVIDER: disabled
+      STAFF_API_KEY: playermaker_staging_staff_key
+      STAFF_ACTOR_ID: playermaker-staging-verifier
+      BFF_READ_API_KEY: playermaker_staging_bff_key
+      PROVISIONING_API_KEY: playermaker_staging_provisioning_key
+      PIPELINE_VERSION: playermaker-staging-v1
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      producer-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 5s
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: nextgoal-playermaker-backend:staging
+    environment:
+      APP_ENV: development
+      DEBUG: "true"
+      SKIP_AUTH: "true"
+      JWT_SECRET: playermaker-staging-jwt-secret-at-least-32-characters
+      DATABASE_URL: postgresql+asyncpg://playermaker_staging:playermaker_staging_only@platform-db:5432/playermaker_staging
+      REDIS_URL: redis://redis:6379/0
+      STORAGE_BACKEND: local
+      STORAGE_LOCAL_PATH: /tmp/nextgoal-playermaker-storage
+      OTEL_ENABLED: "false"
+      OTEL_TRACES_EXPORTER: none
+      OTEL_METRICS_EXPORTER: none
+      SENTRY_DSN: ""
+      CORS_ORIGINS: '["http://backend:3000"]'
+      QUESTIONNAIRE_SERVICE_URL: http://questionnaire:8000
+      QUESTIONNAIRE_BFF_READ_API_KEY: playermaker_staging_bff_key
+      QUESTIONNAIRE_PROVISIONING_API_KEY: playermaker_staging_provisioning_key
+    depends_on:
+      platform-db:
+        condition: service_healthy
+      questionnaire:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/healthz"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 10s
+    restart: "no"
+
+  loader:
+    image: nextgoal-playermaker-backend:staging
+    environment:
+      APP_ENV: development
+      SKIP_AUTH: "true"
+      JWT_SECRET: playermaker-staging-jwt-secret-at-least-32-characters
+      DATABASE_URL: postgresql+asyncpg://playermaker_staging:playermaker_staging_only@platform-db:5432/playermaker_staging
+      REDIS_URL: redis://redis:6379/0
+      PRODUCER_DATABASE_URL: postgresql+asyncpg://postgres:producer_staging_superuser@producer-db:5432/nextgoal_questionnaires
+      PLAYMAKER_EXPORT_PATH: /input/playermaker.xlsx
+      PLAYMAKER_REPORT_PATH: /results/import-report.json
+      PLAYMAKER_STAGING_HMAC_SECRET: playermaker-staging-throwaway-hmac-secret-v1
+    volumes:
+      - ./imports/playermaker/Crema 1908 Playermaker Training summary file.xlsx:/input/playermaker.xlsx:ro
+      - playermaker_results:/results
+    depends_on:
+      backend:
+        condition: service_healthy
+      producer-migrate:
+        condition: service_completed_successfully
+    command: python -m scripts.load_playermaker_staging
+    restart: "no"
+
+  scoring:
+    image: nextgoal-playermaker-producer:staging
+    environment:
+      DATABASE_URL: postgresql+asyncpg://app_role:producer_staging_app@producer-db:5432/nextgoal_questionnaires
+      RESTRICTED_DATABASE_URL: postgresql+asyncpg://identity_service_role:producer_staging_identity@producer-db:5432/nextgoal_questionnaires
+      WHATSAPP_PROVIDER: disabled
+      STAFF_API_KEY: playermaker_staging_staff_key
+      STAFF_ACTOR_ID: playermaker-staging-verifier
+      BFF_READ_API_KEY: playermaker_staging_bff_key
+      PROVISIONING_API_KEY: playermaker_staging_provisioning_key
+      PIPELINE_VERSION: playermaker-staging-v1
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      loader:
+        condition: service_completed_successfully
+    command: >
+      python -c "from datetime import date; from sqlalchemy import create_engine,text;
+      from jobs.scoring import compute_derived_scores; from jobs.forecast import compute_external_load_backtest;
+      e=create_engine('postgresql+psycopg://app_role:producer_staging_app@producer-db:5432/nextgoal_questionnaires');
+      c=e.connect(); rows=c.execute(text('SELECT athlete_id, max(session_date) d FROM core.wearable_session GROUP BY athlete_id')).all(); c.close();
+      [compute_derived_scores(a,d,'playermaker-staging-v1') for a,d in rows];
+      print({'athletes_scored':len(rows),'external_forecast_backtest':compute_external_load_backtest()})"
+    restart: "no"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SKIP_AUTH: "true"
+        NEXT_PUBLIC_API_URL: http://backend:8000
+    image: nextgoal-playermaker-frontend:staging
+    environment:
+      NEXT_PUBLIC_API_URL: http://backend:8000
+      NEXT_PUBLIC_APP_NAME: NextGoal Playermaker Staging
+      NEXT_PUBLIC_SKIP_AUTH: "true"
+    network_mode: service:backend
+    depends_on:
+      backend:
+        condition: service_healthy
+      scoring:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 10s
+    restart: "no"
+
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.56.1-noble
+    working_dir: /work
+    volumes:
+      - ./frontend:/work:ro
+      - playermaker_node_modules:/work/node_modules
+      - playermaker_results:/results:ro
+    environment:
+      CI: "1"
+      PLAYWRIGHT_BASE_URL: http://backend:3000
+    depends_on:
+      frontend:
+        condition: service_healthy
+    command: >
+      sh -lc "npm ci --no-audit --no-fund &&
+      npx playwright test tests/e2e/playermaker-staging.spec.ts --project=chromium --output=/tmp/playwright-output"
+    restart: "no"
+
+volumes:
+  playermaker_platform_db:
+  playermaker_producer_db:
+  playermaker_results:
+  playermaker_node_modules:

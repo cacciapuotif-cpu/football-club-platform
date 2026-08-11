@@ -34,6 +34,15 @@ const readyMetrics = [
     baseline_ready: true,
   },
   {
+    code: 'external_load_distance',
+    current: 6200,
+    baseline_mean: 4000,
+    baseline_sd: 1000,
+    z: 2.2,
+    vs_normal: 'above',
+    baseline_ready: true,
+  },
+  {
     code: 'sprint_distance',
     current: 180,
     baseline_mean: 180,

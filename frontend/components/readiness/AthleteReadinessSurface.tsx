@@ -16,6 +16,7 @@ import {
   resolveAthleteIdCached,
 } from '@/lib/api/readiness'
 import type {
+  AthleteForecast,
   AthleteReadinessBundle,
   FactorDirection,
   ReadinessFactor,
@@ -106,7 +107,30 @@ function Factors({ factors, state }: { factors: ReadinessFactor[]; state: Readin
   )
 }
 
-function EmptySurface({ athleteName, compact, className = '' }: Pick<Props, 'athleteName' | 'compact' | 'className'>) {
+function ObjectiveForecast({ forecast }: { forecast?: AthleteForecast }) {
+  return (
+    <div className="mt-4 border-t border-[#D3D1C7] pt-4 text-sm text-[#5F5E5A]">
+      <div className="font-semibold text-[#1A1917]">Proiezione carico esterno</div>
+      {forecast?.status === 'validated' && forecast.points.length > 0 ? (
+        <ForecastBandChart points={forecast.points} />
+      ) : forecast?.status === 'unvalidated' ? (
+        <p className="mt-1">Proiezione carico esterno in validazione.</p>
+      ) : forecast?.status === 'baseline' ? (
+        <p className="mt-1">Baseline del carico esterno in costruzione.</p>
+      ) : (
+        <p className="mt-1">Nessun dato.</p>
+      )}
+      <p className="mt-2 text-xs">Nessun punto mostrato senza backtest valido e intervalli di incertezza.</p>
+    </div>
+  )
+}
+
+function EmptySurface({
+  athleteName,
+  compact,
+  className = '',
+  externalLoadForecast,
+}: Pick<Props, 'athleteName' | 'compact' | 'className'> & { externalLoadForecast?: AthleteForecast }) {
   return (
     <article tabIndex={0} className={`rounded-xl border border-[#D3D1C7] bg-white p-4 focus:outline-none focus:ring-2 focus:ring-[#185FA5] ${className}`}>
       {athleteName ? <div className="mb-3 text-sm font-semibold text-[#1A1917]">{athleteName}</div> : null}
@@ -119,6 +143,7 @@ function EmptySurface({ athleteName, compact, className = '' }: Pick<Props, 'ath
         <p className="mt-1">Nessun dato.</p>
         <p className="mt-2 text-xs">Proiezione, non predizione certa.</p>
       </div>
+      <ObjectiveForecast forecast={externalLoadForecast} />
     </article>
   )
 }
@@ -165,7 +190,10 @@ export function AthleteReadinessSurface({
 
   if (!bundle) return <EmptySurface athleteName={athleteName} compact={compact} className={className} />
 
-  const { readiness, forecast } = bundle
+  const { readiness, forecast, externalLoadForecast } = bundle
+  if (readiness.state === 'insufficient_data') {
+    return <EmptySurface athleteName={athleteName} compact={compact} className={className} externalLoadForecast={externalLoadForecast} />
+  }
   const presentation = statePresentation[readiness.state]
   const StateIcon = presentation.icon
   const daysRemaining = forecast.days_remaining ?? readiness.days_remaining
@@ -200,6 +228,7 @@ export function AthleteReadinessSurface({
           )}
           <p className="mt-2 text-xs font-medium text-[#444441]">Proiezione, non predizione certa.</p>
       </div>
+      <ObjectiveForecast forecast={externalLoadForecast} />
     </article>
   )
 }

@@ -57,7 +57,13 @@ class ForecastPointRead(BaseModel):
 
 
 class ForecastRead(BaseModel):
-    target: Literal["readiness", "wellness_index", "srpe_load", "acwr_ewma"]
+    target: Literal[
+        "readiness",
+        "wellness_index",
+        "srpe_load",
+        "acwr_ewma",
+        "external_load_distance",
+    ]
     model: str | None
     status: Literal["validated", "unvalidated", "baseline"]
     days_remaining: int | None
@@ -404,7 +410,13 @@ async def athlete_forecast(
     session: AsyncSession = Depends(get_session),
     client: QuestionnairesBffClient = Depends(get_questionnaires_bff_client),
     target: Annotated[
-        Literal["readiness", "wellness_index", "srpe_load", "acwr_ewma"],
+        Literal[
+            "readiness",
+            "wellness_index",
+            "srpe_load",
+            "acwr_ewma",
+            "external_load_distance",
+        ],
         Query(),
     ] = "readiness",
 ) -> ForecastRead:

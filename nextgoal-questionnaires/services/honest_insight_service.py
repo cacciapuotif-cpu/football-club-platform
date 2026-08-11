@@ -36,6 +36,7 @@ ForecastTarget = Literal[
     "wellness_index",
     "srpe_load",
     "acwr_ewma",
+    "external_load_distance",
 ]
 
 
@@ -298,17 +299,22 @@ async def _daily_external_load(
     athlete_id: UUID,
     as_of: date,
 ) -> list[tuple[date, Decimal]]:
-    """Measured external load; never substitute a subjective or fabricated value."""
+    """Measured external distance; never substitute a subjective or fabricated value.
+
+    Playermaker exports do not contain a vendor-neutral ``player_load`` value.
+    Total distance is therefore exposed under its own explicit metric code and
+    unit instead of being relabelled as sRPE or a proprietary load score.
+    """
 
     rows = (
         await session.execute(
             text(
                 """
-                SELECT session_date, sum(player_load) AS value
+                SELECT session_date, sum(total_distance) AS value
                 FROM core.wearable_session
                 WHERE athlete_id = :athlete_id
                   AND session_date <= :as_of
-                  AND player_load IS NOT NULL
+                  AND total_distance IS NOT NULL
                 GROUP BY session_date
                 ORDER BY session_date
                 """
@@ -436,12 +442,14 @@ async def metric_snapshots(
 ) -> list[MetricSnapshot]:
     wellness = await _daily_wellness(session, athlete_id, as_of)
     srpe = await _daily_srpe(session, athlete_id, as_of)
+    external_load = await _daily_external_load(session, athlete_id, as_of)
     sprint = await _daily_sprint(session, athlete_id, as_of)
     acwr = await _derived_series(session, athlete_id, as_of, "acwr_ewma")
     components = await _daily_wellness_components(session, athlete_id, as_of)
     core_metrics = [
         _snapshot("wellness_index", wellness, as_of),
         _snapshot("srpe_load", srpe, as_of),
+        _snapshot("external_load_distance", external_load, as_of),
         _snapshot("sprint_distance", sprint, as_of),
         _snapshot("acwr_ewma", acwr, as_of),
     ]
@@ -563,6 +571,8 @@ async def forecast_for_athlete(
                 target_rows = await _daily_wellness(session, athlete_id, as_of)
             elif target == "srpe_load":
                 target_rows = await _daily_srpe(session, athlete_id, as_of)
+            elif target == "external_load_distance":
+                target_rows = await _daily_external_load(session, athlete_id, as_of)
             else:
                 target_rows = await _derived_series(session, athlete_id, as_of, target)
             baseline_days_remaining = max(

@@ -22,13 +22,15 @@ type Props = {
 const CORE_CODES = new Set([
   'wellness_index',
   'srpe_load',
+  'external_load_distance',
   'sprint_distance',
   'acwr_ewma',
 ])
 
 const LABELS: Record<string, string> = {
   wellness_index: 'Wellness',
-  srpe_load: 'Carico',
+  srpe_load: 'Carico interno (sRPE)',
+  external_load_distance: 'Carico esterno (distanza)',
   sprint_distance: 'Sprint',
   fatigue: 'Recupero dalla fatica',
   energy: 'Energia',
@@ -45,6 +47,7 @@ const LABELS: Record<string, string> = {
 const UNITS: Record<string, string> = {
   wellness_index: 'pt',
   srpe_load: 'AU',
+  external_load_distance: 'm',
   sprint_distance: 'm',
 }
 
@@ -95,7 +98,7 @@ function selectMetrics(family: MetricFamily, metrics: MetricVsBaseline[]) {
   if (family === 'session') {
     const byCode = new Map(metrics.map((metric) => [metric.code, metric]))
     return [
-      byCode.get('srpe_load') ?? noDataMetric('srpe_load'),
+      byCode.get('external_load_distance') ?? noDataMetric('external_load_distance'),
       byCode.get('sprint_distance') ?? noDataMetric('sprint_distance'),
     ]
   }

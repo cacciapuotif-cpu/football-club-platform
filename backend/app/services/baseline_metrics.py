@@ -10,7 +10,12 @@ from app.services.questionnaires_bff import QuestionnairesBffClient
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-CORE_METRIC_CODES = ("wellness_index", "srpe_load", "sprint_distance")
+CORE_METRIC_CODES = (
+    "wellness_index",
+    "srpe_load",
+    "external_load_distance",
+    "sprint_distance",
+)
 
 
 def no_data_metrics(athlete_id: UUID, as_of: date) -> AthleteBaselineMetrics:

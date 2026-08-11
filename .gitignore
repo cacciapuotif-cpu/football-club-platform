@@ -45,6 +45,7 @@ Thumbs.db
 /data/
 *.db
 *.sqlite
+/imports/playermaker/*.xlsx
 
 # ML Models (keep versioned ones)
 ml/models/*.pkl

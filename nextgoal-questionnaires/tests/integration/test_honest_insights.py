@@ -229,7 +229,7 @@ def _seed_sustained_insight_inputs(
                 connection.execute(
                     """
                     UPDATE core.wearable_session
-                    SET player_load = %s
+                    SET total_distance = %s
                     WHERE session_id = %s
                     """,
                     (external_value, session_id),
