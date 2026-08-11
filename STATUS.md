@@ -1,5 +1,67 @@
 # Football Club Platform — Status & Development Context
-_Ultimo aggiornamento: 2026-08-10_
+_Ultimo aggiornamento: 2026-08-11_
+
+## SESSIONE 2026-08-11 — Fase 3 deployata, smoke dati parzialmente bloccato
+
+### Sicurezza pre-deploy e rollback
+- Creati i dump custom-format in `backups/predeploy-20260810-phase3/` prima di
+  ricreare servizi applicativi. `platform.dump` (15.624.957 byte) SHA-256
+  `da14af121a0d12678118d6f970175b97e34bd3a40f80095dbc355adb8bbbce4e`;
+  `questionnaires.dump` (189.015 byte) SHA-256
+  `a6a80e1117465d99f44e3795c5b6fe4aaf3a1fc24707292d0799593756b2bcb3`.
+  `pg_restore --list` li ha validati con 673 e 132 voci di catalogo.
+- Congelate tutte le immagini live Fase 2 con tag
+  `rollback-20260810-pre-phase3`: producer app/worker, platform
+  backend/worker/frontend. Nessun rollback e' stato necessario: tutti gli
+  health-gate sono passati.
+
+### Rollout coordinato
+- PostgreSQL e Redis di entrambi gli stack sono stati sottoposti a `up -d`
+  idempotente e gate `pg_isready`/`PING`; non sono stati ricreati e gli
+  `StartedAt` sono rimasti invariati. Nessuna migration Fase 3 era richiesta.
+- Producer questionari aggiornato prima della piattaforma. Immagini immutabili
+  `phase3-20260811`: app
+  `26cb92976d07`, worker `c0dcf9dd11ca`. API healthy con DB core/identity
+  corretti; un worker RQ registrato `idle`, scheduler attivo, zero job falliti.
+- Platform aggiornata in ordine backend/BFF -> worker -> frontend. Immagini
+  immutabili: backend `2ffcc08de900`, worker `e0ef4ef91b5d`, frontend
+  `16ab571276a2`. Tutti healthy, `restart=0`; endpoint `/healthz` e frontend
+  live HTTP 200. Il frontend usa `docker-compose.phase3.yml`, senza bind-mount
+  o build al boot.
+- Controllo log dal rollout su producer app/worker e platform
+  backend/worker/frontend: zero match `ERROR`, `CRITICAL`, traceback o
+  eccezioni non gestite. Il restart loop legacy di `minio-init` e' invariato e
+  resta fuori scope.
+
+### Smoke live read-only
+- Nessun `compose up` E2E/post-deploy. Lo smoke browser one-off ha interrogato
+  esclusivamente le porte live e un contesto staff effimero; nessun dato
+  applicativo e' stato scritto. Il container one-off e i file token temporanei
+  sono stati rimossi.
+- Il matching read-only ha rilevato **un solo atleta UUID condiviso** tra i 236
+  Athlete platform e i 56 Athlete producer. Ha 91 entry Wellness platform ma
+  **zero giorni wellness nel producer**. Sul soggetto realmente condiviso il
+  BFF ha risposto 200 e la UI live ha renderizzato 91 gruppi baseline con
+  `wellness_index -> Nessun dato`, senza baseline o z-score inventati.
+- Un GET separato sul producer live, su un record pseudonimo con storico >=15
+  giorni, ha confermato il contratto deployato: cold-start
+  `wellness_index current=2.0 / baseline_ready=false`; relativo
+  `current=2.0 / below`; data senza rilevazione `current=null` e direzione
+  null. Questo prova il producer, ma non viene presentato come smoke UI
+  tenant-linked.
+- Di conseguenza lo smoke richiesto `vs il suo normale` + valore e `Baseline in
+  costruzione` **non e' dimostrabile end-to-end su un atleta reale condiviso**
+  finche' la rosa non viene riconciliata. Non sono stati creati mapping o dati
+  sintetici per forzare il passaggio. Il deploy resta live perché nessun
+  health-check e' fallito; il blocco e' amministrativo/dati, non runtime.
+
+### Pendente / prossimo passo
+1. Riconciliare amministrativamente gli UUID dei 55 Athlete producer con la
+   rosa platform, preservando pseudonimizzazione e tenant.
+2. Rilanciare `frontend/scripts/smoke-phase3-live.mjs` su un atleta condiviso
+   con storico per chiudere il gate UI relativo/cold-start/no-data.
+3. Restano separati il triage delle 16 vulnerabilita' npm legacy e la
+   manutenzione di `minio-init`.
 
 ## SESSIONE 2026-08-10 — Fase 3 baseline individuale implementata e verificata
 
