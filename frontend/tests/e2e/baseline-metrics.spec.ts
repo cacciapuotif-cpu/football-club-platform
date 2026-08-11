@@ -159,7 +159,7 @@ test.describe('Baseline individuale render-only', () => {
     await expect(page.getByText('Nessun dato', { exact: true }).first()).toBeVisible()
     await expect(page.getByText(/z-score|z =|deviazioni standard/i)).toHaveCount(0)
 
-    await page.locator('details').first().locator('summary').click()
+    await page.locator('.ng-page details').first().locator('summary').click()
     await expect(page.getByText('Valore registrato:').first()).toBeVisible()
     await expect(page.getByText('2 pt', { exact: true })).toBeVisible()
     await expect(page.getByText('Normale personale: 4 pt', { exact: true })).toBeVisible()

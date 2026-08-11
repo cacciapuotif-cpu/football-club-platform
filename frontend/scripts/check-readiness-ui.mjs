@@ -40,7 +40,7 @@ for (const path of renderedFiles) {
 }
 
 const consumers = [
-  'app/ml-predictive/page.tsx',
+  'components/insights/InsightsReadinessPanel.tsx',
   'app/monitoring/page.tsx',
   'app/wellness/page.tsx',
   'app/athletes/[athleteId]/page.tsx',

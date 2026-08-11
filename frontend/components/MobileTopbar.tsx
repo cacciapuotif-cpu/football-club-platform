@@ -4,15 +4,16 @@ import { usePathname } from 'next/navigation'
 import { useIsPublicRoute } from '@/lib/auth/AuthProvider'
 
 const PAGE_TITLES: Record<string, string> = {
-  '/': 'Dashboard',
+  '/': 'Insights',
   '/players': 'Giocatori',
   '/teams': 'Squadre',
   '/sessions': 'Sessioni',
   '/video-analysis': 'Video Analysis',
   '/wellness': 'Wellness',
   '/questionnaires': 'Questionari',
-  '/alerts': 'Alerts',
-  '/ml-predictive': 'ML Predittivo',
+  '/alerts': 'Insights · Alert',
+  '/monitoring': 'Insights · Consigli',
+  '/ml-predictive': 'Insights · Readiness',
   '/report': 'Report',
   '/data-hub': 'Data Hub',
   '/sync-monitoring': 'Sync',

@@ -105,22 +105,39 @@ async def test_retry_targets_count_once_in_response_rate(resources) -> None:
             connection,
             "weekly_psych",
         )
+        session_ids = [uuid4(), uuid4()]
+        for session_id in session_ids:
+            connection.execute(
+                """
+                INSERT INTO core.wearable_session
+                  (session_id, athlete_id, session_date, source_device)
+                VALUES (%s, %s, %s, 'dispatch-dedup-test')
+                """,
+                (session_id, athlete_id, target_date),
+            )
         connection.execute(
             """
             INSERT INTO core.whatsapp_dispatch_log
-              (athlete_id, questionnaire_id, provider, status, session_date)
+              (athlete_id, questionnaire_id, provider, status, session_date, session_id)
             VALUES
-              (%s, %s, 'mock', 'failed', %s),
-              (%s, %s, 'mock', 'sent', %s),
-              (%s, %s, 'mock', 'opted_out', %s)
+              (%s, %s, 'mock', 'failed', %s, %s),
+              (%s, %s, 'mock', 'sent', %s, %s),
+              (%s, %s, 'mock', 'sent', %s, %s),
+              (%s, %s, 'mock', 'opted_out', %s, NULL)
             """,
             (
                 athlete_id,
                 questionnaire_id,
                 target_date,
+                session_ids[0],
                 athlete_id,
                 questionnaire_id,
                 target_date,
+                session_ids[0],
+                athlete_id,
+                questionnaire_id,
+                target_date,
+                session_ids[1],
                 athlete_id,
                 second_questionnaire_id,
                 target_date,

@@ -14,6 +14,7 @@ import { ChevronDown, ChevronUp, Info, Lightbulb } from 'lucide-react'
 import { http } from '@/lib/http'
 import type { PlayerBasic } from '@/types/player'
 import { AthleteReadinessSurface } from '@/components/readiness/AthleteReadinessSurface'
+import Link from 'next/link'
 
 const PRIORITY_STYLES: Record<string, string> = {
   high: 'border-red-300 bg-red-50',
@@ -79,9 +80,10 @@ export default function MonitoringPage() {
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
+      <Link href="/#feed" className="mb-4 inline-block text-sm font-medium text-[#185FA5]">← Insights</Link>
       <div className="flex items-center gap-3 mb-1">
         <Lightbulb className="w-7 h-7 text-yellow-500" />
-        <h1 className="text-2xl font-bold">Consigli & Monitoraggio</h1>
+        <h1 className="text-2xl font-bold">Insights · Consigli e confronto</h1>
       </div>
       <p className="text-sm text-gray-500 mb-6">
         Stato e fattori arrivano dal BFF; i consigli restano disponibili nel dettaglio.

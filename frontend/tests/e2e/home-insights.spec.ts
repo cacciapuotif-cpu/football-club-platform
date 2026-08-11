@@ -61,6 +61,11 @@ async function authorizeAndRouteTeam(page: Page) {
       pages: 1,
     }),
   }))
+  await page.route('**/api/v1/players?limit=300&is_active=true', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([]),
+  }))
 }
 
 test.describe('Home insight-first render-only', () => {
@@ -100,7 +105,7 @@ test.describe('Home insight-first render-only', () => {
     await expect(renderedCards.nth(1).locator('p').getByText('M. Rossi', { exact: true })).toBeVisible()
     await expect(page.getByRole('img', { name: /Carico esterno e Wellness/i }).first()).toBeVisible()
     await expect(renderedCards.locator('figure polyline')).toHaveCount(cards.length * 2)
-    await expect(page.getByText(/causa|perché/i)).toHaveCount(0)
+    await expect(page.locator('#feed').getByText(/causa|perché/i)).toHaveCount(0)
     await expect(renderedCards.first()).toHaveAttribute('href', `/athletes/${firstAthleteId}`)
   })
 
@@ -113,7 +118,7 @@ test.describe('Home insight-first render-only', () => {
 
     await page.goto('/')
     await expect(page.getByText('Nulla di rilevante oggi')).toBeVisible()
-    await expect(page.getByRole('article')).toHaveCount(0)
+    await expect(page.locator('#feed').getByRole('article')).toHaveCount(0)
   })
 
   test('shows cold-start days and remains mobile-safe', async ({ page }) => {
@@ -138,7 +143,7 @@ test.describe('Home insight-first render-only', () => {
     await page.goto('/')
     await expect(page.getByText('Insight non disponibili')).toBeVisible()
     await expect(page.getByText('Nessuna card mostrata senza una risposta valida del servizio.')).toBeVisible()
-    await expect(page.getByRole('article')).toHaveCount(0)
+    await expect(page.locator('#feed').getByRole('article')).toHaveCount(0)
   })
 
   test('does not fabricate an empty feed when no team is authorized', async ({ page }) => {
@@ -157,6 +162,6 @@ test.describe('Home insight-first render-only', () => {
     await page.goto('/')
     await expect(page.getByText('Nessuna squadra autorizzata')).toBeVisible()
     expect(insightRequests).toBe(0)
-    await expect(page.getByRole('article')).toHaveCount(0)
+    await expect(page.locator('#feed').getByRole('article')).toHaveCount(0)
   })
 })

@@ -2,10 +2,10 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
-import { ClipboardList, Copy, Eye } from 'lucide-react'
-import { createQuestionnaireLink, listQuestionnaires } from '@/lib/api/questionnaires'
+import { ClipboardList, Copy, Eye, MessageCircleMore } from 'lucide-react'
+import { createQuestionnaireLink, getDispatchSummary, listQuestionnaires } from '@/lib/api/questionnaires'
 import { fetchTeams } from '@/lib/api/teams'
-import type { Questionnaire } from '@/types/questionnaires'
+import type { DispatchSummary, Questionnaire } from '@/types/questionnaires'
 
 interface Team {
   id: string
@@ -39,6 +39,8 @@ export default function QuestionnairesPage() {
   const [error, setError] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [selected, setSelected] = useState<Questionnaire | null>(null)
+  const [dispatchSummary, setDispatchSummary] = useState<DispatchSummary | null>(null)
+  const [dispatchUnavailable, setDispatchUnavailable] = useState(false)
 
   useEffect(() => {
     const load = async () => {
@@ -51,6 +53,14 @@ export default function QuestionnairesPage() {
         setQuestionnaires(questionnaireList)
         setTeams(teamList)
         setSelected(questionnaireList[0] || null)
+        const team = teamList[0]
+        if (team) {
+          try {
+            setDispatchSummary(await getDispatchSummary(team.id, '7d'))
+          } catch {
+            setDispatchUnavailable(true)
+          }
+        }
       } catch (loadError) {
         setError(loadError instanceof Error ? loadError.message : 'Errore nel caricamento dei questionari')
       } finally {
@@ -61,6 +71,15 @@ export default function QuestionnairesPage() {
   }, [])
 
   const activeCount = useMemo(() => questionnaires.filter((item) => item.is_active).length, [questionnaires])
+  const noDispatchYet = dispatchSummary !== null
+    && dispatchSummary.response_rate === null
+    && dispatchSummary.sent === 0
+    && dispatchSummary.failed === 0
+    && dispatchSummary.opted_out === 0
+
+  const formattedResponseRate = dispatchSummary?.response_rate === null || dispatchSummary?.response_rate === undefined
+    ? null
+    : new Intl.NumberFormat('it-IT', { style: 'percent', maximumFractionDigits: 1 }).format(dispatchSummary.response_rate)
 
   const handleCopyLink = async (questionnaireId: string) => {
     try {
@@ -117,12 +136,49 @@ export default function QuestionnairesPage() {
           Caricamento questionari...
         </div>
       ) : (
+        <>
+        <section aria-labelledby="dispatch-loop-title" className="ng-card" style={{ marginBottom: 20, padding: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+              <MessageCircleMore aria-hidden="true" size={20} color="var(--ng-green-600)" />
+              <div>
+                <h2 id="dispatch-loop-title" style={{ fontSize: 16, fontWeight: 600, color: 'var(--ng-gray-900)' }}>Loop WhatsApp · ultimi 7 giorni</h2>
+                <p style={{ marginTop: 4, fontSize: 12, color: 'var(--ng-gray-400)' }}>Solo target aggregati; retry dello stesso invio contati una volta.</p>
+              </div>
+            </div>
+            {teams[0] ? <span className="ng-pill">{teams[0].name}</span> : null}
+          </div>
+
+          {!teams[0] ? (
+            <p role="status" style={{ marginTop: 16, fontSize: 13, color: 'var(--ng-gray-600)' }}>Nessuna squadra autorizzata.</p>
+          ) : dispatchUnavailable || !dispatchSummary ? (
+            <p role="status" style={{ marginTop: 16, fontSize: 13, color: 'var(--ng-gray-600)' }}>Riepilogo invii non disponibile.</p>
+          ) : noDispatchYet ? (
+            <p role="status" style={{ marginTop: 16, fontSize: 14, fontWeight: 600, color: 'var(--ng-gray-700)' }}>nessun invio ancora</p>
+          ) : (
+            <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10, marginTop: 16 }}>
+              {[
+                ['Inviati', dispatchSummary.sent],
+                ['Consegnati', dispatchSummary.delivered ?? 'non disponibile'],
+                ['Opt-out', dispatchSummary.opted_out],
+                ['Falliti', dispatchSummary.failed],
+                ['Risposte', dispatchSummary.responded],
+                ['Tasso risposta', formattedResponseRate ?? 'non disponibile'],
+              ].map(([label, value]) => (
+                <div key={label} style={{ border: '0.5px solid var(--ng-gray-200)', borderRadius: 10, padding: 12, background: 'var(--ng-gray-50)' }}>
+                  <dt style={{ fontSize: 11, color: 'var(--ng-gray-400)' }}>{label}</dt>
+                  <dd className="ng-mono" style={{ marginTop: 5, fontSize: 17, fontWeight: 600, color: 'var(--ng-gray-900)' }}>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </section>
+
         <section style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 360px', gap: 16 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
             {questionnaires.map((q, index) => {
               const accent = accentByQuestionnaire[q.name] || ['#EF9F27', '#3B6D11', '#534AB7', '#185FA5'][index % 4]
               const statsDomande = q.items.length
-              const statsRisposte = q.items.length * 7
               return (
                 <button
                   key={q.id}
@@ -148,8 +204,7 @@ export default function QuestionnairesPage() {
                   </p>
                   <div style={{ display: 'grid', gap: 4, fontSize: 11, color: 'var(--ng-gray-600)' }}>
                     <div><span className="ng-mono">{statsDomande}</span> domande</div>
-                    <div><span className="ng-mono">{statsRisposte}</span> risposte</div>
-                    <div>ultima compilazione <span className="ng-mono">{new Date(q.updated_at).toLocaleDateString('it-IT')}</span></div>
+                    <div>ultimo aggiornamento <span className="ng-mono">{new Date(q.updated_at).toLocaleDateString('it-IT')}</span></div>
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
                     <Link href={`/questionnaires/${q.id}`} className="ng-btn ng-btn-primary" style={{ height: 30, padding: '0 10px', textDecoration: 'none' }}>
@@ -198,6 +253,7 @@ export default function QuestionnairesPage() {
             </div>
           </aside>
         </section>
+        </>
       )}
     </div>
   )

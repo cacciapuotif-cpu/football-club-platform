@@ -87,3 +87,13 @@ export interface QuestionnaireSubmitResponse {
   message: string
   response_id: string | null
 }
+
+export interface DispatchSummary {
+  window: string
+  sent: number
+  delivered: number | null
+  opted_out: number
+  failed: number
+  responded: number
+  response_rate: number | null
+}

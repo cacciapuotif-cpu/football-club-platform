@@ -1,5 +1,5 @@
 import { http } from '@/lib/http'
-import type { TodayInsightFeed } from '@/types/insights'
+import type { AnchoredAssistantAnswer, TodayInsightFeed } from '@/types/insights'
 
 export async function getTodayInsights(
   teamId: string,
@@ -9,5 +9,14 @@ export async function getTodayInsights(
     params: { team_id: teamId },
     signal,
   })
+  return response.data
+}
+
+export async function askAnchoredAssistant(payload: {
+  team_id: string
+  athlete_id?: string | null
+  prompt: string
+}): Promise<AnchoredAssistantAnswer> {
+  const response = await http.post<AnchoredAssistantAnswer>('/insights/assistant', payload)
   return response.data
 }

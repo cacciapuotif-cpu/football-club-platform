@@ -5,14 +5,12 @@ import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import {
   Activity,
-  Bell,
-  Brain,
+  ChevronDown,
   ClipboardList,
   Database,
   FileBarChart2,
   Heart,
   LayoutDashboard,
-  Lightbulb,
   LogOut,
   type LucideIcon,
   Menu,
@@ -39,35 +37,27 @@ type NavGroup = {
 const NAV_GROUPS: NavGroup[] = [
   {
     label: '',
-    items: [{ name: 'Dashboard', path: '/', icon: LayoutDashboard }],
+    items: [{ name: 'Insights', path: '/', icon: LayoutDashboard }],
   },
   {
-    label: 'ROSTER',
+    label: 'SQUADRA',
     items: [
       { name: 'Giocatori', path: '/players', icon: Users },
       { name: 'Squadre', path: '/teams', icon: ShieldHalf },
     ],
   },
   {
-    label: 'ALLENAMENTO',
+    label: 'ATTIVITÀ',
     items: [
       { name: 'Sessioni', path: '/sessions', icon: Activity },
       { name: 'Video Analysis', path: '/video-analysis', icon: Video },
-    ],
-  },
-  {
-    label: 'SALUTE',
-    items: [
       { name: 'Wellness', path: '/wellness', icon: Heart },
       { name: 'Questionari', path: '/questionnaires', icon: ClipboardList },
-      { name: 'Alerts', path: '/alerts', icon: Bell, badge: '4' },
     ],
   },
   {
-    label: 'ANALYTICS',
+    label: 'DATI E REPORT',
     items: [
-      { name: 'Consigli', path: '/monitoring', icon: Lightbulb },
-      { name: 'ML Predittivo', path: '/ml-predictive', icon: Brain },
       { name: 'Report', path: '/report', icon: FileBarChart2 },
       { name: 'Data Hub', path: '/data-hub', icon: Database },
       { name: 'Sync', path: '/sync-monitoring', icon: RefreshCw },
@@ -102,10 +92,8 @@ function SidebarContent({
       </div>
 
       <div className="sidebar-nav">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.label || 'dashboard'} className="sidebar-section">
-            {group.label ? <div className="sidebar-section-label">{group.label}</div> : null}
-            {group.items.map((item) => (
+        {NAV_GROUPS.map((group) => {
+          const links = group.items.map((item) => (
               <Link
                 key={item.path}
                 href={item.path}
@@ -119,9 +107,23 @@ function SidebarContent({
                 <span className="sidebar-item-label">{item.name}</span>
                 {item.badge ? <span className="sidebar-item-badge">{item.badge}</span> : null}
               </Link>
-            ))}
-          </div>
-        ))}
+          ))
+          if (!group.label) {
+            return <div key="insights" className="sidebar-section">{links}</div>
+          }
+          return (
+            <details
+              key={`${group.label}-${isActive(group.items[0].path) ? 'active' : 'idle'}`}
+              className="sidebar-section"
+              open={group.items.some((item) => isActive(item.path))}
+            >
+              <summary className="sidebar-section-label flex cursor-pointer list-none items-center justify-between">
+                {group.label}<ChevronDown aria-hidden="true" size={13} />
+              </summary>
+              {links}
+            </details>
+          )
+        })}
       </div>
 
       <div className="sidebar-footer">

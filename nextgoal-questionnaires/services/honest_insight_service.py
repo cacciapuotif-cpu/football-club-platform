@@ -1089,7 +1089,7 @@ async def dispatch_summary(
                 """
                 WITH targets AS (
                   SELECT log.athlete_id, log.questionnaire_id,
-                         log.session_date, log.session_id,
+                         log.session_date,
                          bool_or(log.status = 'sent'::core.dispatch_status) AS sent,
                          bool_or(log.status = 'failed'::core.dispatch_status) AS failed,
                          bool_or(log.status = 'opted_out'::core.dispatch_status) AS opted_out
@@ -1100,7 +1100,7 @@ async def dispatch_summary(
                     AND log.dispatched_at >= :since
                     AND log.session_date IS NOT NULL
                   GROUP BY log.athlete_id, log.questionnaire_id,
-                           log.session_date, log.session_id
+                           log.session_date
                 ), assessed AS (
                   SELECT target.*,
                          EXISTS (
@@ -1109,7 +1109,6 @@ async def dispatch_summary(
                            WHERE response.athlete_id = target.athlete_id
                              AND response.questionnaire_id = target.questionnaire_id
                              AND response.session_date = target.session_date
-                             AND response.session_id IS NOT DISTINCT FROM target.session_id
                          ) AS responded
                   FROM targets AS target
                 )

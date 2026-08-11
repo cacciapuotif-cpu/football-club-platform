@@ -29,6 +29,7 @@ Se URL o chiave mancano, il BFF fallisce chiuso con `503`.
 - `GET /api/v1/athletes/{id}/metrics`;
 - `GET /api/v1/athletes/{id}/forecast?target=...`;
 - `GET /api/v1/insights/today?team_id=...`;
+- `POST /api/v1/insights/assistant`;
 - `GET /api/v1/questionnaires/dispatch-summary?team_id=...&window=7d`.
 
 `/metrics` usa `MetricVsBaseline { code, current, baseline_mean, baseline_sd,
@@ -71,9 +72,10 @@ Invarianti del contratto:
 ## Dispatch summary
 
 La migrazione `0006_dispatch_target_identity` persiste `session_date` e
-`session_id` nel log append-only. Il riepilogo raggruppa per target distinto:
+`session_id` nel log append-only. Il riepilogo raggruppa per target giornaliero
+distinto; `session_id` resta disponibile per audit ma non moltiplica il tasso:
 
-`(athlete_id, questionnaire_id, session_date, session_id)`.
+`(athlete_id, questionnaire_id, session_date)`.
 
 Retry e reissue dello stesso target contano una sola volta. Il numeratore conta
 i target con risposta unica; il denominatore tutti i target distinti nella
@@ -82,3 +84,20 @@ riportate in `unattributed`.
 
 `delivered` è `null` finché non viene implementato un callback affidabile del
 provider: non viene ricavato artificialmente da `sent`.
+
+## Assistente ancorato
+
+`POST /api/v1/insights/assistant` non inoltra il prompt a un LLM. Il prompt
+seleziona soltanto una delle tre viste server-side ammesse: readiness onesta,
+forecast readiness con backtest corrente superato, feed insight gated. Il
+testo dell'utente non viene interpolato nella risposta.
+
+Le richieste su rischio, infortuni, diagnosi, probabilità, percentuali o claim
+causali falliscono chiuse con `status=no_data`, `answer="Nessun dato."` e zero
+evidence. Lo stesso accade se manca l'identità atleta riconciliata, se il dato
+non è pronto o se l'upstream viola il contratto. Le risposte grounded portano
+evidence e caveat espliciti; nessun telefono, log dispatch o dato raw entra nel
+contratto.
+
+La UI rende direttamente `answer`, `caveats` ed `evidence`; non calcola
+readiness, forecast, ammissione delle card o testo alternativo nel browser.

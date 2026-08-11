@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import unicodedata
 from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -95,19 +96,244 @@ class InsightFeedRead(BaseModel):
 
 class DispatchSummaryRead(BaseModel):
     window: str
-    sent: int
-    delivered: int | None
-    opted_out: int
-    failed: int
-    responded: int
-    response_rate: float | None
-    unattributed: int = 0
+    sent: int = Field(ge=0)
+    delivered: int | None = Field(default=None, ge=0)
+    opted_out: int = Field(ge=0)
+    failed: int = Field(ge=0)
+    responded: int = Field(ge=0)
+    response_rate: float | None = Field(default=None, ge=0, le=1)
+    unattributed: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def validate_honest_empty_state(self) -> DispatchSummaryRead:
+        attributed_counts = (
+            self.sent,
+            self.delivered or 0,
+            self.opted_out,
+            self.failed,
+            self.responded,
+        )
+        if self.response_rate is None and any(attributed_counts):
+            raise ValueError("response_rate may be null only without attributed targets")
+        if self.response_rate is not None and not any(attributed_counts):
+            raise ValueError("response_rate requires at least one attributed target")
+        return self
+
+
+class AnchoredAssistantRequest(BaseModel):
+    team_id: UUID
+    athlete_id: UUID | None = None
+    prompt: str = Field(min_length=1, max_length=400)
+
+
+class AnchoredAssistantEvidence(BaseModel):
+    kind: Literal["readiness", "forecast", "gated_insight"]
+    label: str
+    status: str
+
+
+class AnchoredAssistantRead(BaseModel):
+    status: Literal["grounded", "no_data"]
+    answer: str
+    caveats: list[str]
+    evidence: list[AnchoredAssistantEvidence]
 
 
 class RosterProvisioningRead(BaseModel):
     team_id: UUID
     provisioned: int
     skipped_without_team: int
+
+
+_ASSISTANT_BLOCKED_TERMS = (
+    "%",
+    "infortun",
+    "injury",
+    "lesion",
+    "trauma",
+    "patolog",
+    "medical",
+    "medic",
+    "farsi male",
+    "faccia male",
+    "diagnos",
+    "prognos",
+    "probabil",
+    "possibilit",
+    "chance",
+    "likelihood",
+    "odds",
+    "percent",
+    "rischio",
+    "rischi",
+    "causa",
+    "provoca",
+    "determina",
+    "dovuto a",
+    "deriva da",
+    "porta a",
+    "leads to",
+    "caused by",
+    "because of",
+)
+
+_READINESS_LABELS = {
+    "green": "verde",
+    "amber": "ambra",
+    "red": "rossa",
+}
+
+_FACTOR_LABELS = {
+    ("wellness_z", "below"): "wellness sotto il suo normale",
+    ("wellness_z", "above"): "wellness sopra il suo normale",
+    ("srpe_load", "below"): "carico sotto il suo normale",
+    ("srpe_load", "above"): "carico sopra il suo normale",
+    ("sprint_distance", "below"): "distanza sprint sotto il suo normale",
+    ("sprint_distance", "above"): "distanza sprint sopra il suo normale",
+    ("acwr_ewma", "below"): "trend di carico sotto il suo riferimento",
+    ("acwr_ewma", "above"): "trend di carico sopra il suo riferimento",
+}
+
+
+def _assistant_scope(prompt: str) -> Literal[
+    "readiness", "forecast", "gated_insight", "unsupported"
+]:
+    normalized = " ".join(unicodedata.normalize("NFKC", prompt).casefold().split())
+    if _contains_blocked_claim(normalized):
+        return "unsupported"
+    if any(term in normalized for term in ("forecast", "proiez", "futuro")):
+        return "forecast"
+    if any(
+        term in normalized
+        for term in ("insight", "alert", "consigl", "oggi", "squadra")
+    ):
+        return "gated_insight"
+    if any(
+        term in normalized
+        for term in ("readiness", "pronto", "sta ", "stato", "fattor", "perch")
+    ):
+        return "readiness"
+    return "unsupported"
+
+
+def _contains_blocked_claim(text: str) -> bool:
+    normalized = " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+    return any(term in normalized for term in _ASSISTANT_BLOCKED_TERMS)
+
+
+def _assistant_no_data(*caveats: str) -> AnchoredAssistantRead:
+    return AnchoredAssistantRead(
+        status="no_data",
+        answer="Nessun dato.",
+        caveats=list(caveats) or ["La richiesta non coincide con un dato validato."],
+        evidence=[],
+    )
+
+
+def _readiness_answer(readiness: ReadinessRead) -> AnchoredAssistantRead:
+    if readiness.state == "baseline":
+        return _assistant_no_data(
+            f"Baseline in costruzione: mancano {readiness.days_remaining or 0} giorni.",
+        )
+    if readiness.state == "insufficient_data" or not readiness.baseline_ready:
+        return _assistant_no_data("Readiness non disponibile con dati sufficienti.")
+
+    factors = [
+        _FACTOR_LABELS.get((factor.code, factor.direction))
+        for factor in readiness.factors
+    ]
+    described_factors = [factor for factor in factors if factor]
+    factor_text = (
+        f" Fattori associati: {', '.join(described_factors)}."
+        if described_factors
+        else " Nessun fattore oltre soglia."
+    )
+    label = _READINESS_LABELS[readiness.state]
+    return AnchoredAssistantRead(
+        status="grounded",
+        answer=(
+            f"Readiness {label} al {readiness.as_of.isoformat()}."
+            f"{factor_text}"
+        ),
+        caveats=["Descrizione associativa rispetto al baseline individuale, non causale."],
+        evidence=[
+            AnchoredAssistantEvidence(
+                kind="readiness",
+                label="Readiness onesta",
+                status=readiness.state,
+            )
+        ],
+    )
+
+
+def _forecast_answer(forecast: ForecastRead) -> AnchoredAssistantRead:
+    if forecast.status != "validated" or not forecast.points:
+        caveat = (
+            "Baseline in costruzione."
+            if forecast.status == "baseline"
+            else "La proiezione non ha un backtest valido corrente."
+        )
+        return _assistant_no_data(caveat)
+    return AnchoredAssistantRead(
+        status="grounded",
+        answer=(
+            "È disponibile una proiezione readiness validata con intervalli "
+            f"di incertezza per {len(forecast.points)} orizzonti."
+        ),
+        caveats=["Proiezione con incertezza, non previsione certa."],
+        evidence=[
+            AnchoredAssistantEvidence(
+                kind="forecast",
+                label="Forecast readiness",
+                status="validated",
+            )
+        ],
+    )
+
+
+def _insight_answer(
+    feed: InsightFeedRead,
+    athlete_id: UUID | None,
+) -> AnchoredAssistantRead:
+    if feed.cold_start:
+        return _assistant_no_data(
+            f"Baseline in costruzione: mancano {feed.days_remaining or 0} giorni.",
+        )
+    cards = [
+        card for card in feed.cards if athlete_id is None or card.athlete_id == athlete_id
+    ]
+    if not cards:
+        return AnchoredAssistantRead(
+            status="grounded",
+            answer="Nessun insight gated ammesso oggi.",
+            caveats=["Il feed mostra solo associazioni persistenti oltre il gate."],
+            evidence=[
+                AnchoredAssistantEvidence(
+                    kind="gated_insight",
+                    label="Feed insight",
+                    status="empty",
+                )
+            ],
+        )
+    if any(_contains_blocked_claim(card.headline) for card in cards):
+        return _assistant_no_data("Il contenuto ricevuto non supera il vincolo assistente.")
+    return AnchoredAssistantRead(
+        status="grounded",
+        answer=(
+            f"Sono presenti {len(cards)} insight gated ammessi oggi. "
+            "Consulta la vista Da notare per il dettaglio validato."
+        ),
+        caveats=[
+            "Le card indicano associazioni persistenti da verificare, non spiegazioni causali."
+        ],
+        evidence=[
+            AnchoredAssistantEvidence(
+                kind="gated_insight",
+                label="Feed insight gated",
+                status="admitted",
+            )
+        ],
+    )
 
 
 async def _scoped_athlete(
@@ -270,6 +496,60 @@ async def questionnaire_dispatch_summary(
     await _scoped_team(session, current_user, team_id)
     payload = await client.dispatch_summary(team_id, current_user.id, window)
     return DispatchSummaryRead.model_validate(payload)
+
+
+@router.post("/insights/assistant", response_model=AnchoredAssistantRead)
+async def anchored_insight_assistant(
+    request: AnchoredAssistantRequest,
+    current_user: User = Depends(require_staff),
+    session: AsyncSession = Depends(get_session),
+    client: QuestionnairesBffClient = Depends(get_questionnaires_bff_client),
+) -> AnchoredAssistantRead:
+    """Answer only from the three honest, already validated contracts.
+
+    This is intentionally not an open-ended LLM endpoint. The prompt selects a
+    fixed server-side view; it is never interpolated into the answer.
+    """
+
+    scope = _assistant_scope(request.prompt)
+    if scope == "gated_insight":
+        feed = await today_insights(
+            request.team_id,
+            current_user,
+            session,
+            client,
+        )
+        return _insight_answer(feed, request.athlete_id)
+
+    await _scoped_team(session, current_user, request.team_id)
+    if scope == "unsupported":
+        return _assistant_no_data("La richiesta non coincide con un dato validato.")
+    if request.athlete_id is None:
+        return _assistant_no_data("Seleziona un atleta con identità riconciliata.")
+
+    await _scoped_athlete(session, current_user, request.athlete_id)
+    if scope == "readiness":
+        try:
+            payload = await client.readiness(request.athlete_id, current_user.id)
+            readiness = ReadinessRead.model_validate(payload)
+        except (HTTPException, ValidationError):
+            return _assistant_no_data("Readiness non disponibile con dati validati.")
+        if readiness.athlete_id != request.athlete_id:
+            return _assistant_no_data("La readiness ricevuta non coincide con l'atleta richiesto.")
+        return _readiness_answer(readiness)
+
+    try:
+        payload = await client.forecast(
+            request.athlete_id,
+            current_user.id,
+            "readiness",
+        )
+        forecast = ForecastRead.model_validate(payload)
+    except (HTTPException, ValidationError):
+        return _assistant_no_data("Forecast non disponibile con dati validati.")
+    if forecast.status != "validated" and forecast.points:
+        return _assistant_no_data("Il forecast ricevuto viola il contratto di validazione.")
+    return _forecast_answer(forecast)
 
 
 @router.post(

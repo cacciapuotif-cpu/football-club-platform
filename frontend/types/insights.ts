@@ -27,3 +27,16 @@ export type TodayInsightFeed = {
   days_remaining: number | null
   cards: InsightCard[]
 }
+
+export type AnchoredAssistantEvidence = {
+  kind: 'readiness' | 'forecast' | 'gated_insight'
+  label: string
+  status: string
+}
+
+export type AnchoredAssistantAnswer = {
+  status: 'grounded' | 'no_data'
+  answer: string
+  caveats: string[]
+  evidence: AnchoredAssistantEvidence[]
+}

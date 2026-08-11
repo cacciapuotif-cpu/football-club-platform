@@ -9,6 +9,7 @@ import type {
   QuestionnairePublicView,
   QuestionnaireSubmitRequest,
   QuestionnaireSubmitResponse,
+  DispatchSummary,
 } from '@/types/questionnaires'
 
 const BASE_PATH = '/questionnaires'
@@ -52,6 +53,18 @@ export async function createQuestionnaireLink(payload: {
 }): Promise<QuestionnaireLink> {
   const response = await http.post<QuestionnaireLink>(`${BASE_PATH}/links`, payload)
 
+  return response.data
+}
+
+export async function getDispatchSummary(
+  teamId: string,
+  window = '7d',
+  signal?: AbortSignal,
+): Promise<DispatchSummary> {
+  const response = await http.get<DispatchSummary>(`${BASE_PATH}/dispatch-summary`, {
+    params: { team_id: teamId, window },
+    signal,
+  })
   return response.data
 }
 

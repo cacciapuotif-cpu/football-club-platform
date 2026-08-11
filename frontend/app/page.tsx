@@ -4,11 +4,15 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import {
   ArrowRight,
+  Bell,
   CalendarDays,
   CheckCircle2,
   DatabaseZap,
   Lightbulb,
+  SlidersHorizontal,
 } from 'lucide-react'
+import { AnchoredAssistant } from '@/components/insights/AnchoredAssistant'
+import { InsightsReadinessPanel } from '@/components/insights/InsightsReadinessPanel'
 import { InsightOverlayChart } from '@/components/insights/InsightOverlayChart'
 import { getTodayInsights } from '@/lib/api/insights'
 import { fetchTeams, type Team } from '@/lib/api/teams'
@@ -64,8 +68,8 @@ export default function HomePage() {
     <main className="ng-page max-w-5xl">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="section-label mb-2">Oggi</p>
-          <h1 className="page-title text-2xl">Da notare</h1>
+          <p className="section-label mb-2">Sezione unificata</p>
+          <h1 className="page-title text-2xl">Insights</h1>
           <p className="mt-2 flex items-center gap-2 text-xs capitalize text-[#5F5E5A]">
             <CalendarDays aria-hidden="true" size={14} />
             {today}{team ? ` · ${team.name}` : ''}
@@ -76,6 +80,20 @@ export default function HomePage() {
           Solo segnali oltre il gate
         </div>
       </header>
+
+      <nav aria-label="Viste Insights" className="mb-6 flex flex-wrap gap-2">
+        <a href="#feed" className="ng-btn">Da notare</a>
+        <a href="#readiness" className="ng-btn">Readiness</a>
+        <a href="#assistant" className="ng-btn">Assistente</a>
+        <a href="#insight-tools" className="ng-btn">Strumenti</a>
+      </nav>
+
+      <section id="feed" aria-labelledby="feed-title">
+        <div className="mb-4">
+          <p className="section-label mb-1">Oggi</p>
+          <h2 id="feed-title" className="text-xl font-semibold text-[#1A1917]">Da notare</h2>
+          <p className="mt-1 text-sm text-[#5F5E5A]">Alert e consigli emergono qui solo quando superano il gate.</p>
+        </div>
 
       {loading ? (
         <section aria-busy="true" aria-live="polite" className="space-y-3">
@@ -135,6 +153,34 @@ export default function HomePage() {
           ))}
         </section>
       ) : null}
+      </section>
+
+      <div className="mt-8 space-y-8">
+        <InsightsReadinessPanel />
+        {team ? <AnchoredAssistant teamId={team.id} /> : null}
+
+        <section id="insight-tools" aria-labelledby="insight-tools-title" className="rounded-xl border border-[#D3D1C7] bg-white p-5">
+          <div className="flex items-start gap-3">
+            <SlidersHorizontal aria-hidden="true" className="mt-0.5 text-[#5F5E5A]" size={20} />
+            <div>
+              <h2 id="insight-tools-title" className="text-lg font-semibold text-[#1A1917]">Strumenti operativi</h2>
+              <p className="mt-1 text-sm text-[#5F5E5A]">
+                Le funzioni storiche restano raggiungibili come drill-down; non generano card nella superficie primaria senza gate.
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <Link href="/alerts" className="rounded-lg border border-[#D3D1C7] p-4 no-underline hover:border-[#85B7EB]">
+              <span className="flex items-center gap-2 font-semibold text-[#1A1917]"><Bell aria-hidden="true" size={17} /> Registro alert</span>
+              <span className="mt-1 block text-sm text-[#5F5E5A]">Gestione e risoluzione degli alert operativi.</span>
+            </Link>
+            <Link href="/monitoring" className="rounded-lg border border-[#D3D1C7] p-4 no-underline hover:border-[#85B7EB]">
+              <span className="flex items-center gap-2 font-semibold text-[#1A1917]"><Lightbulb aria-hidden="true" size={17} /> Consigli e confronto</span>
+              <span className="mt-1 block text-sm text-[#5F5E5A]">Dettaglio progressivo per atleta e confronto squadra.</span>
+            </Link>
+          </div>
+        </section>
+      </div>
     </main>
   )
 }

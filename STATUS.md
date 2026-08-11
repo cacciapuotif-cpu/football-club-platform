@@ -1,6 +1,79 @@
 # Football Club Platform — Status & Development Context
 _Ultimo aggiornamento: 2026-08-11_
 
+## SESSIONE 2026-08-11 — Fase 4 completata e verificata, deploy pendente
+
+### Prerequisito Fase 3
+- La Fase 3 era già consolidata prima della ripresa: commit funzionale
+  `5b97117` (`feat(nextgoal): show individual baselines`) e commit operativo
+  `6d26eff` (`ops(nextgoal): deploy phase 3 candidate`). Non è stato creato un
+  commit duplicato.
+
+### Loop WhatsApp aggregato
+- La pagina Questionari mostra il loop degli ultimi 7 giorni leggendo solo
+  `GET /api/v1/questionnaires/dispatch-summary`: inviati, consegnati,
+  opt-out, falliti, risposte e tasso. Telefoni, identificativi provider e righe
+  raw di `whatsapp_dispatch_log` non entrano nel contratto UI.
+- Rimosso il vecchio conteggio risposte fabbricato nel browser. Il frontend
+  formatta soltanto il rapporto ricevuto dal server; `delivered=null` resta
+  `non disponibile` e, senza target, mostra `nessun invio ancora` senza uno
+  0% artificiale.
+- Corretto il denominatore producer secondo Contratto 4: target distinto
+  `athlete_id × questionnaire_id × session_date`. Retry e più `session_id`
+  nello stesso giorno contano una volta. Il BFF ora rifiuta conteggi negativi,
+  tassi fuori `[0,1]` ed empty-state incoerenti e scarta campi upstream extra.
+
+### Sezione Insights unica
+- La home è ora l'unica sezione `Insights`: `Da notare` contiene il feed gated
+  di alert/consigli, `Readiness e proiezione` incorpora la superficie onesta
+  della Fase 1 e `Assistente NextGoal` sostituisce una AI libera.
+- Le funzioni storiche non sono state eliminate: Registro alert e Consigli/
+  confronto restano raggiungibili come strumenti operativi; la vecchia rotta
+  `/ml-predictive` reindirizza alla readiness nella sezione unica.
+- La navigazione primaria è passata dalle voci piatte a tre gruppi espandibili
+  (`Squadra`, `Attività`, `Dati e report`) più `Insights`. Tutte le rotte
+  operative restano raggiungibili; Alerts, Consigli e ML non competono più come
+  superfici primarie separate.
+
+### Assistente adversarial e fail-closed
+- `POST /api/v1/insights/assistant` non usa un LLM né inoltra il prompt: il
+  testo seleziona soltanto una vista server-side fissa tra readiness, forecast
+  readiness validato e feed gated.
+- Richieste su rischio/infortunio, diagnosi/prognosi, probabilità/percentuali e
+  causalità ritornano `Nessun dato.`. Identità non riconciliata, contratto
+  upstream invalido, baseline insufficiente e forecast senza backtest valido
+  falliscono allo stesso modo.
+- Le risposte readiness usano solo etichette relative fissate server-side; il
+  forecast conserva il caveat d'incertezza. L'assistente non riecheggia mai le
+  headline upstream: espone soltanto il numero di card gated ammesse e rimanda
+  alla vista validata. Il frontend rende answer/caveat/evidence senza calcoli.
+
+### Verifiche
+- Backend/BFF mirati: **29 passati**; Ruff sui file Phase 4: OK.
+- Integrazione PostgreSQL reale deduplica dispatch: **1 passata**, inclusi due
+  `session_id` e retry sullo stesso target giornaliero; stack e volumi di test
+  isolati rimossi al termine.
+- Gate frontend readiness, baseline e Phase 4: OK; TypeScript senza emit: OK;
+  `git diff --check`: OK; secret-store gate NextGoal: OK.
+- Build production Next.js: compilazione/lint/type-check e **26 pagine**
+  generate. Suite Playwright combinata Fasi 1-4: **14/14 passati**, inclusi
+  nessuna PII/raw dispatch, empty-state senza 0%, assistente adversarial,
+  unificazione Insights, raggiungibilità delle funzioni e redirect ML.
+- Candidate e test hanno usato porte/stack isolati; nessun container live è
+  stato ricreato o riavviato. Nessuna migration schema è richiesta.
+
+### Stato e prossimo blocco
+- La Fase 4 è **implementata e verificata ma non deployata**. Dopo il rollout
+  coordinato con backup/tag rollback/health-gate/smoke read-only, il redesign
+  NextGoal 2.0 sarà chiuso.
+- Il baricentro passa quindi ai prerequisiti pilota, da trattare come blocco
+  unico: (1) riconciliazione completa dei circa 55 UUID producer mancanti con
+  la rosa platform; (2) DPIA e sign-off DPO per dati art. 9 su minori; (3)
+  consenso esplicito e genitoriale prima di ogni dispatch; (4) RFQ Alibaba sul
+  dato grezzo e scelta device; (5) triage delle 16 vulnerabilità npm legacy.
+- Il file operativo Excel Playermaker in `imports/` resta intenzionalmente non
+  tracciato. Il restart loop legacy `minio-init` resta manutenzione separata.
+
 ## SESSIONE 2026-08-11 — Fase 3 deployata, smoke dati parzialmente bloccato
 
 ### Sicurezza pre-deploy e rollback
