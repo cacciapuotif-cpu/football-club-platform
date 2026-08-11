@@ -1,6 +1,58 @@
 # Football Club Platform — Status & Development Context
 _Ultimo aggiornamento: 2026-08-11_
 
+## SESSIONE 2026-08-11 — Producer pulito e rosa pseudonima riconciliata
+
+### Backup e rollback verificati
+- Con autorizzazione esplicita, creato il backup pre-distruttivo in
+  `backups/pre-pilot-producer-recreate-20260811T143114Z/` (directory ignorata
+  da Git, file `0600`). `producer.dump` custom-format: 194.426 byte, 132 voci
+  catalogo, SHA-256
+  `374777b2f1d749f385d82687ae113959f63bb7b20759d90466089032dd602506`.
+  `globals.sql`: 1.486 byte, SHA-256
+  `16467181f300537531c4e055d1124cc3ce32666539aedd354d344470ea1acc5d`.
+- Il manifest locale documenta stato pre-change e rollback. Le copie
+  temporanee dentro PostgreSQL sono state rimosse dopo il confronto checksum.
+
+### Ricreazione controllata
+- Fermati soltanto `nextgoal-questionnaires-app-1` e worker; provider WhatsApp
+  verificato `disabled` e zero connessioni DB prima del drop.
+- Droppato e ricreato esclusivamente il database logico
+  `nextgoal_questionnaires`. Container PostgreSQL, volume, Redis e intero stack
+  platform sono rimasti invariati. Ruoli/privilegi sono stati riapplicati con
+  lo script idempotente già montato.
+- Le migration dell'immagine live sono ripartite da zero e terminate a
+  `0007_identity_forecast_registry`. Pre-provisioning verificati zero Athlete,
+  PII restricted, consensi, response, wearable, score, dispatch e
+  questionnaire. La Fase 4/Playermaker non è stata deployata in produzione.
+
+### Provisioning rosa
+- Aggiunto `backend/scripts/provision_questionnaire_roster.py`: richiede
+  `--apply`, frase di conferma esatta e conteggio atteso; usa il contratto
+  server-to-server esistente e invia soltanto athlete UUID, team UUID, anno di
+  nascita e stato. Non invia nomi, contatti, PII restricted o consensi e non
+  stampa identificativi.
+- Preflight live: 236 idonei. Apply: **236 provisionati, 0 falliti**. Confronto
+  per-record mantenuto in memoria: 236/236 corrispondono esattamente fra
+  platform e producer su UUID, team, anno e active; zero mismatch.
+- Stato producer finale: 236 Athlete attivi su 15 team; zero identity
+  restricted, consent, response, wearable, score, dispatch, questionnaire,
+  forecast backtest e forecast point. La coorte legacy/test e le sue 2.874
+  righe esistono soltanto nel backup di quarantena e non nel DB operativo.
+
+### Gate e salute finali
+- Producer app/core/identity e PostgreSQL healthy; worker running/idle, coda
+  `questionnaires` con zero queued/executing/finished/failed. RestartCount zero
+  e nessun `ERROR`, `CRITICAL`, traceback o unhandled nei log post-operazione.
+- Platform DB/backend/worker/frontend hanno mantenuto gli stessi container ID
+  e `StartedAt`; health API e frontend HTTP 200. Anche il container/volume
+  PostgreSQL producer è rimasto lo stesso; solo app e worker producer sono
+  stati fermati e riavviati come previsto.
+- Il gate di riconciliazione è ora soddisfatto, ma **non autorizza il pilota**:
+  consenso è zero e ogni dispatch resta vietato fino a DPIA/sign-off DPO,
+  consenso esplicito e genitoriale, configurazione dei questionari e successivo
+  controllo pre-dispatch.
+
 ## SESSIONE 2026-08-11 — Audit rosa pilota: coorte test da quarantinare
 
 ### Evidenza live, solo aggregati

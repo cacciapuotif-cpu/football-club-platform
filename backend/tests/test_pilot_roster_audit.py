@@ -36,7 +36,7 @@ def test_report_blocks_legacy_test_cohort_without_exposing_ids() -> None:
         },
     )
 
-    assert report["ready_for_pilot"] is False
+    assert report["roster_reconciled"] is False
     assert report["producer_only_data_rows"] == 15
     assert report["required_action"] == (
         "quarantine_legacy_test_cohort_before_platform_provisioning"
@@ -64,6 +64,6 @@ def test_report_allows_exact_clean_alignment() -> None:
         },
     )
 
-    assert report["ready_for_pilot"] is True
+    assert report["roster_reconciled"] is True
     assert report["blockers"] == []
     assert report["required_action"] == "none"

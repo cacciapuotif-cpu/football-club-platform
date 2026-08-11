@@ -216,7 +216,7 @@ def build_report(
         "producer_only_data_rows": producer_only_rows,
         "provenance": {key: dict(value) for key, value in provenance.items()},
         "test_provenance_detected": test_provenance,
-        "ready_for_pilot": not blockers,
+        "roster_reconciled": not blockers,
         "blockers": blockers,
         "required_action": (
             "quarantine_legacy_test_cohort_before_platform_provisioning"
@@ -329,7 +329,7 @@ def main() -> int:
         _target_from_args(args, "producer"),
     )
     print(json.dumps(report, indent=2, sort_keys=True))
-    return 0 if report["ready_for_pilot"] else 2
+    return 0 if report["roster_reconciled"] else 2
 
 
 if __name__ == "__main__":
