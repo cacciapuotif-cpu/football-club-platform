@@ -1,6 +1,54 @@
 # Football Club Platform — Status & Development Context
 _Ultimo aggiornamento: 2026-08-11_
 
+## SESSIONE 2026-08-11 — Audit rosa pilota: coorte test da quarantinare
+
+### Evidenza live, solo aggregati
+- Audit read-only dei due PostgreSQL live, senza stampare nomi, contatti,
+  risposte, telefoni o righe raw. Platform: 236 Athlete, tutti collegati a un
+  Player attivo e a una squadra; zero Athlete orfani e zero giocatori attivi
+  senza Athlete.
+- Producer: 56 Athlete, di cui 53 attivi. L'intersezione con la platform è un
+  solo UUID; 235 UUID esistono soltanto nella platform e 55 soltanto nel
+  producer. Anche sui team: 56 riferimenti producer, uno condiviso e 55 non
+  presenti nella platform.
+- L'unico UUID condiviso ha zero response, wearable, score, consent e dispatch
+  nel producer. Tutti i dati producer esistenti appartengono quindi alla coorte
+  dei 55 UUID non condivisi: 1.271 response su 38 Athlete, 805 wearable su 31,
+  707 score su 38, 78 consent su 39 e 13 dispatch su 7 (2.874 righe totali).
+- La provenienza conferma che non è una rosa reale da abbinare: 803 wearable
+  `synthetic-test`, 2 `integration-test` e tutti i 707 score con pipeline
+  `dev`. Non esiste nel producer un crosswalk o identificatore sorgente che
+  permetta un matching amministrativo attendibile.
+
+### Decisione fail-closed
+- Vietato rimappare i 55 UUID test sui giocatori reali: trasferirebbe dati,
+  consensi e storico sintetici a persone diverse e contaminerebbe i baseline
+  del pilota.
+- Il percorso corretto è: backup verificato -> quarantena o ricreazione pulita
+  del producer -> provisioning one-way dei 236 UUID platform -> nuovo audit ->
+  solo dopo i gate legali, eventuale dispatch. Nessuna di queste scritture o
+  cancellazioni è stata eseguita in questa sessione.
+
+### Gate aggiunto
+- Creato `scripts/audit_pilot_roster.py`: usa `docker exec psql` senza shell,
+  apre soltanto transazioni `READ ONLY`, mantiene gli UUID esclusivamente in
+  memoria e stampa JSON aggregato con blocker e azione richiesta. Esce 2 se il
+  producer non è pulito/allineato e 0 soltanto per un allineamento esatto.
+- Il gate controlla identità, team, integrità platform, righe legate agli UUID
+  producer-only e provenance test/dev. Non contiene modalità apply, delete o
+  provisioning.
+- Test unitari privacy/verdetto: **2/2 passati**; Ruff e `py_compile`: OK. Le
+  query live equivalenti hanno prodotto il verdetto atteso
+  `quarantine_legacy_test_cohort_before_platform_provisioning`.
+
+### Blocco successivo
+- Serve autorizzazione esplicita sulla strategia distruttiva: preferibile
+  backup + ricreazione pulita del DB producer se questi dati sono tutti
+  disposable; alternativa conservativa, archivio separato verificato e purge
+  transazionale della sola coorte test. Fino a quella decisione la
+  riconciliazione e ogni dispatch restano bloccati.
+
 ## SESSIONE 2026-08-11 — Playermaker staging E2E completato e distrutto
 
 ### Import privacy-safe e mapping oggettivo
