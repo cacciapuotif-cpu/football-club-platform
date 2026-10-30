@@ -1,5 +1,143 @@
 # Football Club Platform — Status & Development Context
-_Ultimo aggiornamento: 2026-08-11_
+_Ultimo aggiornamento: 2026-10-07_
+
+## SESSIONE 2026-10-07 — Recupero admin Crema e bootstrap persistente
+
+- Diagnosi prima delle scritture: `admin@crema1908.it` **esisteva già**, attivo,
+  ruolo ADMIN, tenant canonico `crema-1908`, creato il 2026-07-11. Quattro utenti
+  presenti; nessuna evidenza di tabella auth svuotata. La causa del precedente
+  mancato accesso non è dimostrabile dalla sola esistenza dell'account.
+- Audit aggregato platform: 4 organizzazioni, 15 squadre, 236 giocatori
+  (204 Crema / 32 Aurora), 236 atleti, zero giocatori orfani di squadra,
+  961 sessioni, 21.242 wellness_data, 162.000 wellness_readings. Totali
+  giocatori/atleti coerenti con baseline documentata; non è una certificazione
+  dell'integrità di tutto lo storico. Nessun reset/restore dei dati sportivi.
+- Limite trovato nel vecchio `seed_dev_admin.py`: seed manuale, non invocato
+  all'avvio, sovrascriveva sempre la password. Ora ritirato esplicitamente.
+- Applicata migration `2026_10_07_admin_recovery`: `must_change_password` e
+  `auth_version`. Login restituisce token e flag di rotazione; API protette
+  bloccate fino al cambio, endpoint `/api/v1/auth/change-password` e form web
+  aggiunti. Reset/cambio revocano vecchi access token e refresh web/mobile.
+- Bootstrap all'avvio, serializzato con lock transazionale PostgreSQL:
+  crea solo l'admin mancante; conserva account/password già presenti; rifiuta
+  tenant mancante/diverso e account disabilitato/non privilegiato. Segnala
+  esplicitamente la ricreazione per richiedere audit del restore.
+- Secret **solo hash bcrypt**, esterno al repo/immagini/volume DB:
+  `/DATA/progetti/secrets/nextgoal-admin/crema-admin.json`; directory 0700,
+  file 0600. Base e production Compose montano la directory e applicano le
+  migration prima dell'API. Il secret va incluso nel backup sicuro dell'host;
+  un host nuovo richiede il suo provisioning. Restore a backend acceso:
+  riavviare backend per migration/bootstrap. Se manca anche il tenant,
+  startup fallisce invece di fabbricare dati e nascondere la perdita.
+- Verifiche: 3 test auth isolati passati; PostgreSQL su tabelle TEMP con rollback
+  verifica creazione, ripetizione senza duplicati, conservazione password
+  cambiata e ricreazione account mancante. Nessuna cancellazione utenti live.
+- Smoke HTTP live: login 200 con token; API prima del cambio 403; cambio 200;
+  vecchia password/access token/refresh web e mobile 401; squadre dopo cambio
+  200. Bootstrap ripetuto conserva nuova password. Reset finale con credenziale
+  casuale mantenuta solo in memoria, login 200 e token verificati; plaintext
+  scartato. Nessuna password/token riportati in log, file o note.
+- Riavvio reale backend: health 200, stesso ID utente, tenant, ruolo, hash,
+  auth_version e flag di cambio obbligatorio. Backend e frontend healthy;
+  database e altri servizi non ricreati. Ripristinato il tag backend `latest`
+  dalla stessa immagine già in uso, perché il tag risultava mancante.
+- Frontend: build production/typecheck riusciti usando l'immagine live come
+  base e aggiornando solo i tre file auth. Deploy immagine
+  `football-club-platform-frontend:admin-recovery-20261007`, referenziata in
+  `docker-compose.phase4.yml`; `/login` HTTP 200. Browser E2E non eseguito:
+  Chromium non presente nel container di build. Modifiche preesistenti preservate.
+- **Pendente concordato con l'utente:** impostare personalmente la password
+  temporanea via terminale con input nascosto:
+  `docker exec -it football_club_platform_backend python scripts/reset_crema_admin.py --secret-file /run/nextgoal-admin/crema-admin.json`.
+  Il comando verifica anche login 200/token senza mostrarli. Il primo login web
+  richiederà una password diversa. La credenziale casuale del test non è stata
+  conservata né consegnata. Procedura completa: `docs/ADMIN_RECOVERY.md`.
+
+## SESSIONE 2026-10-07 — MinIO init: ciclo di riavvio risolto
+
+- Diagnosi: `football_club_platform_minio_init` terminava con exit 0 ma aveva
+  policy runtime `unless-stopped`; il Compose effettivo (`docker-compose.yml`,
+  confermato dalle label) non dichiarava una policy per `minio-init`.
+  I log ripetevano creazione idempotente bucket e `MinIO bucket ready`.
+- Aggiunto esplicitamente `restart: "no"` al servizio `minio-init` e validato
+  il Compose. Ricreato esclusivamente questo servizio con `up -d --no-deps
+  --force-recreate --no-build --pull never minio-init`, progetto
+  `football-club-platform`, usando il plugin Compose di sistema.
+- Verifica finale: job **Exited (0)**, restart policy **no**, RestartCount **0**;
+  MinIO **healthy**. Gli altri sette container Nextgoal hanno conservato ID,
+  StartedAt, RestartCount e mount, e risultano tutti healthy.
+- Bucket necessario al runtime: `football-media`, confermato dalle configurazioni
+  backend, worker e MLflow (`football-media/mlflow` è il prefisso artefatti).
+  `mc stat` prima/dopo conferma bucket presente, 2 oggetti e circa 10 MiB;
+  accesso anonimo disabilitato. Nessun oggetto cancellato o riscritto e nessun
+  intervento diretto sul volume MinIO; solo il job idempotente richiesto.
+- Residuo separato: `mc policy set public` è obsoleto e stampa `Please use
+  'mc anonymous'`; il successivo echo maschera il suo fallimento. Non sostituito
+  con un comando che renderebbe pubblico il bucket: permessi conservati.
+  Prossimo passo eventuale: decidere la policy di accesso voluta e rendere
+  esplicita la gestione degli errori del job. Non necessario per chiudere il loop.
+- Evidenze: `/DATA/progetti/audit/nextgoal_minio_init_20261007_before.json` e
+  `/DATA/progetti/audit/nextgoal_minio_init_20261007_verification.json`.
+  Modifiche preesistenti del repository preservate; nessun commit/deploy degli
+  altri servizi e nessuna scrittura nel vault Wonder World.
+
+## SESSIONE 2026-08-12 — Home onesta, catalogo reale e stato WhatsApp visibile
+
+### Questionari reali in produzione
+- Il producer è migrato a `0009_seed_real_questionnaires`: catalogo attivo
+  limitato a `daily_wellness` v1 (5 item `likert5`: `sleep_quality`,
+  `fatigue`, `muscle_soreness`, `stress`, `mood`) e `srpe` v1 (un item `rpe`
+  `cr10`, 0–10, con testo originale). I reverse sono esattamente su fatigue,
+  muscle soreness e stress e restano metadati di scoring: il grezzo non viene
+  trasformato. Verificati zero testi Borg e zero risposte seedate.
+- Rimossi dal database legacy platform 8 questionari di test, 22 item e 8
+  link, con zero response presenti. Lo script fail-closed interrompe la pulizia
+  se trova risposte legacy; la migration producer interrompe la sostituzione
+  se trova risposte sulle definizioni da cambiare.
+- Il catalogo è esposto dal producer, proxyato dal BFF e usato dal modulo
+  Questionari: non dipende più dalle vecchie definizioni CRUD di test.
+
+### Home: due baseline separate, gate invariato
+- Il BFF restituisce separatamente card oggettive e psicologiche. La home è
+  render-only: mostra le card oggettive già prodotte dai dati reali e mantiene
+  il burn-in psicologico da 28 giorni come nota secondaria; mostra l'empty-state
+  pieno solo quando entrambi i gruppi sono vuoti. BFF non disponibile produce
+  uno stato indisponibile onesto, senza fallback inventati.
+- La panoramica considera tutte le squadre dell'organizzazione ma confronta
+  ogni atleta soltanto con la propria squadra. Il gate è rimasto invariato:
+  rapporto `< 0,85` e almeno 3 compagni; nessun calcolo o rilassamento è stato
+  aggiunto nel client.
+- Smoke live aggregato: 2 organizzazioni controllate; una senza segnali resta
+  vuota, una riceve 10 card oggettive; tutte superano il gate e il rapporto
+  massimo restituito è 0,23.
+
+### WhatsApp implementato ma intenzionalmente disabilitato
+- Aggiunto il contratto capability producer/BFF e lo stato operativo visibile
+  nel modulo Questionari: provider, template e stato (`ready`, `disabled`,
+  `misconfigured`, `test_only`) senza esporre telefoni o righe raw. In live il
+  provider è `disabled`, quindi nessun messaggio è stato inviato.
+- Il dispatch ora verifica, prima di risolvere telefono o token, opt-in al
+  contatto, consenso al trattamento, consenso art. 9 e consenso del tutore per
+  i minori. L'implementazione provider Twilio/360dialog resta disponibile, ma
+  l'abilitazione è bloccata fino a credenziali/template reali, DPIA/sign-off DPO
+  e consensi effettivi.
+
+### Rollout, rollback e verifiche
+- Backup pre-change in `backups/predeploy-20260812-home-questionnaires/`
+  (ignorato da Git, file `0600`): `questionnaires.dump` SHA-256
+  `12171cc9fb8269a073de04306555a34b77167fdf95400f0e18979a6e4309ac5a` e
+  `platform.dump` SHA-256
+  `268092b2ceeac2fb9633eca85a6dca20bc3b8fe196802e81cd92a86ce14983c4`.
+  Create anche immagini rollback pre-change con tag
+  `rollback-20260812-pre-home-fix`.
+- Test producer: 6 unitari e 17 integrazione PostgreSQL passati. Backend: 37
+  test passati. TypeScript e gate statico Phase 4 verdi. E2E Docker isolato
+  finale: build production, gate readiness/baseline/Phase 4 e Playwright 16/16;
+  verificato che ID e start time della produzione non cambiassero durante il
+  test. Secret-store gate, health HTTP e log post-rollout: OK.
+- Pendenti deliberati: nessuna risposta wellness va seedata; il pilota e i
+  dispatch WhatsApp restano vietati finché i gate legali, i consensi reali e
+  la configurazione del provider non sono completati.
 
 ## SESSIONE 2026-08-11 — Producer pulito e rosa pseudonima riconciliata
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Any, Optional
 from uuid import UUID, uuid4
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
@@ -64,6 +64,7 @@ def _extract_claim(claims: dict[str, Any], key: str, *, required: bool = True) -
 
 
 async def get_current_user(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(security)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> User:
@@ -93,6 +94,8 @@ async def get_current_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
 
     claims = decode_token(credentials.credentials)
+    if not settings.OIDC_JWKS_URL and claims.get("type") != "access":
+        raise HTTPException(status_code=401, detail="Access token required")
     tenant_claim = _extract_claim(claims, settings.OIDC_TENANT_CLAIM or "org_id")
     user_claim = _extract_claim(claims, settings.OIDC_USER_ID_CLAIM or "sub")
     email_claim = _extract_claim(claims, settings.OIDC_EMAIL_CLAIM or "email", required=False) or "user@unknown"
@@ -106,6 +109,8 @@ async def get_current_user(
     user = result.scalar_one_or_none()
 
     if user is None:
+        if not settings.OIDC_JWKS_URL:
+            raise HTTPException(status_code=401, detail="User not found")
         user = User(
             id=user_uuid,
             email=email_claim,
@@ -115,6 +120,15 @@ async def get_current_user(
             is_active=True,
             organization_id=tenant_uuid,
         )
+
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Inactive user")
+    if not settings.OIDC_JWKS_URL and claims.get("auth_version", 0) != user.auth_version:
+        raise HTTPException(status_code=401, detail="Session revoked")
+    if user.must_change_password and request.url.path.rstrip("/") not in {
+        "/api/v1/auth/me", "/api/v1/auth/change-password",
+    }:
+        raise HTTPException(status_code=403, detail="PASSWORD_CHANGE_REQUIRED")
 
     await set_rls_context(
         session,

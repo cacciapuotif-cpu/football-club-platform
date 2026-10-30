@@ -22,10 +22,24 @@ export type InsightCard = {
   drill_down_url: string
 }
 
+export type ObjectiveInsightCard = {
+  athlete_id: string
+  athlete_name: string
+  team_name: string
+  metric: 'total_distance' | 'top_speed' | 'hsr' | 'touches_per_min' | 'work_rate'
+  priority: 'low'
+  message: string
+  coach_note: string
+  evidence: string
+  ratio: number
+  drill_down_url: string
+}
+
 export type TodayInsightFeed = {
   cold_start: boolean
   days_remaining: number | null
   cards: InsightCard[]
+  objective_cards: ObjectiveInsightCard[]
 }
 
 export type AnchoredAssistantEvidence = {

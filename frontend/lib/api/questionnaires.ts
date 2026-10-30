@@ -10,6 +10,8 @@ import type {
   QuestionnaireSubmitRequest,
   QuestionnaireSubmitResponse,
   DispatchSummary,
+  CanonicalQuestionnaire,
+  WhatsAppCapability,
 } from '@/types/questionnaires'
 
 const BASE_PATH = '/questionnaires'
@@ -21,6 +23,11 @@ const BASE_PATH = '/questionnaires'
 export async function listQuestionnaires(): Promise<Questionnaire[]> {
   const response = await http.get<Questionnaire[]>(BASE_PATH)
 
+  return Array.isArray(response.data) ? response.data : []
+}
+
+export async function listCanonicalQuestionnaires(): Promise<CanonicalQuestionnaire[]> {
+  const response = await http.get<CanonicalQuestionnaire[]>(`${BASE_PATH}/catalog`)
   return Array.isArray(response.data) ? response.data : []
 }
 
@@ -65,6 +72,16 @@ export async function getDispatchSummary(
     params: { team_id: teamId, window },
     signal,
   })
+  return response.data
+}
+
+export async function getWhatsAppCapability(
+  signal?: AbortSignal,
+): Promise<WhatsAppCapability> {
+  const response = await http.get<WhatsAppCapability>(
+    `${BASE_PATH}/dispatch-capability`,
+    { signal },
+  )
   return response.data
 }
 

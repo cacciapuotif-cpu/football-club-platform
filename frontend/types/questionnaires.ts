@@ -97,3 +97,33 @@ export interface DispatchSummary {
   responded: number
   response_rate: number | null
 }
+
+export interface CanonicalQuestion {
+  code: string
+  text: string
+  scale: 'likert5' | 'cr10' | 'numeric' | 'choice'
+  min: number | null
+  max: number | null
+  reverse_scored: boolean
+  order: number
+}
+
+export interface CanonicalQuestionnaire {
+  id: string
+  code: string
+  name: string
+  type: 'daily_wellness' | 'srpe' | 'weekly_psych' | 'monthly'
+  version: string
+  is_active: boolean
+  questions: CanonicalQuestion[]
+}
+
+export interface WhatsAppCapability {
+  channel: 'whatsapp'
+  provider: string
+  status: 'ready' | 'disabled' | 'misconfigured' | 'test_only'
+  template_configured: boolean
+  required_consents: Array<
+    'processing' | 'art9_special' | 'minor_guardian_if_minor' | 'whatsapp_optin'
+  >
+}

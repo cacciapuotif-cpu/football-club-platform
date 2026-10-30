@@ -6,6 +6,7 @@ export type AuthUser = {
   id: string
   email?: string
   role: string
+  mustChangePassword?: boolean
 }
 
 export type LoginResult = {
@@ -20,6 +21,7 @@ type TokenResponse = {
   token_type?: string
   user_id: string
   role: string
+  must_change_password?: boolean
 }
 
 const REFRESH_TOKEN_KEY = 'nextgoal_refresh_token'
@@ -86,6 +88,7 @@ function normalizeTokenResponse(data: TokenResponse, email?: string): LoginResul
       id: data.user_id,
       email,
       role: data.role,
+      mustChangePassword: data.must_change_password ?? false,
     },
   }
 }
@@ -127,8 +130,18 @@ export async function loginWithPassword(email: string, password: string) {
 
   const session = normalizeTokenResponse((await response.json()) as TokenResponse, email)
   setAccessToken(session.accessToken)
-  persistRefreshToken(session.refreshToken)
+  persistRefreshToken(session.user.mustChangePassword ? null : session.refreshToken)
   return session
+}
+
+export async function changeTemporaryPassword(currentPassword: string, newPassword: string) {
+  const response = await window.fetch(resolveApiUrl('/auth/change-password'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  })
+  if (!response.ok) throw new Error(await parseAuthError(response))
+  clearSessionStorage()
 }
 
 export async function refreshAccessToken() {
@@ -157,6 +170,10 @@ export async function refreshAccessToken() {
     }
 
     const session = normalizeTokenResponse((await response.json()) as TokenResponse)
+    if (session.user.mustChangePassword) {
+      clearSessionStorage()
+      return null
+    }
     setAccessToken(session.accessToken)
     persistRefreshToken(session.refreshToken)
     return session.accessToken
@@ -231,4 +248,3 @@ export function installAuthenticatedFetch() {
     })
   }
 }
-

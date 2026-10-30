@@ -93,7 +93,7 @@ test.describe('Home insight-first render-only', () => {
     await page.route('**/api/v1/insights/today**', (route) => route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ cold_start: false, days_remaining: null, cards }),
+      body: JSON.stringify({ cold_start: false, days_remaining: null, cards, objective_cards: [] }),
     }))
 
     await page.goto('/')
@@ -113,7 +113,7 @@ test.describe('Home insight-first render-only', () => {
     await page.route('**/api/v1/insights/today**', (route) => route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ cold_start: false, days_remaining: null, cards: [] }),
+      body: JSON.stringify({ cold_start: false, days_remaining: null, cards: [], objective_cards: [] }),
     }))
 
     await page.goto('/')
@@ -121,20 +121,58 @@ test.describe('Home insight-first render-only', () => {
     await expect(page.locator('#feed').getByRole('article')).toHaveCount(0)
   })
 
-  test('shows cold-start days and remains mobile-safe', async ({ page }) => {
+  test('shows objective cards during psychological burn-in and remains mobile-safe', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await page.route('**/api/v1/insights/today**', (route) => route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ cold_start: true, days_remaining: 11, cards: [] }),
+      body: JSON.stringify({
+        cold_start: true,
+        days_remaining: 11,
+        cards: [],
+        objective_cards: [{
+          athlete_id: firstAthleteId,
+          athlete_name: 'L. Bianchi',
+          team_name: 'Under 17',
+          metric: 'touches_per_min',
+          priority: 'low',
+          message: 'Coinvolgimento tecnico sotto la squadra.',
+          coach_note: 'Tocchi al minuto: 7 vs mediana squadra 10',
+          evidence: 'tocchi al minuto al 70% della mediana squadra',
+          ratio: 0.7,
+          drill_down_url: '/monitoring',
+        }],
+      }),
     }))
 
     await page.goto('/')
-    await expect(page.getByText('Sto costruendo i baseline — mancano 11 giorni.')).toBeVisible()
+    await expect(page.getByText('Dato oggettivo · oltre il gate')).toBeVisible()
+    await expect(page.getByText('Coinvolgimento tecnico sotto la squadra.')).toBeVisible()
+    await expect(page.getByText(/Baseline psicologico in costruzione/)).toBeVisible()
+    await expect(page.getByText(/mancano 11 giorni/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Nulla di rilevante oggi' })).toHaveCount(0)
     const horizontalOverflow = await page.evaluate(() => (
       document.documentElement.scrollWidth > document.documentElement.clientWidth
     ))
     expect(horizontalOverflow).toBe(false)
+  })
+
+  test('uses full empty state only when neither objective nor psychological signals exist', async ({ page }) => {
+    await page.route('**/api/v1/insights/today**', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        cold_start: true,
+        days_remaining: 28,
+        cards: [],
+        objective_cards: [],
+      }),
+    }))
+
+    await page.goto('/')
+    await expect(page.getByText('Nulla di rilevante oggi')).toBeVisible()
+    await expect(page.getByText(/Baseline psicologico in costruzione/)).toBeVisible()
+    await expect(page.locator('#feed').getByRole('article')).toHaveCount(0)
   })
 
   test('fails closed when the insight BFF is unavailable', async ({ page }) => {

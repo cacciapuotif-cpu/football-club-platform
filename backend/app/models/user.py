@@ -61,6 +61,8 @@ class User(SQLModel, table=True):
     last_login_at: datetime | None = Field(default=None)
 
     # Security
+    must_change_password: bool = Field(default=False)
+    auth_version: int = Field(default=0)
     failed_login_attempts: int = Field(default=0)
     locked_until: datetime | None = Field(default=None)
 

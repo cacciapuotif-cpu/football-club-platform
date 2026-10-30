@@ -117,6 +117,57 @@ def _insert_response(
     )
 
 
+def test_real_questionnaire_seed_is_exact_and_contains_no_demo_responses() -> None:
+    with _connect("MIGRATION_DATABASE_URL") as connection:
+        questionnaires = connection.execute(
+            """
+            SELECT code, name, type::text, version, is_active
+            FROM core.questionnaire
+            WHERE code IN ('daily_wellness', 'srpe')
+            ORDER BY code
+            """
+        ).fetchall()
+        questions = connection.execute(
+            """
+            SELECT questionnaire.code, question.code, question.text,
+                   question.scale::text, question.min, question.max,
+                   question.reverse_scored, question.instrument_ref,
+                   question.ord
+            FROM core.questionnaire AS questionnaire
+            JOIN core.question AS question
+              ON question.questionnaire_id = questionnaire.id
+            WHERE questionnaire.code IN ('daily_wellness', 'srpe')
+            ORDER BY questionnaire.code, question.ord
+            """
+        ).fetchall()
+        response_count = connection.execute(
+            """
+            SELECT count(*)
+            FROM core.questionnaire_response AS response
+            JOIN core.questionnaire AS questionnaire
+              ON questionnaire.id = response.questionnaire_id
+            WHERE questionnaire.code IN ('daily_wellness', 'srpe')
+              AND questionnaire.version = 'v1'
+            """
+        ).fetchone()[0]
+
+    assert questionnaires == [
+        ("daily_wellness", "Wellness giornaliero", "daily_wellness", "v1", True),
+        ("srpe", "sRPE post-sessione", "srpe", "v1", True),
+    ]
+    assert [(row[0], row[1], row[3], int(row[4]), int(row[5]), row[6]) for row in questions] == [
+        ("daily_wellness", "sleep_quality", "likert5", 1, 5, False),
+        ("daily_wellness", "fatigue", "likert5", 1, 5, True),
+        ("daily_wellness", "muscle_soreness", "likert5", 1, 5, True),
+        ("daily_wellness", "stress", "likert5", 1, 5, True),
+        ("daily_wellness", "mood", "likert5", 1, 5, False),
+        ("srpe", "rpe", "cr10", 0, 10, False),
+    ]
+    assert all(row[7] is None for row in questions)
+    assert "Scegli 0 (per nulla)–10" in questions[-1][2]
+    assert response_count == 0
+
+
 def test_upgrade_and_downgrade_are_clean_and_idempotent() -> None:
     _alembic("downgrade", "base")
     _alembic("downgrade", "base")

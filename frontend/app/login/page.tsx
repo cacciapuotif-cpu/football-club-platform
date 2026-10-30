@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react'
 import { LockKeyhole, LogIn, Mail } from 'lucide-react'
 import { useAuth } from '@/lib/auth/AuthProvider'
+import { changeTemporaryPassword } from '@/lib/auth/session'
 
 export default function LoginPage() {
   const { login, status } = useAuth()
@@ -10,6 +11,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [mustChange, setMustChange] = useState(false)
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -17,7 +21,17 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-      await login(email.trim(), password)
+      if (mustChange) {
+        if (newPassword !== confirmation) throw new Error('Le nuove password non coincidono.')
+        await changeTemporaryPassword(password, newPassword)
+        await login(email.trim(), newPassword)
+        setPassword('')
+        setNewPassword('')
+        setConfirmation('')
+      } else {
+        const completed = await login(email.trim(), password)
+        setMustChange(!completed)
+      }
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : 'Accesso non riuscito. Riprova.')
     } finally {
@@ -50,7 +64,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
-                disabled={disabled}
+                disabled={disabled || mustChange}
               />
             </span>
           </label>
@@ -66,10 +80,26 @@ export default function LoginPage() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required
-                disabled={disabled}
+                disabled={disabled || mustChange}
               />
             </span>
           </label>
+
+          {mustChange ? (
+            <>
+              <p>Prima di accedere, cambia la password temporanea. Usa almeno 16 caratteri, maiuscole, minuscole, numeri e simboli.</p>
+              <label className="ng-login-field">
+                <span>Nuova password</span>
+                <input className="ng-input" type="password" autoComplete="new-password" minLength={16}
+                  required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} disabled={disabled} />
+              </label>
+              <label className="ng-login-field">
+                <span>Conferma nuova password</span>
+                <input className="ng-input" type="password" autoComplete="new-password" minLength={16}
+                  required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={disabled} />
+              </label>
+            </>
+          ) : null}
 
           {error ? (
             <div className="ng-auth-error" role="alert">
@@ -79,7 +109,7 @@ export default function LoginPage() {
 
           <button className="ng-btn ng-btn-primary ng-login-submit" type="submit" disabled={disabled}>
             <LogIn size={15} aria-hidden="true" />
-            {loading ? 'Accesso in corso...' : 'Accedi'}
+            {loading ? 'Accesso in corso...' : mustChange ? 'Cambia password e accedi' : 'Accedi'}
           </button>
         </form>
       </section>

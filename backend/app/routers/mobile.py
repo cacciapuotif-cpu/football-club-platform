@@ -427,6 +427,9 @@ async def mobile_refresh(
     if not user or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive")
 
+    if token_payload.get("auth_version", 0) != user.auth_version:
+        raise HTTPException(status_code=401, detail="Session revoked")
+
     organization = await _get_organization(session, user.organization_id)
     return build_mobile_auth_response(user, organization)
 

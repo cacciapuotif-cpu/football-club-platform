@@ -26,7 +26,7 @@ type AuthStatus = 'checking' | 'authenticated' | 'anonymous'
 type AuthContextValue = {
   status: AuthStatus
   user: AuthUser | null
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string) => Promise<boolean>
   logout: () => void
 }
 
@@ -124,9 +124,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (email: string, password: string) => {
       const session = await loginWithPassword(email, password)
+      if (session.user.mustChangePassword) return false
       setUser(session.user)
       setStatus('authenticated')
       router.replace(searchParams.get('next') || '/')
+      return true
     },
     [router, searchParams],
   )

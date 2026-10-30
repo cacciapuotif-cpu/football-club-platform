@@ -100,6 +100,21 @@ async def _grant_optin(resources: DatabaseResources, athlete_id: UUID) -> None:
             )
 
 
+async def _grant_dispatch_consents(
+    resources: DatabaseResources,
+    athlete_id: UUID,
+) -> None:
+    async with resources.sessions.core() as session:
+        async with session.begin():
+            service = ConsentService(session)
+            for consent_type in (
+                ConsentType.PROCESSING,
+                ConsentType.ART9_SPECIAL,
+                ConsentType.WHATSAPP_OPTIN,
+            ):
+                await service.grant(athlete_id, consent_type, "v1")
+
+
 async def _withdraw_optin(resources: DatabaseResources, athlete_id: UUID) -> None:
     async with resources.sessions.core() as session:
         async with session.begin():
@@ -167,7 +182,7 @@ async def test_opted_in_dispatch_sends_only_neutral_link_via_identity_service(
 ) -> None:
     resources, settings = dispatch_database
     target = _seed_target()
-    await _grant_optin(resources, target.athlete_id)
+    await _grant_dispatch_consents(resources, target.athlete_id)
     provider = MockProvider()
 
     result, identity_service = await _dispatch(resources, settings, provider, target)
@@ -210,7 +225,7 @@ async def test_provider_failure_retry_reissues_and_invalidates_previous_token(
 ) -> None:
     resources, settings = dispatch_database
     target = _seed_target()
-    await _grant_optin(resources, target.athlete_id)
+    await _grant_dispatch_consents(resources, target.athlete_id)
     provider = MockProvider(
         [
             ProviderResult(status="failed", error_code="provider_503"),
@@ -241,7 +256,7 @@ async def test_dispatch_logs_never_contain_token_phone_or_message_body(
 ) -> None:
     resources, settings = dispatch_database
     target = _seed_target()
-    await _grant_optin(resources, target.athlete_id)
+    await _grant_dispatch_consents(resources, target.athlete_id)
     provider = MockProvider()
 
     with caplog.at_level(logging.INFO, logger="services.dispatch_service"):
@@ -272,7 +287,7 @@ async def test_dispatch_logs_never_contain_token_phone_or_message_body(
 async def test_withdrawn_optin_blocks_later_dispatch(dispatch_database) -> None:
     resources, settings = dispatch_database
     target = _seed_target()
-    await _grant_optin(resources, target.athlete_id)
+    await _grant_dispatch_consents(resources, target.athlete_id)
     provider = MockProvider()
     assert (await _dispatch(resources, settings, provider, target))[0].status == "sent"
 
@@ -298,3 +313,12 @@ async def test_whatsapp_optin_does_not_satisfy_processing_consent(
         async with session.begin():
             with pytest.raises(ConsentError, match="processing or art9_special"):
                 await ConsentService(session).require_consent(target.athlete_id)
+
+    provider = MockProvider()
+    blocked, identity_service = await _dispatch(resources, _settings(), provider, target)
+
+    assert blocked.status == "failed"
+    assert blocked.error_code == "processing_consent_required"
+    assert identity_service.calls == []
+    assert provider.calls == []
+    assert _tokens(target) == []

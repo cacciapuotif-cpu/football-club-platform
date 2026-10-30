@@ -8,13 +8,12 @@ risk engine: every recommendation carries the evidence that produced it.
 from __future__ import annotations
 
 import statistics
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
+from app.services.risk_monitor import PlayerRiskAssessment
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.services.risk_monitor import PlayerRiskAssessment
 
 # Metrics compared against the team, with the advice used when the player
 # sits clearly below the team median (ratio < LOW_VS_TEAM).
@@ -48,6 +47,7 @@ TEAM_METRICS = {
 
 LOW_VS_TEAM = 0.85  # below 85% of team median triggers advice
 RECENT_SESSIONS = 5
+OBJECTIVE_HOME_MAX_CARDS = 10
 
 
 async def team_benchmarks(
@@ -181,6 +181,132 @@ def _recommendations_from_team(benchmarks: dict[str, dict[str, Any]]) -> list[di
             "evidence": f"{spec['label']} al {ratio:.0%} della mediana squadra",
         })
     return recs
+
+
+async def team_objective_insights(
+    session: AsyncSession,
+    team_id: UUID | None,
+    organization_id: UUID,
+    *,
+    limit: int = OBJECTIVE_HOME_MAX_CARDS,
+) -> list[dict[str, Any]]:
+    """Reuse the existing team-comparison gate for the home feed.
+
+    This is deliberately a presentation adapter over the same objective
+    metrics and ``LOW_VS_TEAM`` threshold used by the player detail. It does
+    not emit the informational fallback from ``build_recommendations``.
+    """
+
+    rows = list(
+        (
+            await session.execute(
+                text(
+                    """
+                    SELECT p.id AS player_id, p.team_id, team.name AS team_name,
+                           a.athlete_id,
+                           p.first_name, p.last_name,
+                           percentile_cont(0.5) WITHIN GROUP
+                             (ORDER BY f.total_distance) AS total_distance,
+                           percentile_cont(0.5) WITHIN GROUP
+                             (ORDER BY f.top_speed) AS top_speed,
+                           percentile_cont(0.5) WITHIN GROUP
+                             (ORDER BY f.hsr) AS hsr,
+                           percentile_cont(0.5) WITHIN GROUP
+                             (ORDER BY f.touches_per_min) AS touches_per_min,
+                           percentile_cont(0.5) WITHIN GROUP
+                             (ORDER BY f.work_rate) AS work_rate
+                    FROM players AS p
+                    JOIN athletes AS a
+                      ON a.player_id = p.id
+                     AND a.tenant_id = :organization_id
+                     AND a.status = 'active'
+                    JOIN teams AS team
+                      ON team.id = p.team_id
+                     AND team.organization_id = :organization_id
+                    JOIN player_daily_features AS f ON f.player_id = p.id
+                    WHERE p.organization_id = :organization_id
+                      AND (
+                        CAST(:team_id AS uuid) IS NULL
+                        OR p.team_id = CAST(:team_id AS uuid)
+                      )
+                      AND p.is_active
+                    GROUP BY p.id, p.team_id, team.name, a.athlete_id,
+                             p.first_name, p.last_name
+                    ORDER BY p.id
+                    """
+                ),
+                {
+                    "team_id": team_id,
+                    "organization_id": organization_id,
+                },
+            )
+        ).mappings()
+    )
+    if not rows or limit <= 0:
+        return []
+
+    candidates: list[dict[str, Any]] = []
+    for row in rows:
+        comparisons: dict[str, dict[str, Any]] = {}
+        for metric in TEAM_METRICS:
+            value = row[metric]
+            teammates = [
+                float(other[metric])
+                for other in rows
+                if other["player_id"] != row["player_id"]
+                and other["team_id"] == row["team_id"]
+                and other[metric] is not None
+            ]
+            if value is None or len(teammates) < 3:
+                continue
+            team_median = statistics.median(teammates)
+            comparisons[metric] = {
+                "player": round(float(value), 2),
+                "team_median": round(team_median, 2),
+                "ratio": round(float(value) / team_median, 2)
+                if team_median
+                else None,
+            }
+
+        for recommendation in _recommendations_from_team(comparisons):
+            metric = next(
+                (
+                    code
+                    for code, comparison in comparisons.items()
+                    if recommendation["evidence"].startswith(
+                        TEAM_METRICS[code]["label"]
+                    )
+                ),
+                None,
+            )
+            if metric is None:
+                continue
+            ratio = comparisons[metric]["ratio"]
+            candidates.append(
+                {
+                    "athlete_id": row["athlete_id"],
+                    "athlete_name": (
+                        f"{str(row['first_name'])[:1]}. {row['last_name']}"
+                    ).strip(),
+                    "team_name": row["team_name"],
+                    "metric": metric,
+                    "priority": recommendation["priority"],
+                    "message": recommendation["message"],
+                    "coach_note": recommendation["coach_note"],
+                    "evidence": recommendation["evidence"],
+                    "ratio": ratio,
+                    "drill_down_url": "/monitoring",
+                }
+            )
+
+    candidates.sort(
+        key=lambda item: (
+            item["ratio"] if item["ratio"] is not None else float("inf"),
+            str(item["athlete_id"]),
+            item["metric"],
+        )
+    )
+    return candidates[:limit]
 
 
 async def build_recommendations(

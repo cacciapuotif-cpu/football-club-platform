@@ -114,7 +114,7 @@ test('objective pipeline is live while questionnaire surfaces stay honestly empt
 
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Insights', exact: true })).toBeVisible()
-  await expect(page.getByText('Baseline in costruzione', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText(/Baseline psicologico in costruzione/).first()).toBeVisible()
   await expect(page.getByText('Nessun dato.', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Proiezione carico esterno in validazione.', { exact: true }).first()).toBeVisible()
 })

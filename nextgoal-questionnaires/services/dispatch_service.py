@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from models.consent import ConsentType
+from services.consent_service import ConsentError, ConsentService
 from services.identity_service import IdentityService
 from services.token_service import TokenService, token_suffix
 from services.whatsapp.base import ProviderResult, WhatsAppProvider
@@ -50,6 +51,25 @@ class DispatchService:
     ) -> DispatchResult:
         if not await self._has_optin(athlete_id):
             result = DispatchResult(status="opted_out")
+            await self._record(
+                athlete_id,
+                questionnaire_id,
+                session_date,
+                session_id,
+                result,
+            )
+            return result
+
+        # Contact opt-in is necessary but never sufficient for special-category
+        # data. Keep this check before identity lookup and token issuance so an
+        # incomplete legal gate cannot even resolve the phone number.
+        try:
+            await ConsentService(self.core_session).require_consent(athlete_id)
+        except ConsentError:
+            result = DispatchResult(
+                status="failed",
+                error_code="processing_consent_required",
+            )
             await self._record(
                 athlete_id,
                 questionnaire_id,

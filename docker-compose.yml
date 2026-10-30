@@ -78,6 +78,8 @@ services:
   minio-init:
     image: minio/mc:latest
     container_name: football_club_platform_minio_init
+    # One-shot job: successful completion must not trigger another run.
+    restart: "no"
     depends_on:
       - minio
     entrypoint: >
@@ -163,6 +165,7 @@ services:
       QUESTIONNAIRE_BFF_READ_API_KEY: ${QUESTIONNAIRE_BFF_READ_API_KEY:-}
       QUESTIONNAIRE_PROVISIONING_API_KEY: ${QUESTIONNAIRE_PROVISIONING_API_KEY:-}
       QUESTIONNAIRE_SERVICE_TIMEOUT_SEC: ${QUESTIONNAIRE_SERVICE_TIMEOUT_SEC:-5}
+      NEXTGOAL_ADMIN_BOOTSTRAP_FILE: /run/nextgoal-admin/crema-admin.json
     ports:
       - "8000:8000"
     extra_hosts:
@@ -170,6 +173,7 @@ services:
     volumes:
       - ./backend:/app
       - backend_storage:/data/storage
+      - /DATA/progetti/secrets/nextgoal-admin:/run/nextgoal-admin
     depends_on:
       db:
         condition: service_healthy
@@ -177,7 +181,7 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/healthz"]
       interval: 30s

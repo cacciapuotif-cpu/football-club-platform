@@ -9,13 +9,15 @@ from app.schemas.mobile import MobileAuthResponse, MobileOrganizationSummary, Mo
 from app.security import create_access_token, create_refresh_token
 
 
-def build_access_claims(user: User) -> dict[str, str | list[str] | None]:
+def build_access_claims(user: User) -> dict[str, str | list[str] | int | bool | None]:
     return {
         "sub": str(user.id),
         "org_id": str(user.organization_id),
         "email": user.email,
         "role": user.role.value,
         "roles": [user.role.value],
+        "auth_version": user.auth_version,
+        "must_change_password": user.must_change_password,
     }
 
 
@@ -23,13 +25,7 @@ def issue_auth_tokens(user: User) -> tuple[str, str]:
     claims = build_access_claims(user)
     access_token = create_access_token(data=claims)
     refresh_token = create_refresh_token(
-        data={
-            "sub": str(user.id),
-            "org_id": str(user.organization_id),
-            "email": user.email,
-            "role": user.role.value,
-            "roles": [user.role.value],
-        }
+        data=claims
     )
     return access_token, refresh_token
 

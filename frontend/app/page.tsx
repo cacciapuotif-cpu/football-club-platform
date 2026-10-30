@@ -63,6 +63,9 @@ export default function HomePage() {
     day: '2-digit',
     month: 'long',
   }).format(new Date())
+  const objectiveCards = feed?.objective_cards ?? []
+  const psychologicalCards = feed?.cards ?? []
+  const hasAdmittedSignals = objectiveCards.length > 0 || psychologicalCards.length > 0
 
   return (
     <main className="ng-page max-w-5xl">
@@ -72,7 +75,7 @@ export default function HomePage() {
           <h1 className="page-title text-2xl">Insights</h1>
           <p className="mt-2 flex items-center gap-2 text-xs capitalize text-[#5F5E5A]">
             <CalendarDays aria-hidden="true" size={14} />
-            {today}{team ? ` · ${team.name}` : ''}
+            {today}{team ? ' · panoramica società' : ''}
           </p>
         </div>
         <div className="inline-flex items-center gap-2 rounded-full border border-[#C8DDF4] bg-[#E6F1FB] px-3 py-2 text-xs font-semibold text-[#0C447C]">
@@ -112,46 +115,72 @@ export default function HomePage() {
           <h2 className="mt-3 text-base font-semibold text-[#1A1917]">Insight non disponibili</h2>
           <p className="mt-2 text-sm text-[#5F5E5A]">Nessuna card mostrata senza una risposta valida del servizio.</p>
         </section>
-      ) : feed?.cold_start ? (
-        <section role="status" className="rounded-xl border border-[#C8DDF4] bg-[#E6F1FB] p-6 text-center text-[#0C447C]">
-          <DatabaseZap aria-hidden="true" className="mx-auto" size={28} />
-          <h2 className="mt-3 text-base font-semibold">Baseline in costruzione</h2>
-          <p className="mt-2 text-sm">
-            Sto costruendo i baseline — mancano {feed.days_remaining ?? '—'} giorni.
-          </p>
-        </section>
-      ) : feed && feed.cards.length === 0 ? (
-        <section role="status" className="rounded-xl border border-[#CFE1BA] bg-[#EAF3DE] p-6 text-center text-[#27500A]">
-          <CheckCircle2 aria-hidden="true" className="mx-auto" size={28} />
-          <h2 className="mt-3 text-base font-semibold">Nulla di rilevante oggi</h2>
-          <p className="mt-2 text-sm">Il gate non ha ammesso connessioni sostenute oltre soglia.</p>
-        </section>
       ) : feed ? (
-        <section aria-label="Insight ammessi oggi" className="space-y-4">
-          {feed.cards.map((card) => (
-            <Link
-              key={`${card.athlete_id}-${card.headline}`}
-              href={card.drill_down_url}
-              className="group block rounded-xl border border-[#D3D1C7] bg-white p-4 no-underline shadow-sm transition hover:border-[#85B7EB] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#185FA5] sm:p-5"
-            >
-              <article>
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-sm font-semibold text-[#0C447C]">{card.athlete_name}</p>
-                    <h2 className="mt-2 text-lg font-semibold leading-snug text-[#1A1917] sm:text-xl">
-                      {card.headline}
-                    </h2>
-                  </div>
-                  <ArrowRight aria-hidden="true" className="mt-1 shrink-0 text-[#185FA5] transition group-hover:translate-x-1" size={20} />
-                </div>
-                <InsightOverlayChart overlay={card.overlay} athleteName={card.athlete_name} />
-                <p className="mt-3 text-xs font-medium text-[#444441]">
-                  Associazione da verificare nel dettaglio.
-                </p>
-              </article>
-            </Link>
-          ))}
-        </section>
+        <div className="space-y-4">
+          {hasAdmittedSignals ? (
+            <section aria-label="Insight ammessi oggi" className="space-y-4">
+              {objectiveCards.map((card) => (
+                <Link
+                  key={`objective-${card.athlete_id}-${card.metric}`}
+                  href={card.drill_down_url}
+                  className="group block rounded-xl border border-[#CFE1BA] bg-white p-4 no-underline shadow-sm transition hover:border-[#97C459] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B6D11] sm:p-5"
+                >
+                  <article>
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-[#3B6D11]">Dato oggettivo · oltre il gate</p>
+                        <p className="mt-1 text-sm font-semibold text-[#27500A]">{card.athlete_name}</p>
+                        <p className="mt-1 text-xs text-[#5F5E5A]">{card.team_name}</p>
+                        <h2 className="mt-2 text-lg font-semibold leading-snug text-[#1A1917] sm:text-xl">
+                          {card.message}
+                        </h2>
+                      </div>
+                      <ArrowRight aria-hidden="true" className="mt-1 shrink-0 text-[#3B6D11] transition group-hover:translate-x-1" size={20} />
+                    </div>
+                    <p className="mt-3 text-sm text-[#444441]">{card.coach_note}</p>
+                    <p className="mt-2 text-xs font-medium text-[#5F5E5A]">Evidenza: {card.evidence}</p>
+                  </article>
+                </Link>
+              ))}
+              {psychologicalCards.map((card) => (
+                <Link
+                  key={`${card.athlete_id}-${card.headline}`}
+                  href={card.drill_down_url}
+                  className="group block rounded-xl border border-[#D3D1C7] bg-white p-4 no-underline shadow-sm transition hover:border-[#85B7EB] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#185FA5] sm:p-5"
+                >
+                  <article>
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-[#185FA5]">Segnale psicologico · oltre il gate</p>
+                        <p className="mt-1 text-sm font-semibold text-[#0C447C]">{card.athlete_name}</p>
+                        <h2 className="mt-2 text-lg font-semibold leading-snug text-[#1A1917] sm:text-xl">
+                          {card.headline}
+                        </h2>
+                      </div>
+                      <ArrowRight aria-hidden="true" className="mt-1 shrink-0 text-[#185FA5] transition group-hover:translate-x-1" size={20} />
+                    </div>
+                    <InsightOverlayChart overlay={card.overlay} athleteName={card.athlete_name} />
+                    <p className="mt-3 text-xs font-medium text-[#444441]">
+                      Associazione da verificare nel dettaglio.
+                    </p>
+                  </article>
+                </Link>
+              ))}
+            </section>
+          ) : (
+            <section role="status" className="rounded-xl border border-[#CFE1BA] bg-[#EAF3DE] p-6 text-center text-[#27500A]">
+              <CheckCircle2 aria-hidden="true" className="mx-auto" size={28} />
+              <h2 className="mt-3 text-base font-semibold">Nulla di rilevante oggi</h2>
+              <p className="mt-2 text-sm">Nessun segnale oggettivo o psicologico ha superato il proprio gate.</p>
+            </section>
+          )}
+          {feed.cold_start ? (
+            <aside role="note" className="rounded-lg border border-[#C8DDF4] bg-[#E6F1FB] px-4 py-3 text-sm text-[#0C447C]">
+              <span className="font-semibold">Baseline psicologico in costruzione</span>
+              {' — '}mancano {feed.days_remaining ?? '—'} giorni. Gli insight oggettivi usano un gate separato.
+            </aside>
+          ) : null}
+        </div>
       ) : null}
       </section>
 

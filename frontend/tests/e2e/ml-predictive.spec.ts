@@ -59,21 +59,37 @@ test.describe('Honest readiness surface', () => {
       contentType: 'application/json',
       body: JSON.stringify(readiness),
     }))
-    await page.route(`**/api/v1/athletes/${athleteId}/forecast**`, (route) => route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        target: 'readiness',
-        model: 'readiness-v2',
-        status: 'validated',
-        days_remaining: null,
-        points: [
-          { horizon_date: '2026-08-10', point: 0.7, lower: 0.64, upper: 0.76 },
-          { horizon_date: '2026-08-12', point: 0.68, lower: 0.56, upper: 0.8 },
-          { horizon_date: '2026-08-16', point: 0.65, lower: 0.45, upper: 0.85 },
-        ],
-      }),
-    }))
+    await page.route(`**/api/v1/athletes/${athleteId}/forecast**`, (route) => {
+      const target = new URL(route.request().url()).searchParams.get('target')
+      if (target === 'external_load_distance') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            target,
+            model: 'rolling-median-14-v1',
+            status: 'unvalidated',
+            days_remaining: null,
+            points: [],
+          }),
+        })
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          target: 'readiness',
+          model: 'readiness-v2',
+          status: 'validated',
+          days_remaining: null,
+          points: [
+            { horizon_date: '2026-08-10', point: 0.7, lower: 0.64, upper: 0.76 },
+            { horizon_date: '2026-08-12', point: 0.68, lower: 0.56, upper: 0.8 },
+            { horizon_date: '2026-08-16', point: 0.65, lower: 0.45, upper: 0.85 },
+          ],
+        }),
+      })
+    })
 
     await page.goto('/ml-predictive')
 

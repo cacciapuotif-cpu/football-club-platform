@@ -1,0 +1,9 @@
+# Immutable production overlay for the validated NextGoal 2.0 Phase 4 frontend.
+# The backend and worker keep the established production compose contract; the
+# frontend must never inherit the development bind mount/build command.
+services:
+  frontend:
+    image: football-club-platform-frontend:admin-recovery-20261007
+    build: !reset null
+    volumes: !reset []
+    command: !reset null

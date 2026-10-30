@@ -58,6 +58,9 @@ async def lifespan(app: FastAPI):
     # Initialize database
     await init_db()
 
+    from app.services.admin_bootstrap import bootstrap_admin
+    await bootstrap_admin()
+
     # Setup and start scheduler
     from app.scheduler import setup_scheduler, start_scheduler, shutdown_scheduler
     scheduler = setup_scheduler()

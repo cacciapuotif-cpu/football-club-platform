@@ -2,6 +2,7 @@ from datetime import date
 from types import SimpleNamespace
 from uuid import uuid4
 
+import app.routers.honest_insights as honest_insights_module
 import app.services.questionnaires_bff as bff_module
 import httpx
 import pytest
@@ -234,7 +235,7 @@ async def test_router_rejects_unvalidated_forecast_points() -> None:
 
 
 @pytest.mark.asyncio
-async def test_authorized_insight_view_adds_name_but_never_phone() -> None:
+async def test_authorized_insight_view_adds_name_but_never_phone(monkeypatch) -> None:
     organization_id = uuid4()
     team_id = uuid4()
     athlete_id = uuid4()
@@ -277,10 +278,128 @@ async def test_authorized_insight_view_adds_name_but_never_phone() -> None:
         }
     )
 
+    async def no_objective_cards(*_args):
+        return []
+
+    monkeypatch.setattr(
+        honest_insights_module,
+        "team_objective_insights",
+        no_objective_cards,
+    )
     response = await today_insights(team_id, current_user, session, upstream)
 
     assert response.cards[0].athlete_name == "M. Rossi"
     assert "+393331234567" not in response.model_dump_json()
+
+
+@pytest.mark.asyncio
+async def test_cold_start_psychology_does_not_hide_admitted_objective_cards(
+    monkeypatch,
+) -> None:
+    organization_id = uuid4()
+    team_id = uuid4()
+    athlete_id = uuid4()
+    current_user = SimpleNamespace(id=uuid4(), organization_id=organization_id)
+    session = FakeSession(
+        FakeResult(scalar=SimpleNamespace(id=team_id, organization_id=organization_id)),
+    )
+    upstream = FakeBff(
+        {"cold_start": True, "days_remaining": 28, "cards": []}
+    )
+
+    async def objective_cards(*_args):
+        return [
+            {
+                "athlete_id": athlete_id,
+                "athlete_name": "A. Test",
+                "team_name": "Squadra Test",
+                "metric": "touches_per_min",
+                "priority": "low",
+                "message": "Coinvolgimento tecnico sotto la squadra.",
+                "coach_note": "Tocchi al minuto sotto la mediana squadra.",
+                "evidence": "tocchi al minuto al 70% della mediana squadra",
+                "ratio": 0.7,
+                "drill_down_url": "/monitoring",
+            }
+        ]
+
+    monkeypatch.setattr(
+        honest_insights_module,
+        "team_objective_insights",
+        objective_cards,
+    )
+
+    response = await today_insights(team_id, current_user, session, upstream)
+
+    assert response.cold_start is True
+    assert response.days_remaining == 28
+    assert response.cards == []
+    assert len(response.objective_cards) == 1
+    assert response.objective_cards[0].ratio == 0.7
+
+
+@pytest.mark.asyncio
+async def test_catalog_client_accepts_only_an_array_of_definitions(monkeypatch) -> None:
+    monkeypatch.setattr(bff_module.httpx, "AsyncClient", FakeAsyncClient)
+    actor_id = uuid4()
+    FakeAsyncClient.response = FakeHttpResponse(
+        200,
+        [{"code": "daily_wellness", "questions": []}],
+    )
+    client = QuestionnairesBffClient("http://questionnaires", "secret", 5)
+
+    payload = await client.questionnaire_catalog(actor_id)
+
+    assert payload == [{"code": "daily_wellness", "questions": []}]
+    assert FakeAsyncClient.last_request == (
+        "GET",
+        "/questionnaires/catalog",
+        None,
+        None,
+        {
+            "Authorization": "Bearer secret",
+            "X-Staff-Actor-ID": str(actor_id),
+        },
+    )
+
+
+@pytest.mark.asyncio
+async def test_dispatch_capability_uses_read_contract_without_secrets_in_payload(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(bff_module.httpx, "AsyncClient", FakeAsyncClient)
+    actor_id = uuid4()
+    FakeAsyncClient.response = FakeHttpResponse(
+        200,
+        {
+            "channel": "whatsapp",
+            "provider": "disabled",
+            "status": "disabled",
+            "template_configured": True,
+            "required_consents": [
+                "processing",
+                "art9_special",
+                "minor_guardian_if_minor",
+                "whatsapp_optin",
+            ],
+        },
+    )
+    client = QuestionnairesBffClient("http://questionnaires", "secret", 5)
+
+    payload = await client.dispatch_capability(actor_id)
+
+    assert payload["status"] == "disabled"
+    assert "api_key" not in payload
+    assert FakeAsyncClient.last_request == (
+        "GET",
+        "/questionnaires/dispatch-capability",
+        None,
+        None,
+        {
+            "Authorization": "Bearer secret",
+            "X-Staff-Actor-ID": str(actor_id),
+        },
+    )
 
 
 @pytest.mark.asyncio

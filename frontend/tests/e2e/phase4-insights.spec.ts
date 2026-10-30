@@ -42,6 +42,22 @@ async function authorize(page: Page) {
 test.describe('Phase 4 adversarial surfaces', () => {
   test.beforeEach(async ({ page }) => {
     await authorize(page)
+    await page.route('**/api/v1/questionnaires/dispatch-capability', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        channel: 'whatsapp',
+        provider: 'disabled',
+        status: 'disabled',
+        template_configured: true,
+        required_consents: [
+          'processing',
+          'art9_special',
+          'minor_guardian_if_minor',
+          'whatsapp_optin',
+        ],
+      }),
+    }))
   })
 
   test('renders Contract 4 only and does not expose extra raw fields', async ({ page }) => {
@@ -60,7 +76,7 @@ test.describe('Phase 4 adversarial surfaces', () => {
         whatsapp_dispatch_log: [{ provider_msg_id: 'raw-secret' }],
       }),
     }))
-    await page.route('**/api/v1/questionnaires', (route) => route.fulfill({
+    await page.route('**/api/v1/questionnaires/catalog', (route) => route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify([]),
@@ -71,6 +87,8 @@ test.describe('Phase 4 adversarial surfaces', () => {
     await expect(page.getByRole('heading', { name: 'Loop WhatsApp · ultimi 7 giorni' })).toBeVisible()
     await expect(page.getByText('50%', { exact: true })).toBeVisible()
     await expect(page.getByText('non disponibile', { exact: true })).toBeVisible()
+    await expect(page.getByText(/Canale WhatsApp implementato ma disabilitato/)).toBeVisible()
+    await expect(page.getByText(/trattamento, art. 9, consenso genitoriale/)).toBeVisible()
     await expect(page.getByText('+390000000000')).toHaveCount(0)
     await expect(page.getByText('raw-secret')).toHaveCount(0)
   })
@@ -84,7 +102,7 @@ test.describe('Phase 4 adversarial surfaces', () => {
         failed: 0, responded: 0, response_rate: null,
       }),
     }))
-    await page.route('**/api/v1/questionnaires', (route) => route.fulfill({
+    await page.route('**/api/v1/questionnaires/catalog', (route) => route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify([]),
@@ -96,11 +114,66 @@ test.describe('Phase 4 adversarial surfaces', () => {
     await expect(page.getByText('0%', { exact: true })).toHaveCount(0)
   })
 
+  test('renders only the canonical producer questionnaire catalog', async ({ page }) => {
+    await page.route('**/api/v1/questionnaires/dispatch-summary**', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        window: '7d', sent: 0, delivered: null, opted_out: 0,
+        failed: 0, responded: 0, response_rate: null,
+      }),
+    }))
+    await page.route('**/api/v1/questionnaires/catalog', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: '55555555-5555-4555-8555-555555555555',
+          code: 'daily_wellness',
+          name: 'Wellness giornaliero',
+          type: 'daily_wellness',
+          version: 'v1',
+          is_active: true,
+          questions: [
+            { code: 'sleep_quality', text: 'Come valuti la qualità del sonno dell’ultima notte?', scale: 'likert5', min: 1, max: 5, reverse_scored: false, order: 1 },
+            { code: 'fatigue', text: 'Quanto ti senti affaticato oggi?', scale: 'likert5', min: 1, max: 5, reverse_scored: true, order: 2 },
+            { code: 'muscle_soreness', text: 'Quanto indolenzimento muscolare senti oggi?', scale: 'likert5', min: 1, max: 5, reverse_scored: true, order: 3 },
+            { code: 'stress', text: 'Quanto stress percepisci oggi?', scale: 'likert5', min: 1, max: 5, reverse_scored: true, order: 4 },
+            { code: 'mood', text: 'Come valuti il tuo umore oggi?', scale: 'likert5', min: 1, max: 5, reverse_scored: false, order: 5 },
+          ],
+        },
+        {
+          id: '66666666-6666-4666-8666-666666666666',
+          code: 'srpe',
+          name: 'sRPE post-sessione',
+          type: 'srpe',
+          version: 'v1',
+          is_active: true,
+          questions: [{
+            code: 'rpe',
+            text: 'Quanto è stata impegnativa? Scegli 0 (per nulla)–10 (massima intensità).',
+            scale: 'cr10', min: 0, max: 10, reverse_scored: false, order: 1,
+          }],
+        },
+      ]),
+    }))
+
+    await page.goto('/questionnaires')
+
+    await expect(page.getByText('2 attivi', { exact: true })).toBeVisible()
+    await expect(page.getByText('Wellness giornaliero', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('sRPE post-sessione', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('reverse solo nello scoring')).toHaveCount(3)
+    await expect(page.getByText(/ewwerveqrver|evreqqee|dweqdwe/i)).toHaveCount(0)
+    await expect(page.getByText(/Borg/i)).toHaveCount(0)
+    await expect(page.getByText(/nessuna risposta demo/i)).toBeVisible()
+  })
+
   test('presents one Insights section and renders assistant answers server-side', async ({ page }) => {
     await page.route('**/api/v1/insights/today**', (route) => route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ cold_start: false, days_remaining: null, cards: [] }),
+      body: JSON.stringify({ cold_start: false, days_remaining: null, cards: [], objective_cards: [] }),
     }))
     await page.route('**/api/v1/players?limit=300&is_active=true', (route) => route.fulfill({
       status: 200,

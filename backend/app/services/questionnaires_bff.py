@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import httpx
@@ -33,7 +33,8 @@ class QuestionnairesBffClient:
         actor_id: UUID | None = None,
         params: dict[str, str] | None = None,
         json: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
+        response_container: Literal["object", "array"] = "object",
+    ) -> dict[str, Any] | list[Any]:
         if not self.base_url or not api_key:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -75,7 +76,8 @@ class QuestionnairesBffClient:
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail="invalid questionnaire scoring response",
             ) from exc
-        if not isinstance(payload, dict):
+        expected_type = dict if response_container == "object" else list
+        if not isinstance(payload, expected_type):
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail="invalid questionnaire scoring response",
@@ -89,13 +91,15 @@ class QuestionnairesBffClient:
         actor_id: UUID,
         params: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        return await self._request(
+        payload = await self._request(
             "GET",
             path,
             api_key=self.api_key,
             actor_id=actor_id,
             params=params,
         )
+        assert isinstance(payload, dict)
+        return payload
 
     async def readiness(self, athlete_id: UUID, actor_id: UUID) -> dict[str, Any]:
         return await self._get(f"/athletes/{athlete_id}/readiness", actor_id=actor_id)
@@ -146,6 +150,32 @@ class QuestionnairesBffClient:
             "/questionnaires/dispatch-summary",
             actor_id=actor_id,
             params={"team_id": str(team_id), "window": window},
+        )
+
+    async def questionnaire_catalog(self, actor_id: UUID) -> list[dict[str, Any]]:
+        payload = await self._request(
+            "GET",
+            "/questionnaires/catalog",
+            api_key=self.api_key,
+            actor_id=actor_id,
+            response_container="array",
+        )
+        if not isinstance(payload, list):
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="invalid questionnaire catalog response",
+            )
+        if not all(isinstance(item, dict) for item in payload):
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="invalid questionnaire catalog response",
+            )
+        return payload
+
+    async def dispatch_capability(self, actor_id: UUID) -> dict[str, Any]:
+        return await self._get(
+            "/questionnaires/dispatch-capability",
+            actor_id=actor_id,
         )
 
     async def provision_athlete(

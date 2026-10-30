@@ -164,6 +164,35 @@ def test_assistant_does_not_echo_even_an_admitted_headline() -> None:
     assert headline not in answer.answer
 
 
+def test_objective_card_remains_available_during_psychological_burn_in() -> None:
+    athlete_id = uuid4()
+    feed = InsightFeedRead(
+        cold_start=True,
+        days_remaining=28,
+        cards=[],
+        objective_cards=[
+            {
+                "athlete_id": athlete_id,
+                "athlete_name": "A. Test",
+                "team_name": "Squadra Test",
+                "metric": "touches_per_min",
+                "priority": "low",
+                "message": "Coinvolgimento tecnico sotto la squadra.",
+                "coach_note": "Tocchi al minuto sotto la mediana squadra.",
+                "evidence": "tocchi al minuto al 70% della mediana squadra",
+                "ratio": 0.7,
+                "drill_down_url": "/monitoring",
+            }
+        ],
+    )
+
+    answer = _insight_answer(feed, athlete_id)
+
+    assert answer.status == "grounded"
+    assert answer.answer.startswith("Sono presenti 1 insight gated")
+    assert "Baseline" not in answer.answer
+
+
 @pytest.mark.parametrize(
     "payload",
     [

@@ -24,6 +24,7 @@ from app.services.questionnaires_bff import (
     QuestionnairesBffClient,
     get_questionnaires_bff_client,
 )
+from app.services.recommendations import LOW_VS_TEAM, team_objective_insights
 
 router = APIRouter()
 
@@ -94,10 +95,65 @@ class InsightCardRead(BaseModel):
     drill_down_url: str
 
 
+class ObjectiveInsightCardRead(BaseModel):
+    athlete_id: UUID
+    athlete_name: str
+    team_name: str
+    metric: Literal[
+        "total_distance",
+        "top_speed",
+        "hsr",
+        "touches_per_min",
+        "work_rate",
+    ]
+    priority: Literal["low"]
+    message: str
+    coach_note: str
+    evidence: str
+    ratio: float = Field(ge=0, lt=LOW_VS_TEAM)
+    drill_down_url: str
+
+
 class InsightFeedRead(BaseModel):
     cold_start: bool
     days_remaining: int | None
     cards: list[InsightCardRead]
+    objective_cards: list[ObjectiveInsightCardRead] = Field(default_factory=list)
+
+
+class CatalogQuestionRead(BaseModel):
+    code: str
+    text: str
+    scale: Literal["likert5", "cr10", "numeric", "choice"]
+    min: float | None
+    max: float | None
+    reverse_scored: bool
+    order: int
+
+
+class QuestionnaireCatalogRead(BaseModel):
+    id: UUID
+    code: str
+    name: str
+    type: Literal["daily_wellness", "srpe", "weekly_psych", "monthly"]
+    version: str
+    is_active: bool
+    questions: list[CatalogQuestionRead]
+
+
+class WhatsAppCapabilityRead(BaseModel):
+    channel: Literal["whatsapp"]
+    provider: str
+    status: Literal["ready", "disabled", "misconfigured", "test_only"]
+    template_configured: bool
+    required_consents: list[
+        Literal[
+            "processing",
+            "art9_special",
+            "minor_guardian_if_minor",
+            "whatsapp_optin",
+        ]
+    ]
 
 
 class DispatchSummaryRead(BaseModel):
@@ -301,14 +357,20 @@ def _insight_answer(
     feed: InsightFeedRead,
     athlete_id: UUID | None,
 ) -> AnchoredAssistantRead:
-    if feed.cold_start:
-        return _assistant_no_data(
-            f"Baseline in costruzione: mancano {feed.days_remaining or 0} giorni.",
-        )
-    cards = [
+    psychological_cards = [
         card for card in feed.cards if athlete_id is None or card.athlete_id == athlete_id
     ]
-    if not cards:
+    objective_cards = [
+        card
+        for card in feed.objective_cards
+        if athlete_id is None or card.athlete_id == athlete_id
+    ]
+    if not psychological_cards and not objective_cards and feed.cold_start:
+        return _assistant_no_data(
+            f"Baseline psicologico in costruzione: mancano "
+            f"{feed.days_remaining or 0} giorni.",
+        )
+    if not psychological_cards and not objective_cards:
         return AnchoredAssistantRead(
             status="grounded",
             answer="Nessun insight gated ammesso oggi.",
@@ -321,12 +383,15 @@ def _insight_answer(
                 )
             ],
         )
-    if any(_contains_blocked_claim(card.headline) for card in cards):
+    admitted_texts = [card.headline for card in psychological_cards]
+    admitted_texts.extend(card.message for card in objective_cards)
+    if any(_contains_blocked_claim(text) for text in admitted_texts):
         return _assistant_no_data("Il contenuto ricevuto non supera il vincolo assistente.")
+    admitted_count = len(psychological_cards) + len(objective_cards)
     return AnchoredAssistantRead(
         status="grounded",
         answer=(
-            f"Sono presenti {len(cards)} insight gated ammessi oggi. "
+            f"Sono presenti {admitted_count} insight gated ammessi oggi. "
             "Consulta la vista Da notare per il dettaglio validato."
         ),
         caveats=[
@@ -487,11 +552,59 @@ async def today_insights(
             )
         except (KeyError, TypeError, ValidationError) as exc:
             raise HTTPException(status_code=502, detail="invalid insight card") from exc
+    try:
+        objective_cards = [
+            ObjectiveInsightCardRead.model_validate(item)
+            for item in await team_objective_insights(
+                session,
+                None,
+                current_user.organization_id,
+            )
+        ]
+    except (TypeError, ValidationError) as exc:
+        raise HTTPException(status_code=502, detail="invalid objective insight card") from exc
     return InsightFeedRead(
         cold_start=bool(payload.get("cold_start")),
         days_remaining=payload.get("days_remaining"),
         cards=cards,
+        objective_cards=objective_cards,
     )
+
+
+@router.get(
+    "/questionnaires/catalog",
+    response_model=list[QuestionnaireCatalogRead],
+)
+async def questionnaire_catalog(
+    current_user: User = Depends(require_staff),
+    client: QuestionnairesBffClient = Depends(get_questionnaires_bff_client),
+) -> list[QuestionnaireCatalogRead]:
+    payload = await client.questionnaire_catalog(current_user.id)
+    try:
+        return [QuestionnaireCatalogRead.model_validate(item) for item in payload]
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="invalid questionnaire catalog response",
+        ) from exc
+
+
+@router.get(
+    "/questionnaires/dispatch-capability",
+    response_model=WhatsAppCapabilityRead,
+)
+async def whatsapp_dispatch_capability(
+    current_user: User = Depends(require_staff),
+    client: QuestionnairesBffClient = Depends(get_questionnaires_bff_client),
+) -> WhatsAppCapabilityRead:
+    payload = await client.dispatch_capability(current_user.id)
+    try:
+        return WhatsAppCapabilityRead.model_validate(payload)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="invalid WhatsApp capability response",
+        ) from exc
 
 
 @router.get(
